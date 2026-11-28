@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Mic, RotateCw, Send, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import { Segmented } from "@/components/ui/Segmented";
 import type {
   AnswerMode,
   SpeechRecognition,
@@ -152,21 +153,17 @@ export const AskComposer = memo(function AskComposer({
   return (
     <div className="shrink-0 px-4 sm:px-6 pb-3 md:pb-4 md:safe-bottom pt-1">
       <form id="chat-form" onSubmit={handleSubmit} className="mx-auto w-full max-w-2xl">
-        <div className="flex gap-1 mb-2">
-          {ANSWER_MODE_OPTIONS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onAnswerModeChange(id)}
-              className={`h-7 px-2 rounded-md border text-2xs font-medium transition-colors ${
-                answerMode === id
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border text-muted hover:text-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="mb-2">
+          <Segmented
+            value={answerMode}
+            onChange={onAnswerModeChange}
+            size="sm"
+            aria-label="Answer style"
+            options={ANSWER_MODE_OPTIONS.map(([value, label]) => ({
+              value,
+              label,
+            }))}
+          />
         </div>
 
         <div className="rounded-xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] focus-within:border-border-strong focus-within:shadow-sm">
@@ -227,7 +224,7 @@ export const AskComposer = memo(function AskComposer({
                 onClick={toggleListening}
                 className={
                   isListening
-                    ? "border-destructive bg-destructive text-destructive-foreground animate-pulse hover:bg-destructive hover:text-destructive-foreground"
+                    ? "border-destructive bg-destructive text-destructive-foreground ring-2 ring-destructive/30 hover:bg-destructive hover:text-destructive-foreground"
                     : undefined
                 }
               >

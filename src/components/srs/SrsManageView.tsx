@@ -2,6 +2,7 @@
 
 import { memo, useDeferredValue, useMemo, useState } from "react";
 import { ArrowLeft, Calendar, PlusCircle, Search, Star, Trash2, X } from "lucide-react";
+import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Textarea } from "@/components/ui";
 import type { DeckStats } from "@/components/srs/srsStats";
 import type { Deck, Flashcard } from "@/store/srsStore";
 
@@ -50,89 +51,83 @@ export const SrsManageView = memo(function SrsManageView({
   };
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-6 border-b border-border">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back to decks"
-            className="tap-target rounded-xl border border-border hover:bg-surface text-muted hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">{deck.name}</h1>
-            <p className="text-xs text-muted mt-0.5 tabular-nums">
-              Deck details: {stats.total} cards total, {stats.due} due for review today.
-            </p>
-          </div>
-        </div>
+    <div className="space-y-7">
+      <div className="flex items-start gap-3 pb-6 border-b border-border">
+        <IconButton
+          variant="secondary"
+          size="md"
+          onClick={onBack}
+          label="Back to decks"
+          className="mt-1 shrink-0"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </IconButton>
+        <PageHeader
+          className="flex-1 min-w-0"
+          eyebrow="Deck manager"
+          title={deck.name}
+          description={`${stats.total} cards total · ${stats.due} due for review today`}
+        />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 items-start">
         <div className="lg:col-span-1">
-          <div className="bg-card border border-border p-5 space-y-4 rounded-2xl shadow-sm lg:sticky lg:top-24 z-10">
+          <Card padding="md" className="space-y-4 lg:sticky lg:top-24 z-10">
             <h3 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-              <PlusCircle className="w-4.5 h-4.5" />
+              <PlusCircle className="w-4 h-4 text-muted" />
               Add New Card
             </h3>
 
-            <form onSubmit={handleCreateCard} className="space-y-4 pt-2">
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-muted">
-                  Question / Term
-                </label>
-                <textarea
+            <form onSubmit={handleCreateCard} className="space-y-4">
+              <Field label="Question / Term" htmlFor="new-card-q">
+                <Textarea
+                  id="new-card-q"
                   required
                   value={newCardQ}
                   onChange={(e) => setNewCardQ(e.target.value)}
                   placeholder="e.g., What is ACID in DBMS?"
                   rows={2}
-                  className="w-full bg-surface border border-border rounded-xl px-4.5 py-3 text-sm text-foreground outline-none focus:ring-1 focus:ring-foreground resize-none"
                 />
-              </div>
+              </Field>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-muted">
-                  Answer / Definition
-                </label>
-                <textarea
+              <Field label="Answer / Definition" htmlFor="new-card-a">
+                <Textarea
+                  id="new-card-a"
                   required
                   value={newCardA}
                   onChange={(e) => setNewCardA(e.target.value)}
                   placeholder="e.g., Atomicity, Consistency, Isolation, Durability..."
                   rows={4}
-                  className="w-full bg-surface border border-border rounded-xl px-4.5 py-3 text-sm text-foreground outline-none focus:ring-1 focus:ring-foreground resize-none"
                 />
-              </div>
+              </Field>
 
-              <button
-                type="submit"
-                className="w-full py-3 bg-foreground text-background hover:bg-foreground/90 font-bold text-xs rounded-xl shadow-md transition-opacity"
-              >
+              <Button type="submit" variant="primary" size="md" className="w-full">
                 Add Card
-              </button>
+              </Button>
             </form>
-          </div>
+          </Card>
         </div>
 
-        <div className="lg:col-span-2 space-y-4">
-          <div className="bg-card border border-border overflow-hidden rounded-2xl shadow-sm">
-            <div className="px-5 py-4 border-b border-border bg-surface/30 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
-                Cards in Deck
-              </h3>
+        <div className="lg:col-span-2">
+          <Card padding="none" className="overflow-hidden">
+            <div className="px-5 py-4 border-b border-border bg-surface/40 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+                  Cards in Deck
+                </h3>
+                <Badge className="tabular-nums">{filteredCards.length}</Badge>
+              </div>
               {deckCards.length > 0 && (
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
-                  <input
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
+                  <Input
                     type="search"
+                    inputSize="sm"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search this deck…"
                     aria-label="Search cards in this deck"
-                    className="w-full h-9 pl-8 pr-8 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted outline-none focus:ring-1 focus:ring-foreground"
+                    className="pl-9 pr-9"
                   />
                   {searchQuery && (
                     <button
@@ -150,32 +145,34 @@ export const SrsManageView = memo(function SrsManageView({
 
             <div className="divide-y divide-border overflow-x-auto">
               {deckCards.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted">
-                  No cards in this deck. Use the panel on the left to add one!
-                </div>
+                <EmptyState
+                  className="border-0 rounded-none py-12"
+                  title="No cards in this deck"
+                  description="Use the form on the left to add your first question and answer."
+                />
               ) : filteredCards.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted">
-                  No cards match &ldquo;{searchQuery.trim()}&rdquo;.
-                </div>
+                <EmptyState
+                  className="border-0 rounded-none py-12"
+                  title="No matching cards"
+                  description={`No cards match "${searchQuery.trim()}".`}
+                />
               ) : (
                 filteredCards.map((card) => (
                   <div
                     key={card.id}
-                    className="p-5 flex items-start justify-between gap-4 hover:bg-surface/10 transition-colors content-visibility-auto"
+                    className="p-5 flex items-start justify-between gap-4 hover:bg-surface/30 transition-colors content-visibility-auto"
                   >
                     <div className="space-y-2 flex-1 min-w-0">
-                      <p className="text-xs font-bold text-foreground leading-relaxed">
+                      <p className="text-sm font-semibold text-foreground leading-relaxed">
                         {card.question}
                       </p>
-                      <p className="text-[11px] text-muted leading-relaxed whitespace-pre-wrap">
+                      <p className="text-xs text-muted leading-relaxed whitespace-pre-wrap">
                         {card.answer}
                       </p>
 
-                      <div className="flex items-center gap-3 pt-2 text-[10px] font-bold text-muted uppercase">
-                        <span className="px-1.5 py-0.5 bg-surface border border-border rounded text-[9px] font-extrabold text-foreground">
-                          Box {card.box}
-                        </span>
-                        <span>•</span>
+                      <div className="flex items-center gap-2.5 pt-1 text-[11px] font-medium text-muted">
+                        <Badge uppercase className="text-[10px]">Box {card.box}</Badge>
+                        <span>·</span>
                         <span className="flex items-center gap-1 tabular-nums">
                           <Calendar className="w-3 h-3" />
                           Review: {card.nextReviewDate}
@@ -184,32 +181,31 @@ export const SrsManageView = memo(function SrsManageView({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
+                      <IconButton
+                        variant="ghost"
+                        size="sm"
                         onClick={() => onToggleStarCard(card.id)}
-                        className="p-2 text-muted hover:text-foreground rounded-lg transition-colors"
-                        title="Star Card"
-                        aria-label="Star card"
+                        label="Star card"
                       >
                         <Star
                           className={`w-3.5 h-3.5 ${card.starred ? "fill-foreground text-foreground" : ""}`}
                         />
-                      </button>
-                      <button
-                        type="button"
+                      </IconButton>
+                      <IconButton
+                        variant="ghost"
+                        size="sm"
                         onClick={() => onDeleteCard(card.id)}
-                        className="p-2 text-muted hover:text-destructive rounded-lg hover:bg-destructive/10 transition-colors"
-                        title="Delete Card"
-                        aria-label="Delete card"
+                        className="hover:text-destructive hover:bg-destructive/10"
+                        label="Delete card"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </IconButton>
                     </div>
                   </div>
                 ))
               )}
             </div>
-          </div>
+          </Card>
         </div>
       </div>
     </div>

@@ -22,7 +22,7 @@ export function NotesDisclaimer({
 
   return (
     <aside
-      className={`border border-border bg-surface/50 px-4 py-3 rounded-lg ${className}`}
+      className={`border border-border bg-surface/50 px-4 py-3 rounded-xl ${className}`}
       role="note"
       aria-label="Notes disclaimer"
     >

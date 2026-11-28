@@ -2,6 +2,8 @@
 
 import { memo, useMemo } from "react";
 import { AlertTriangle, CheckCircle2, Target, Zap } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
 import type { SemesterEntry } from "@/lib/gpa/calculations";
@@ -71,17 +73,17 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
 
   return (
     <div className="space-y-8 pb-20">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-border rounded-2xl overflow-hidden border border-border shadow-card">
         <div className="bg-card p-6 flex flex-col justify-between relative overflow-hidden">
           <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-muted block mb-1">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted block mb-1">
               Current CGPA
             </span>
-            <div className="text-5xl font-black text-foreground tracking-tighter tabular-nums">
+            <div className="text-4xl font-semibold text-foreground tracking-tight tabular-nums">
               {currentCGPA.toFixed(2)}
             </div>
           </div>
-          <p className="text-muted text-[11px] mt-4 font-semibold tabular-nums">
+          <p className="text-muted text-xs mt-4 font-medium tabular-nums">
             Calculated from {activeCompletedSemestersCount} completed semester(s) (
             {totalCompletedCredits} Cr)
           </p>
@@ -89,12 +91,12 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
 
         <div className="bg-card p-6 flex flex-col justify-between">
           <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-muted block mb-1">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted block mb-1">
               Target CGPA Goal
             </span>
-            <div className="text-2xl font-black text-foreground tracking-tight flex items-baseline gap-2 tabular-nums">
+            <div className="text-2xl font-semibold text-foreground tracking-tight flex items-baseline gap-2 tabular-nums">
               {targetCGPA.toFixed(2)}
-              <span className="text-xs font-bold text-muted">
+              <span className="text-xs font-medium text-muted">
                 by Semester {targetSemester}
               </span>
             </div>
@@ -163,20 +165,20 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
         </div>
       </div>
 
-      <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-border flex items-center gap-3">
-          <Target className="w-5 h-5 text-foreground" />
-          <h2 className="text-sm font-black uppercase tracking-widest text-foreground">
+      <Card padding="none" className="overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-border flex items-center gap-2.5 bg-surface/30">
+          <Target className="w-4 h-4 text-muted" />
+          <h2 className="text-xs font-bold uppercase tracking-widest text-foreground">
             CGPA Goal Tracker settings
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border/60">
-          <div className="p-6 space-y-2 bg-card">
-            <label className="text-[10px] font-black uppercase tracking-widest text-muted block pl-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border">
+          <div className="p-5 sm:p-6 space-y-2 bg-card">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted block">
               Target CGPA Goal
             </label>
-            <input
+            <Input
               type="number"
               step="0.01"
               min="0"
@@ -186,12 +188,12 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
                 const val = parseFloat(e.target.value) || 0;
                 onTargetCGPAChange(val > 10 ? 10 : val < 0 ? 0 : val);
               }}
-              className="w-full bg-surface border border-border rounded-xl px-4 py-3 text-sm font-bold text-foreground outline-none focus:border-foreground/50 transition-colors"
+              className="font-semibold tabular-nums"
             />
           </div>
 
-          <div className="p-6 space-y-2 bg-card">
-            <label className="text-[10px] font-black uppercase tracking-widest text-muted block pl-1">
+          <div className="p-5 sm:p-6 space-y-2 bg-card">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted block">
               Target Semester Horizon
             </label>
             <Select<number>
@@ -202,14 +204,14 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
             />
           </div>
         </div>
-      </div>
+      </Card>
 
       <div className="space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-widest text-foreground pl-1">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-muted pl-1">
           Semester Scoreboards (1 - 8)
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-border rounded-2xl overflow-hidden border border-border shadow-card">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((semNum) => {
             const sem = semestersData[semNum] || {
               sgpa: 0,
@@ -223,12 +225,12 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
               <div
                 key={semNum}
                 className={`bg-card p-5 transition-opacity duration-200 relative overflow-hidden flex flex-col justify-between content-visibility-auto ${
-                  sem.active ? "relative z-10 shadow-sm" : "opacity-65 hover:opacity-100"
+                  sem.active ? "relative z-10" : "opacity-65 hover:opacity-100"
                 }`}
               >
                 <div>
                   <div className="flex justify-between items-center mb-4">
-                    <h3 className="font-black text-sm uppercase text-foreground">
+                    <h3 className="font-semibold text-sm text-foreground">
                       Semester {semNum}
                     </h3>
                     <Segmented
@@ -256,44 +258,42 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
                       />
 
                       <div className="space-y-1">
-                        <label className="text-xs font-black uppercase tracking-widest text-muted block pl-0.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-muted block pl-0.5">
                           Credits
                         </label>
-                        <input
+                        <Input
                           type="number"
+                          inputSize="sm"
                           value={sem.credits || ""}
                           disabled={isSyncedSem}
                           onChange={(e) => onCreditsChange(semNum, e.target.value)}
-                          className={`w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-foreground outline-none focus:border-foreground/50 transition-colors ${
-                            isSyncedSem ? "opacity-70 cursor-not-allowed" : ""
-                          }`}
+                          className="font-semibold tabular-nums"
                         />
                       </div>
 
                       {sem.completed ? (
                         <div className="space-y-1">
-                          <label className="text-xs font-black uppercase tracking-widest text-muted block pl-0.5">
+                          <label className="text-[11px] font-bold uppercase tracking-wider text-muted block pl-0.5">
                             SGPA
                           </label>
-                          <input
+                          <Input
                             type="number"
+                            inputSize="sm"
                             step="0.01"
                             min="0"
                             max="10"
                             value={sem.sgpa || ""}
                             disabled={isSyncedSem}
                             onChange={(e) => onSgpaChange(semNum, e.target.value)}
-                            className={`w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs font-bold text-foreground outline-none focus:border-foreground/50 transition-colors ${
-                              isSyncedSem ? "opacity-70 cursor-not-allowed font-black" : ""
-                            }`}
+                            className="font-semibold tabular-nums"
                           />
                         </div>
                       ) : (
-                        <div className="bg-surface/30 border border-border/50 rounded-xl px-3 py-2 text-center mt-2">
-                          <span className="text-[8px] font-black uppercase tracking-widest text-muted block mb-0.5">
+                        <div className="bg-surface/50 border border-border rounded-xl px-3 py-2 text-center mt-2">
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted block mb-0.5">
                             Required SGPA
                           </span>
-                          <span className="text-sm font-black text-foreground tabular-nums">
+                          <span className="text-sm font-semibold text-foreground tabular-nums">
                             {semNum <= targetSemester
                               ? !isPossible
                                 ? "Impossible"
@@ -306,15 +306,15 @@ export const CgpaRoadmapTab = memo(function CgpaRoadmapTab({
                       )}
                     </div>
                   ) : (
-                    <div className="flex-1 flex items-center justify-center py-8 text-center text-[10px] font-bold text-muted uppercase tracking-wider">
+                    <div className="flex-1 flex items-center justify-center py-8 text-center text-[11px] font-medium text-muted uppercase tracking-wider">
                       Not tracked
                     </div>
                   )}
                 </div>
 
                 {isSyncedSem && (
-                  <div className="mt-4 pt-2 border-t border-border/50 text-xs font-black text-foreground flex items-center gap-1 uppercase tracking-wider justify-center">
-                    <Zap className="w-2.5 h-2.5 fill-current text-foreground" />
+                  <div className="mt-4 pt-2 border-t border-border text-xs font-medium text-foreground flex items-center gap-1 justify-center">
+                    <Zap className="w-3 h-3 fill-current text-foreground" />
                     Synced from semester strategy
                   </div>
                 )}

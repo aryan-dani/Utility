@@ -1,8 +1,8 @@
 "use client";
 
 import { useDeferredValue, useMemo } from "react";
-import { Loader2, Search, Users } from "lucide-react";
-import { Card, Input, Segmented } from "@/components/ui";
+import { Search, Users } from "lucide-react";
+import { Card, EmptyState, Input, Segmented, Skeleton } from "@/components/ui";
 import { AdminUserRow } from "@/components/admin/AdminUserRow";
 import { isActiveWithin } from "@/lib/admin/format";
 import {
@@ -97,15 +97,21 @@ export function AdminUsersTab({
         </div>
 
         {loadingUsers ? (
-          <div className="p-12 flex items-center justify-center">
-            <Loader2 className="w-5 h-5 animate-spin text-muted" />
+          <div className="p-5 space-y-2.5" aria-busy="true" aria-label="Loading users">
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
           </div>
         ) : filteredUsers.length === 0 ? (
-          <div className="p-12 text-center text-muted text-sm">
-            {usersList.length === 0
-              ? "No registered users found in the database."
-              : "No users match this search or activity filter."}
-          </div>
+          <EmptyState
+            className="border-0 rounded-none py-12"
+            title="No users found"
+            description={
+              usersList.length === 0
+                ? "No registered users found in the database."
+                : "No users match this search or activity filter."
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">

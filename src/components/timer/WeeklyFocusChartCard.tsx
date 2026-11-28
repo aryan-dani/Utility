@@ -51,7 +51,7 @@ export const WeeklyFocusChartCard = memo(function WeeklyFocusChartCard({
               <div className="absolute -top-8 bg-foreground text-background text-xs font-bold rounded px-1.5 py-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-150 pointer-events-none whitespace-nowrap shadow-md z-10 tabular-nums">
                 {d.minutes}m
               </div>
-              <div className="w-6 md:w-5 bg-surface border border-border rounded-full overflow-hidden flex items-end h-20">
+              <div className="w-6 md:w-5 bg-surface/75 border border-border rounded-full overflow-hidden flex items-end h-20">
                 <div
                   className="w-full h-full bg-foreground origin-bottom transition-transform duration-500 ease-out rounded-full"
                   style={{ transform: `scaleY(${ratio})` }}

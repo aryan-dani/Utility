@@ -67,7 +67,6 @@ import { getReadingProgress } from "@/lib/readingProgress";
 import { listCachedDriveFileIds } from "@/lib/driveFileCache";
 import { useWorkspaceResources } from "@/lib/useWorkspaceResources";
 import { LEGACY_ACADEMIC_YEAR } from "@/lib/workspace";
-import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { PageShell } from "@/components/ui/LayoutPrimitives";
@@ -915,9 +914,9 @@ export default function ResourcesClient() {
         onClearFolder={() => setActiveFolderId(null)}
       />
 
-      <NotesDisclaimer className="mb-8" />
+      <NotesDisclaimer className="mb-6" />
 
-      <div className="border-b border-border mb-8" />
+      <div className="border-b border-border mb-6" />
 
       {catalogError ? (
         !online ? (
@@ -992,20 +991,15 @@ export default function ResourcesClient() {
                 {effectiveSelectedFilter === "social" ? (
                   <QASubjectTab subjectName={selectedSubject} />
                 ) : filteredResources.length === 0 ? (
-                  <Card
-                    padding="lg"
-                    className="flex flex-col items-center justify-center py-16 text-center border-dashed bg-surface/50"
-                  >
-                    <Search className="w-6 h-6 text-muted/50 mb-3" />
-                    <p className="text-sm font-medium text-foreground mb-1">
-                      No Matching Files
-                    </p>
-                    <p className="text-xs text-muted max-w-sm mx-auto">
-                      {searchQuery
+                  <EmptyState
+                    icon={<Search className="w-6 h-6" />}
+                    title="No matching files"
+                    description={
+                      searchQuery
                         ? `No files match "${searchQuery}" in this subject.`
-                        : "No files match the selected filter."}
-                    </p>
-                  </Card>
+                        : "No files match the selected filter."
+                    }
+                  />
                 ) : (
                   <div className="space-y-8 [overflow-anchor:none]">
                     <ContentMatchGrid
@@ -1140,18 +1134,12 @@ export default function ResourcesClient() {
                 )}
               </div>
             ) : (
-              <Card
-                padding="lg"
-                className="flex flex-col items-center justify-center h-full text-center py-24 border-dashed bg-surface/30"
-              >
-                <Folder className="w-12 h-12 text-muted/30 mb-4" />
-                <p className="text-base font-bold text-foreground mb-1">
-                  Select a Subject
-                </p>
-                <p className="text-sm font-medium text-muted max-w-xs mx-auto">
-                  Choose a subject from the sidebar to view its resources.
-                </p>
-              </Card>
+              <EmptyState
+                className="py-20"
+                icon={<Folder className="w-8 h-8" />}
+                title="Select a subject"
+                description="Choose a subject from the sidebar to view its resources."
+              />
             )}
           </div>
         </div>

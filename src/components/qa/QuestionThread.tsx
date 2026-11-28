@@ -9,7 +9,6 @@ import {
   Bookmark,
   BookmarkCheck,
   Trash2,
-  Loader2,
   Share2,
   Eye,
   Check,
@@ -20,6 +19,7 @@ import {
   Hash,
 } from "lucide-react";
 import { qaFetch as authFetch } from "@/lib/homeApi";
+import { Button, EmptyState, IconButton, Segmented, Skeleton } from "@/components/ui";
 import { notify } from "@/lib/toast";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { useAdminStatus } from "@/lib/adminStatus";
@@ -365,16 +365,18 @@ export default function QuestionThread({
       />
       <div className="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl mx-auto space-y-6 pb-20 animate-fade-in">
       {/* 1. Top Navigation Bar */}
-      <div className="flex items-center justify-between gap-4 pb-2 border-b border-border/70">
+      <div className="flex items-center justify-between gap-4 pb-3 border-b border-border">
         <div className="flex items-center gap-3 min-w-0">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={onClose}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-muted hover:text-foreground bg-surface/60 hover:bg-surface border border-border/70 hover:border-border transition-colors active:scale-95 shrink-0 shadow-2xs"
+            className="shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Doubt Board</span>
-          </button>
+          </Button>
 
           {data && (
             <div className="hidden sm:flex items-center gap-2 min-w-0">
@@ -393,61 +395,59 @@ export default function QuestionThread({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
             type="button"
+            variant={data?.is_saved ? "primary" : "secondary"}
+            size="sm"
             onClick={handleSaveToggle}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors active:scale-95 ${
-              data?.is_saved
-                ? "bg-foreground text-background border-foreground shadow-xs"
-                : "bg-surface/60 hover:bg-surface border-border/70 text-muted hover:text-foreground"
-            }`}
             title={data?.is_saved ? "Saved" : "Save question"}
           >
-            {data?.is_saved ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+            {data?.is_saved ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
             <span className="hidden sm:inline">{data?.is_saved ? "Saved" : "Save"}</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface/60 hover:bg-surface border border-border/70 text-muted hover:text-foreground transition-colors active:scale-95"
             title="Share question"
           >
-            {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4" />}
+            {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Share2 className="w-3.5 h-3.5" />}
             <span className="hidden sm:inline">{copiedLink ? "Copied Link" : "Share"}</span>
-          </button>
+          </Button>
 
           {canDeleteQuestion && (
-            <button
-              type="button"
+            <IconButton
+              variant="ghost"
+              size="sm"
               onClick={handleDeleteQuestion}
-              className="p-2 rounded-xl bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors active:scale-95"
-              title={canModerate && !isAuthor ? "Delete as admin" : "Delete question"}
+              className="text-destructive hover:bg-destructive/15"
+              label={canModerate && !isAuthor ? "Delete as admin" : "Delete question"}
             >
               <Trash2 className="w-4 h-4" />
-            </button>
+            </IconButton>
           )}
         </div>
       </div>
 
       {/* Content Viewport */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-28 gap-3 bg-card rounded-2xl border border-border/80">
-          <Loader2 className="w-8 h-8 animate-spin text-muted" />
-          <p className="text-xs text-muted font-medium">Loading discussion thread…</p>
+        <div className="space-y-4" aria-busy="true" aria-label="Loading discussion thread">
+          <Skeleton className="h-48 w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
         </div>
       ) : !data ? (
-        <div className="py-24 text-center bg-card rounded-2xl border border-border/80 space-y-4">
-          <p className="text-sm font-semibold text-muted">Question not found or deleted.</p>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground"
-          >
-            Back to Doubt Board
-          </button>
-        </div>
+        <EmptyState
+          title="Question not found or deleted"
+          description="It may have been removed by its author or an administrator."
+          action={
+            <Button type="button" variant="primary" size="sm" onClick={onClose}>
+              Back to Doubt Board
+            </Button>
+          }
+        />
       ) : (
         <div className="space-y-6">
           {/* 2. Main Question Post Card (Reddit Style) */}
@@ -631,43 +631,25 @@ export default function QuestionThread({
               </h3>
 
               {data.answers.length > 1 && (
-                <div className="flex items-center gap-1 bg-surface/50 border border-border/60 p-0.5 rounded-xl text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setAnswerSort("top")}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
-                      answerSort === "top"
-                        ? "bg-card text-foreground shadow-xs font-bold"
-                        : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    Top Voted
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAnswerSort("newest")}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
-                      answerSort === "newest"
-                        ? "bg-card text-foreground shadow-xs font-bold"
-                        : "text-muted hover:text-foreground"
-                    }`}
-                  >
-                    Newest
-                  </button>
-                </div>
+                <Segmented
+                  value={answerSort}
+                  onChange={setAnswerSort}
+                  size="sm"
+                  aria-label="Sort answers"
+                  options={[
+                    { value: "top", label: "Top Voted" },
+                    { value: "newest", label: "Newest" },
+                  ]}
+                />
               )}
             </div>
 
             {sortedAnswers.length === 0 ? (
-              <div className="p-10 text-center rounded-2xl border border-dashed border-border/80 bg-card/40">
-                <MessageSquare className="w-8 h-8 text-muted/40 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-foreground mb-1">
-                  No answers yet
-                </p>
-                <p className="text-xs text-muted">
-                  Be the first to help your peer solve this doubt!
-                </p>
-              </div>
+              <EmptyState
+                icon={<MessageSquare className="w-7 h-7" />}
+                title="No answers yet"
+                description="Be the first to help your peer solve this doubt!"
+              />
             ) : (
               <div className="space-y-3">
                 {sortedAnswers.map((answer) => (

@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { m as motion } from "framer-motion";
 import { RotateCcw, Trophy } from "lucide-react";
+import { Button, Card } from "@/components/ui";
 import { useMotionSafe } from "@/lib/motion";
 
 interface SrsCompleteViewProps {
@@ -41,37 +42,38 @@ export const SrsCompleteView = memo(function SrsCompleteView({
         initial={motionSafe.pop.initial}
         animate={motionSafe.pop.animate}
         transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
-        className="w-full bg-card border border-border p-8 shadow-card rounded-2xl relative overflow-hidden flex flex-col items-center text-center"
+        className="w-full"
       >
-        <div className="w-16 h-16 bg-primary/10 border border-primary/20 text-primary rounded-2xl flex items-center justify-center mb-6">
-          <Trophy className="w-8 h-8 text-primary" />
+        <Card padding="lg" className="w-full p-8 relative overflow-hidden flex flex-col items-center text-center">
+        <div className="w-14 h-14 bg-surface border border-border text-foreground rounded-2xl flex items-center justify-center mb-5">
+          <Trophy className="w-7 h-7" />
         </div>
 
-        <h2 className="text-xl font-black text-foreground tracking-tight">Session Complete!</h2>
+        <h2 className="font-display text-2xl font-normal text-foreground tracking-tight">Session complete</h2>
         <p className="text-xs text-muted mt-2 max-w-xs leading-relaxed">
           Excellent work completing your card queue. Here is how your active recall performed:
         </p>
 
-        <div className="grid grid-cols-2 gap-4 w-full my-8">
-          <div className="bg-surface/50 border border-border rounded-2xl p-4 flex flex-col items-center">
+        <div className="grid grid-cols-2 gap-3 w-full my-7">
+          <div className="bg-surface/60 border border-border rounded-xl p-4 flex flex-col items-center">
             <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
               Accuracy
             </span>
-            <p className="text-3xl font-black text-foreground mt-1.5 font-mono tabular-nums">
+            <p className="text-3xl font-semibold text-foreground mt-1.5 font-mono tabular-nums">
               {accuracyPct}%
             </p>
           </div>
-          <div className="bg-surface/50 border border-border rounded-2xl p-4 flex flex-col items-center">
+          <div className="bg-surface/60 border border-border rounded-xl p-4 flex flex-col items-center">
             <span className="text-[10px] font-bold text-muted uppercase tracking-widest">
               Cards Reviewed
             </span>
-            <p className="text-3xl font-black text-foreground mt-1.5 font-mono tabular-nums">
+            <p className="text-3xl font-semibold text-foreground mt-1.5 font-mono tabular-nums">
               {totalReviewed}
             </p>
           </div>
         </div>
 
-        <div className="w-full flex gap-3 text-xs font-semibold px-2 py-3 bg-surface/30 rounded-xl border border-border mb-6 tabular-nums">
+        <div className="w-full flex gap-3 text-xs font-semibold px-3 py-3 bg-surface/40 rounded-xl border border-border mb-6 tabular-nums">
           <div className="flex-1 text-center">
             <span className="text-foreground font-bold">{reviewSummary.gotIt}</span> Got It
           </div>
@@ -81,38 +83,45 @@ export const SrsCompleteView = memo(function SrsCompleteView({
           </div>
         </div>
 
-        <div className="bg-primary/5 border border-primary/10 rounded-2xl p-4 w-full mb-8 text-center text-xs font-semibold text-foreground/95 leading-relaxed">
+        <div className="bg-surface/50 border border-border rounded-xl p-4 w-full mb-7 text-center text-xs font-medium text-foreground/90 leading-relaxed">
           {feedbackMessage}
         </div>
 
         <div className="w-full space-y-2.5">
           {forgottenCount > 0 && (
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={onReviewForgotten}
-              className="w-full py-3 bg-foreground text-background hover:opacity-90 font-bold text-xs rounded-xl shadow-md transition-opacity flex items-center justify-center gap-2"
+              className="w-full"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Review {forgottenCount} Forgotten Cards
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="md"
             onClick={onRestartSession}
-            className="w-full py-3 border border-border hover:bg-surface-hover text-foreground font-semibold text-xs rounded-xl transition-colors"
+            className="w-full"
           >
             Restart Session
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={onBackToDashboard}
-            className="w-full py-3 border border-border bg-surface hover:bg-surface-hover text-foreground font-semibold text-xs rounded-xl transition-colors"
+            className="w-full border border-border"
           >
             Back to Dashboard
-          </button>
+          </Button>
         </div>
+        </Card>
       </motion.div>
     </div>
   );

@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/States";
+import { Button, Card, EmptyState, Select, Skeleton } from "@/components/ui";
 import { utilityFetch } from "@/lib/utilityServer";
 import { useAcademicStore } from "@/store/academicStore";
 import { useSRSStore } from "@/store/srsStore";
@@ -126,13 +125,19 @@ export function StudyPackPanel() {
   };
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
+    <Card padding="md" className="space-y-4">
       <div className="flex items-center gap-2">
         <Sparkles className="w-4 h-4 text-muted" />
-        <h2 className="text-sm font-semibold">Semester {semester} study pack</h2>
+        <h2 className="text-sm font-semibold text-foreground">
+          Semester {semester} study pack
+        </h2>
       </div>
       {!loaded ? (
-        <p className="text-sm text-muted">Loading the nightly pack…</p>
+        <div className="space-y-2.5" aria-busy="true" aria-label="Loading nightly pack">
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
       ) : empty ? (
         <EmptyState
           className="py-8"
@@ -141,28 +146,34 @@ export function StudyPackPanel() {
         />
       ) : (
         <>
-          <p className="text-sm text-muted">
+          <p className="text-xs text-muted font-medium">
             {cards.length} flashcards
             {quiz.length ? ` and ${quiz.length} quiz questions` : ""}
             {createdAt ? ` · ${new Date(createdAt).toLocaleDateString()}` : ""}
           </p>
           <ul className="space-y-2">
             {cards.slice(0, 5).map((card, index) => (
-              <li key={`${card.question}-${index}`} className="text-sm">
-                <p className="font-medium">{card.question}</p>
-                <p className="text-muted">{card.answer}</p>
+              <li
+                key={`${card.question}-${index}`}
+                className="rounded-xl border border-border bg-surface/40 px-3.5 py-2.5 text-sm"
+              >
+                <p className="font-medium text-foreground">{card.question}</p>
+                <p className="text-xs text-muted mt-0.5 leading-relaxed">{card.answer}</p>
               </li>
             ))}
           </ul>
           {quiz.length > 0 ? (
-            <ul className="space-y-3">
+            <ul className="space-y-2">
               {quiz.slice(0, 5).map((item, index) => {
                 const options = item.options || [];
                 const correct = options[item.correctIndex ?? 0];
                 return (
-                  <li key={`${item.question}-${index}`} className="text-sm">
-                    <p className="font-medium">{item.question}</p>
-                    <p className="text-muted">
+                  <li
+                    key={`${item.question}-${index}`}
+                    className="rounded-xl border border-border bg-surface/40 px-3.5 py-2.5 text-sm"
+                  >
+                    <p className="font-medium text-foreground">{item.question}</p>
+                    <p className="text-xs text-muted mt-0.5 leading-relaxed">
                       {correct || item.explanation || "See the explanation in review."}
                     </p>
                   </li>
@@ -170,26 +181,23 @@ export function StudyPackPanel() {
               })}
             </ul>
           ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <select
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Select<string>
               value={deckId}
-              onChange={(event) => setDeckId(event.target.value)}
-              className="h-9 rounded-lg border border-border bg-surface px-2 text-sm"
-              aria-label="Deck for pack cards"
-            >
-              <option value="">New semester deck</option>
-              {decks.map((deck) => (
-                <option key={deck.id} value={deck.id}>
-                  {deck.name}
-                </option>
-              ))}
-            </select>
+              onChange={setDeckId}
+              size="sm"
+              className="min-w-[180px]"
+              options={[
+                { value: "", label: "New semester deck" },
+                ...decks.map((deck) => ({ value: deck.id, label: deck.name })),
+              ]}
+            />
             <Button type="button" size="sm" onClick={copyCards} disabled={cards.length === 0}>
               Copy cards into deck
             </Button>
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }

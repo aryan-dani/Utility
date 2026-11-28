@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { Button, Field, Input, Modal } from "@/components/ui";
 
 interface CreateDeckModalProps {
   open: boolean;
@@ -37,14 +37,8 @@ export function CreateDeckModal({
   return (
     <Modal open={open} onClose={onClose} title="Create New Deck" size="sm">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <label
-            htmlFor="new-deck-name"
-            className="text-[10px] font-bold uppercase tracking-widest text-muted"
-          >
-            Deck Name
-          </label>
-          <input
+        <Field label="Deck Name" htmlFor="new-deck-name">
+          <Input
             ref={inputRef}
             id="new-deck-name"
             type="text"
@@ -52,23 +46,15 @@ export function CreateDeckModal({
             placeholder="e.g., Database Systems (DBMS)"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-foreground outline-none focus:ring-1 focus:ring-foreground font-medium"
           />
-        </div>
+        </Field>
         <div className="pt-2 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 border border-border hover:bg-surface-hover text-xs font-semibold rounded-xl text-muted transition-colors"
-          >
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            className="px-4 py-2 bg-foreground text-background hover:bg-foreground/90 text-xs font-bold rounded-xl shadow-md transition-opacity"
-          >
+          </Button>
+          <Button type="submit" variant="primary" size="sm">
             Create Deck
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, Circle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { Textarea } from "@/components/ui/Textarea";
 import { auth } from "@/lib/firebase/auth";
 import { homeOrVercelJson } from "@/lib/homeApi";
 import type { parsePrompt } from "@/lib/promptParser";
@@ -83,7 +84,7 @@ export function PromptModal({
       className="max-h-[90vh]"
     >
       <div className="flex-1 overflow-y-auto -mt-2">
-        <textarea
+        <Textarea
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -92,7 +93,7 @@ export function PromptModal({
           }}
           placeholder={`Type your study goals here, e.g.:\n"I want to finish DET unit 3 notes on the 27th, memorize them on the 28th, and study DAA branch and bound on the 31st. Then do complexity theory on June 1st."`}
           rows={8}
-          className="w-full bg-surface border border-border rounded-xl p-4 text-sm text-foreground placeholder:text-muted/50 outline-none focus:border-foreground/30 resize-none leading-relaxed transition-colors"
+          className="leading-relaxed"
         />
 
         <div className="flex justify-between items-center mt-3">

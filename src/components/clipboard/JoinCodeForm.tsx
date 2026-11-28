@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Input } from "@/components/ui";
+import { Button, Card, Input } from "@/components/ui";
 import { isValidShareCode, normalizeShareCode, sharePath } from "@/lib/clipboard";
 import { notify } from "@/lib/toast";
 
@@ -21,10 +21,8 @@ export function JoinCodeForm() {
   };
 
   return (
-    <form
-      onSubmit={open}
-      className="rounded-xl border border-border bg-card p-3 sm:p-4"
-    >
+    <Card padding="sm" className="p-4">
+      <form onSubmit={open}>
       <p className="text-xs font-semibold text-foreground">Have a code?</p>
       <p className="mt-1 text-[11px] leading-relaxed text-muted">
         Open a 24-hour share on this site or the campus host, no account needed.
@@ -45,6 +43,7 @@ export function JoinCodeForm() {
           Open share
         </Button>
       </div>
-    </form>
+      </form>
+    </Card>
   );
 }

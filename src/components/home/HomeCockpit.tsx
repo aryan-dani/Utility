@@ -28,7 +28,7 @@ import { startFocusMinutes } from "@/lib/focusTimer";
 import { readStudyScope } from "@/lib/studyScope";
 import { utilityFetch } from "@/lib/utilityServer";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
-import { EmptyState } from "@/components/ui";
+import { Button, ButtonLink, EmptyState, Input } from "@/components/ui";
 
 const EMPTY_SNAP = JSON.stringify({
   recentTitle: "",
@@ -64,7 +64,7 @@ function subscribeCockpit(onStoreChange: () => void) {
 }
 
 const TILE =
-  "bg-card px-4 flex items-center gap-2.5 text-sm font-medium h-14 hover:bg-surface transition-colors";
+  "bg-card px-4 sm:px-5 flex items-center gap-3 text-sm font-medium h-14 hover:bg-surface/60 transition-colors focus-visible:outline-offset-[-2px]";
 
 export function HomeCockpit() {
   const router = useRouter();
@@ -215,29 +215,33 @@ export function HomeCockpit() {
 
   return (
     <div className="w-full max-w-7xl mx-auto page-gutter pb-10 sm:pb-14">
-      <div className="rounded-xl border border-border overflow-hidden bg-border grid grid-cols-1 lg:grid-cols-12 gap-px">
+      <div className="rounded-2xl border border-border overflow-hidden bg-border shadow-card grid grid-cols-1 lg:grid-cols-12 gap-px">
         {/* Primary row */}
-        <section className="lg:col-span-4 bg-card p-4 sm:p-5 flex flex-col gap-3 min-h-[9.5rem]">
+        <section className="lg:col-span-4 bg-card p-5 sm:p-6 flex flex-col gap-3.5 min-h-[10.5rem]">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
               Today
             </p>
             <div className="flex items-center gap-1.5">
-              <button
+              <Button
                 type="button"
-                className="inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-border text-xs font-medium tabular-nums hover:bg-surface"
+                variant="secondary"
+                size="sm"
+                className="h-7 min-h-7 px-2.5 text-xs tabular-nums"
                 onClick={() => startFocusMinutes(25, scopeLabel || "Focus")}
               >
                 <Timer className="w-3.5 h-3.5" />
                 25m
-              </button>
-              <AppLink
+              </Button>
+              <ButtonLink
                 href="/notes"
-                className="inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-border text-xs font-medium hover:bg-surface"
+                variant="secondary"
+                size="sm"
+                className="h-7 min-h-7 px-2.5 text-xs"
               >
                 <StickyNote className="w-3.5 h-3.5" />
                 Notes
-              </AppLink>
+              </ButtonLink>
             </div>
           </div>
           {syncStale ? (
@@ -260,12 +264,12 @@ export function HomeCockpit() {
               }
             />
           ) : (
-            <ul className="space-y-1.5 text-sm">
+            <ul className="space-y-2 text-sm">
               {openTasks.map((task) => (
-                <li key={task.id} className="flex items-start gap-2">
+                <li key={task.id} className="flex items-center gap-2.5">
                   <input
                     type="checkbox"
-                    className="mt-0.5"
+                    className="h-4 w-4 rounded border-border accent-foreground shrink-0 cursor-pointer"
                     aria-label={`Mark done: ${task.text}`}
                     disabled={savingId === task.id}
                     onChange={() => void completeTask(task)}
@@ -284,17 +288,17 @@ export function HomeCockpit() {
           </AppLink>
         </section>
 
-        <section className="lg:col-span-4 bg-card p-4 sm:p-5 flex flex-col gap-3 min-h-[9.5rem]">
+        <section className="lg:col-span-4 bg-card p-5 sm:p-6 flex flex-col gap-3.5 min-h-[10.5rem]">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
             Continue
           </p>
-          <p className="text-sm font-medium leading-snug line-clamp-3">
+          <p className="text-sm font-medium leading-snug line-clamp-3 text-foreground">
             {snap.recentTitle ||
               scopeLabel ||
               "Pick up a vault file or a syllabus unit."}
           </p>
           {snap.recentPage > 0 ? (
-            <p className="text-xs text-muted">Page {snap.recentPage}</p>
+            <p className="text-xs text-muted tabular-nums">Page {snap.recentPage}</p>
           ) : null}
           {exam ? (
             <AppLink
@@ -326,23 +330,22 @@ export function HomeCockpit() {
 
         <form
           onSubmit={ask}
-          className="lg:col-span-4 bg-card p-4 sm:p-5 flex flex-col gap-3 min-h-[9.5rem]"
+          className="lg:col-span-4 bg-card p-5 sm:p-6 flex flex-col gap-3.5 min-h-[10.5rem]"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
             Ask AI
           </p>
-          <input
+          <Input
+            inputSize="md"
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             placeholder={`Ask about ${branch} sem ${semester}`}
-            className="h-10 px-3 rounded-md border border-border bg-background text-sm outline-none focus:border-border-strong"
+            aria-label="Ask AI prompt"
           />
-          <button
-            type="submit"
-            className="mt-auto h-9 rounded-md bg-foreground text-background text-xs font-medium hover:opacity-90"
-          >
+          <Button type="submit" size="sm" className="mt-auto w-full">
             Ask
-          </button>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Button>
         </form>
 
         {/* Academic graph */}
@@ -371,11 +374,12 @@ export function HomeCockpit() {
         >
           <ClipboardCopy className="w-4 h-4 shrink-0 text-muted" />
           <span className="sr-only">Lab clipboard</span>
-          <input
+          <Input
+            inputSize="sm"
             value={code}
             onChange={(event) => setCode(event.target.value)}
             placeholder="Share code"
-            className="min-w-0 flex-1 h-8 px-2 rounded-md border border-border bg-background text-xs font-mono outline-none"
+            className="min-w-0 flex-1 h-8 px-2.5 text-xs font-mono"
             aria-label="Clipboard share code"
           />
         </form>

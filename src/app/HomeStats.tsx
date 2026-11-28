@@ -74,17 +74,17 @@ export default function HomeStats({
   ] as const;
 
   return (
-    <section className="w-full border-t border-border bg-background-subtle py-14">
-      <div className="max-w-7xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6">
+    <section className="w-full max-w-7xl mx-auto page-gutter pb-10 sm:pb-14">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
         {stats.map(({ label, value }) => (
           <div
             key={label}
-            className="bg-card border border-border card-premium-hover p-6 rounded-2xl shadow-xs text-center relative overflow-hidden"
+            className="bg-card border border-border card-premium-hover p-6 rounded-2xl shadow-card text-center relative overflow-hidden"
           >
-            <p className="text-4xl font-black text-foreground tracking-tight">
+            <p className="text-4xl font-semibold text-foreground tracking-tight tabular-nums">
               <StatsCounter value={value} />
             </p>
-            <p className="text-[11px] font-extrabold uppercase tracking-widest text-foreground-subtle mt-2">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted mt-2">
               {label}
             </p>
           </div>

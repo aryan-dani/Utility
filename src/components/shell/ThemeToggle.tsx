@@ -23,18 +23,19 @@ export function SegmentedThemeToggle({
   ] as const;
 
   return (
-    <div className="flex bg-background/70 border border-border/80 p-0.5 rounded-xl w-full">
+    <div className="flex bg-surface/75 border border-border p-1 rounded-xl w-full gap-0.5">
       {options.map((opt) => {
         const Icon = opt.icon;
         const active = theme === opt.value;
         return (
           <button
             key={opt.value}
+            type="button"
             onClick={() => setTheme(opt.value)}
-            className={`flex-1 flex items-center justify-center py-1.5 px-2 rounded-lg text-xs font-medium transition-all relative ${
+            className={`flex-1 flex items-center justify-center py-1.5 px-2 rounded-lg text-xs font-medium transition-[background-color,color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] relative ${
               active
-                ? "bg-background border border-border/80 text-foreground shadow-xs font-semibold"
-                : "text-muted hover:text-foreground hover:bg-surface/30"
+                ? "bg-card border border-border/80 text-foreground shadow-xs font-semibold"
+                : "text-muted hover:text-foreground hover:bg-card/50 border border-transparent"
             }`}
             title={opt.label}
             aria-label={`Switch to ${opt.label} theme`}

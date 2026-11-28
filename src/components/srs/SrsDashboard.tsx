@@ -253,7 +253,7 @@ export const SrsDashboard = memo(function SrsDashboard({
                       <Layers className="w-3.5 h-3.5" />
                       {total} {total === 1 ? "Card" : "Cards"}
                     </span>
-                    <span>•</span>
+                    <span>·</span>
                     <span
                       className={`flex items-center gap-1 tabular-nums ${due > 0 ? "text-primary-hover font-extrabold" : ""}`}
                     >
@@ -278,7 +278,7 @@ export const SrsDashboard = memo(function SrsDashboard({
                             <div
                               key={idx}
                               style={{ width: `${(count / total) * 100}%` }}
-                              className={`${LEITNER_COLORS[idx]} transition-[width] duration-300`}
+                              className={LEITNER_COLORS[idx]}
                               title={`Box ${idx + 1}: ${count} card(s)`}
                             />
                           );

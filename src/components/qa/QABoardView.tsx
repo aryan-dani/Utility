@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo, useCallback, useDeferredValue } from "react";
 import {
   Plus,
-  Loader2,
   MessageCircle,
   Bookmark,
   HelpCircle,
@@ -23,6 +22,7 @@ import {
   Input,
   PageShell,
   Card,
+  Skeleton,
 } from "@/components/ui";
 import { NeedsConnection, useOnline } from "@/components/NeedsConnection";
 import type {
@@ -392,8 +392,10 @@ export default function QABoardView() {
         {tab === "board" && (
           <>
             {loading ? (
-              <div className="flex items-center justify-center py-16">
-                <Loader2 className="w-6 h-6 animate-spin text-muted" />
+              <div className="space-y-4" aria-busy="true" aria-label="Loading questions">
+                <Skeleton className="h-36 w-full rounded-2xl" />
+                <Skeleton className="h-36 w-full rounded-2xl" />
+                <Skeleton className="h-36 w-full rounded-2xl" />
               </div>
             ) : loadFailed && !online && questions.length === 0 ? (
               <NeedsConnection

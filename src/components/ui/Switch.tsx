@@ -24,16 +24,18 @@ export function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-border transition-colors",
-        checked ? "bg-foreground" : "bg-surface",
+        "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out-premium)]",
+        checked
+          ? "border-foreground bg-foreground"
+          : "border-border bg-surface hover:border-border-strong",
         disabled && "opacity-40 cursor-not-allowed",
         className,
       )}
     >
       <span
         className={cn(
-          "absolute top-0.5 h-4.5 w-4.5 rounded-full bg-background border border-border transition-transform",
-          checked ? "left-[22px]" : "left-0.5",
+          "block h-4.5 w-4.5 rounded-full bg-background shadow-xs transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out-premium)]",
+          checked ? "translate-x-4" : "translate-x-0",
         )}
       />
     </button>

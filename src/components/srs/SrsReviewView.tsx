@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { m as motion } from "framer-motion";
 import { ArrowLeft, Check, HelpCircle, Star, Volume2, X } from "lucide-react";
+import { Button, IconButton } from "@/components/ui";
 import { useMotionSafe } from "@/lib/motion";
 import type { GradeChoice } from "@/lib/srs/scheduling";
 import type { Flashcard } from "@/store/srsStore";
@@ -164,26 +165,24 @@ export const SrsReviewView = memo(function SrsReviewView({
                 <HelpCircle className="w-3.5 h-3.5" /> Question
               </span>
               <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
+                <IconButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onSpeakText(currentCard.question)}
-                  className="tap-target text-muted hover:text-foreground rounded-lg bg-surface/50 border border-border hover:bg-surface transition-colors"
-                  title="Speak Question"
-                  aria-label="Speak question"
+                  label="Speak question"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
+                </IconButton>
+                <IconButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onToggleStar(currentCard.id)}
-                  className="tap-target text-muted hover:text-foreground rounded-lg bg-surface/50 border border-border hover:bg-surface transition-colors"
-                  title="Star Card"
-                  aria-label="Star card"
+                  label="Star card"
                 >
                   <Star
                     className={`w-3.5 h-3.5 ${currentCard.starred ? "fill-foreground text-foreground" : ""}`}
                   />
-                </button>
+                </IconButton>
               </div>
             </div>
 
@@ -205,26 +204,24 @@ export const SrsReviewView = memo(function SrsReviewView({
                 <Check className="w-3.5 h-3.5" /> Answer
               </span>
               <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
+                <IconButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onSpeakText(currentCard.answer)}
-                  className="tap-target text-muted hover:text-foreground rounded-lg bg-surface/50 border border-border hover:bg-surface transition-colors"
-                  title="Speak Answer"
-                  aria-label="Speak answer"
+                  label="Speak answer"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
+                </IconButton>
+                <IconButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onToggleStar(currentCard.id)}
-                  className="tap-target text-muted hover:text-foreground rounded-lg bg-surface/50 border border-border hover:bg-surface transition-colors"
-                  title="Star Card"
-                  aria-label="Star card"
+                  label="Star card"
                 >
                   <Star
                     className={`w-3.5 h-3.5 ${currentCard.starred ? "fill-foreground text-foreground" : ""}`}
                   />
-                </button>
+                </IconButton>
               </div>
             </div>
 
@@ -242,39 +239,45 @@ export const SrsReviewView = memo(function SrsReviewView({
       </div>
 
       {/* Actions & Choices */}
-      <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-4">
-        <button
+      <div className="w-full flex flex-col sm:flex-row justify-center items-center gap-3">
+        <Button
           type="button"
+          variant="secondary"
+          size="lg"
           onClick={() => handleGrade("hard")}
-          className="w-full sm:w-44 flex items-center justify-center gap-2 border border-border bg-card hover:bg-surface-hover text-foreground py-3 text-xs font-bold rounded-xl shadow-xs transition-[background-color,transform] duration-150 hover:-translate-y-0.5"
+          className="w-full sm:w-44 hover:-translate-y-0.5 transition-[background-color,border-color,transform] duration-150"
         >
           <X className="w-4 h-4" />
           <span>
             Hard <kbd className="kbd">1</kbd>
           </span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="lg"
           onClick={() => handleGrade("good")}
-          className="w-full sm:w-44 flex items-center justify-center gap-2 border border-border bg-card hover:bg-surface-hover text-foreground py-3 text-xs font-bold rounded-xl shadow-xs transition-[background-color,transform] duration-150 hover:-translate-y-0.5"
+          className="w-full sm:w-44 hover:-translate-y-0.5 transition-[background-color,border-color,transform] duration-150"
         >
           <Check className="w-4 h-4" />
           <span>
             Good <kbd className="kbd">2</kbd>
           </span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="primary"
+          size="lg"
           onClick={() => handleGrade("easy")}
-          className="w-full sm:w-44 flex items-center justify-center gap-2 border border-border bg-card hover:bg-surface-hover text-foreground py-3 text-xs font-bold rounded-xl shadow-xs transition-[background-color,transform] duration-150 hover:-translate-y-0.5"
+          className="w-full sm:w-44 hover:-translate-y-0.5 transition-[opacity,transform] duration-150"
         >
           <Check className="w-4 h-4" />
           <span>
             Easy <kbd className="kbd">3</kbd>
           </span>
-        </button>
+        </Button>
       </div>
 
       <div className="mt-8 text-center text-muted/60 text-[10px] font-semibold hidden md:block">

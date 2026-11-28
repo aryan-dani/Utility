@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { Segmented } from "@/components/ui";
+import { Input, Segmented } from "@/components/ui";
 import type { QuestionCategory, QuestionStatus } from "@/lib/qa/types";
 
 interface QASearchBarProps {
@@ -25,18 +25,20 @@ export default function QASearchBar({
     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
       {/* Search input */}
       <div className="relative flex-1 min-w-0 w-full sm:max-w-xs">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
-        <input
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
+        <Input
           type="text"
+          inputSize="sm"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Search questions…"
-          className="w-full pl-9 pr-8 py-2 rounded-xl border border-border bg-surface text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-colors"
+          className="pl-9 pr-8"
         />
         {query && (
           <button
             type="button"
             onClick={() => onQueryChange("")}
+            aria-label="Clear search"
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground transition-colors"
           >
             <X className="w-3.5 h-3.5" />

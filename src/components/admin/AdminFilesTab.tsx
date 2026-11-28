@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Edit2, ExternalLink, File as FileIcon, Loader2, Trash, X } from "lucide-react";
-import { Card } from "@/components/ui";
+import { Check, Edit2, ExternalLink, File as FileIcon, Trash, X } from "lucide-react";
+import { Card, EmptyState, Skeleton } from "@/components/ui";
 import { Select } from "@/components/ui/Select";
 import type { Branch, Semester } from "@/lib/academic/scope";
 import { BRANCH_OPTIONS, SEMESTER_OPTIONS } from "@/lib/academic/scope";
@@ -84,13 +84,17 @@ export function AdminFilesTab({
 
       <Card className="rounded-2xl overflow-hidden" padding="none">
         {loadingResources ? (
-          <div className="p-12 flex items-center justify-center">
-            <Loader2 className="w-5 h-5 animate-spin text-muted" />
+          <div className="p-5 space-y-2.5" aria-busy="true" aria-label="Loading files">
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
           </div>
         ) : resources.length === 0 ? (
-          <div className="p-12 text-center text-muted text-sm">
-            No files found for this branch and semester.
-          </div>
+          <EmptyState
+            className="border-0 rounded-none py-12"
+            title="No files found"
+            description="No files found for this branch and semester."
+          />
         ) : (
           <div className="divide-y divide-border max-h-[70vh] overflow-y-auto">
             {resources.map((resource) => {

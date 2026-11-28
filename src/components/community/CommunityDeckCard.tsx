@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 import { BookOpen, Check, Layers, ThumbsUp, Trash2, User } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, IconButton } from "@/components/ui";
 import type { CommunityDeck } from "@/lib/community/types";
 
 interface CommunityDeckCardProps {
@@ -42,33 +42,30 @@ export const CommunityDeckCard = memo(function CommunityDeckCard({
           <Badge uppercase className="font-bold tracking-wider shrink-0">
             {deck.branch} · Sem {deck.semester}
           </Badge>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {isOwner && (
-              <Button
+              <IconButton
                 variant="ghost"
                 size="sm"
                 onClick={() => onRequestDelete(deck.id)}
                 disabled={isDeleting}
-                className="tap-target hover:text-destructive hover:bg-destructive/10"
-                title="Delete Deck"
-                aria-label="Delete Deck"
+                className="hover:text-destructive hover:bg-destructive/10"
+                label="Delete deck"
               >
                 <Trash2 className={`w-4 h-4 ${isDeleting ? "opacity-50" : ""}`} />
-              </Button>
+              </IconButton>
             )}
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant={isUpvoted ? "primary" : "secondary"}
               onClick={() => onUpvote(deck.id, deck.upvotes)}
               disabled={isUpvoted}
-              className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-bold transition-colors ${
-                isUpvoted
-                  ? "bg-primary/10 border border-primary/30 text-primary"
-                  : "bg-surface border border-border text-muted hover:text-foreground hover:bg-surface-hover group-hover:border-border-strong"
-              }`}
+              className="tabular-nums gap-1.5 px-3"
             >
               <ThumbsUp className={`w-3.5 h-3.5 ${isUpvoted ? "fill-current" : ""}`} />
               {deck.upvotes}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -88,12 +85,11 @@ export const CommunityDeckCard = memo(function CommunityDeckCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 mt-6 pt-4 border-t border-border">
+      <div className="grid grid-cols-2 gap-2.5 mt-6 pt-4 border-t border-border">
         <Button
           variant="primary"
           size="sm"
           onClick={() => onStudy(deck)}
-          className="rounded-xl shadow-xs"
         >
           <BookOpen className="w-4 h-4" />
           Study Deck
@@ -102,7 +98,6 @@ export const CommunityDeckCard = memo(function CommunityDeckCard({
           variant="secondary"
           size="sm"
           onClick={() => onCopy(deck)}
-          className="rounded-xl"
         >
           {isCopied ? (
             <>

@@ -100,19 +100,21 @@ export const AskFlashcardsTab = memo(function AskFlashcardsTab({
           </Button>
         </form>
 
-        <div className="flex flex-wrap gap-2 mt-3">
-          <span className="text-xs font-semibold text-muted flex items-center mr-1">
+        <div className="flex flex-wrap items-center gap-1.5 mt-3">
+          <span className="text-xs font-semibold text-muted mr-1">
             Try topics:
           </span>
           {subjects.slice(0, 4).map((sub) => (
-            <button
+            <Button
               key={sub}
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => onTopicChange(sub)}
-              className="text-xs bg-surface border border-border hover:border-border-strong text-muted hover:text-foreground px-2.5 py-1 rounded-lg transition-colors shadow-xs"
+              className="h-7 min-h-7 px-2.5 text-xs font-medium"
             >
               {sub}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -184,68 +186,64 @@ export const AskFlashcardsTab = memo(function AskFlashcardsTab({
             </div>
           </div>
 
-          <div className="flex items-center justify-between w-full mt-6 gap-4">
-            <button
+          <div className="flex items-center justify-between w-full mt-6 gap-3">
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setIsFlipped(false);
                 setCurrentCardIndex(
                   (prev) => (prev - 1 + flashcards.length) % flashcards.length,
                 );
               }}
-              className="inline-flex items-center gap-1.5 h-8 px-3 bg-surface border border-border rounded-lg text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors shadow-xs"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               Prev
-            </button>
+            </Button>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant={knownCards[currentCardKey] === false ? "destructive" : "secondary"}
+                size="sm"
                 onClick={() => {
                   setKnownCards((prev) => ({ ...prev, [currentCardKey]: false }));
                   setIsFlipped(false);
                   setCurrentCardIndex((prev) => (prev + 1) % flashcards.length);
                 }}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border transition-colors shadow-xs ${
-                  knownCards[currentCardKey] === false
-                    ? "bg-destructive text-destructive-foreground border-destructive"
-                    : "bg-surface border-border text-muted hover:text-foreground"
-                }`}
               >
                 <XCircle className="w-3.5 h-3.5" />
                 Review
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
+                variant={knownCards[currentCardKey] === true ? "primary" : "secondary"}
+                size="sm"
                 onClick={() => {
                   setKnownCards((prev) => ({ ...prev, [currentCardKey]: true }));
                   setIsFlipped(false);
                   setCurrentCardIndex((prev) => (prev + 1) % flashcards.length);
                 }}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold border transition-colors shadow-xs ${
-                  knownCards[currentCardKey] === true
-                    ? "bg-foreground text-background border-foreground font-semibold"
-                    : "bg-surface border-border text-muted hover:text-foreground"
-                }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Got it
-              </button>
+              </Button>
             </div>
 
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setIsFlipped(false);
                 setCurrentCardIndex((prev) => (prev + 1) % flashcards.length);
               }}
-              className="inline-flex items-center gap-1.5 h-8 px-3 bg-surface border border-border rounded-lg text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors shadow-xs"
             >
               Next
               <ChevronRight className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
 
           <div className="mt-8 pt-6 border-t border-border w-full flex flex-col sm:flex-row items-center justify-between gap-4">

@@ -209,7 +209,7 @@ const ResourceCard = memo(function ResourceCard({
             onClick={(e) => stop(e, () => onShare(item))}
             aria-label="Copy share link"
             title="Copy share link"
-            className="w-full gap-1.5 min-h-11 rounded-xl"
+            className="w-full gap-1.5"
           >
             <Link2 className="w-3.5 h-3.5 text-muted" />
             Share
@@ -219,7 +219,7 @@ const ResourceCard = memo(function ResourceCard({
           size="sm"
           variant="secondary"
           onClick={(e) => stop(e, handleOpen)}
-          className="w-full gap-1.5 min-h-11 rounded-xl"
+          className="w-full gap-1.5"
         >
           <ExternalLink className="w-3.5 h-3.5 text-muted" />
           Open
@@ -234,7 +234,7 @@ const ResourceCard = memo(function ResourceCard({
                 ? relatedCodes[0].title
                 : "Open writeup to pick a related code"
             }
-            className="w-full gap-1.5 min-h-11 rounded-xl"
+            className="w-full gap-1.5"
           >
             <Code2 className="w-3.5 h-3.5 text-muted" />
             Code

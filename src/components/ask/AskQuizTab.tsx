@@ -75,19 +75,21 @@ export const AskQuizTab = memo(function AskQuizTab({
           </Button>
         </form>
 
-        <div className="flex flex-wrap gap-2 mt-3">
-          <span className="text-xs font-semibold text-muted flex items-center mr-1">
+        <div className="flex flex-wrap items-center gap-1.5 mt-3">
+          <span className="text-xs font-semibold text-muted mr-1">
             Try topics:
           </span>
           {subjects.slice(0, 4).map((sub) => (
-            <button
+            <Button
               key={sub}
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => onTopicChange(sub)}
-              className="text-xs bg-surface border border-border hover:border-border-strong text-muted hover:text-foreground px-2.5 py-1 rounded-lg transition-colors shadow-xs"
+              className="h-7 min-h-7 px-2.5 text-xs font-medium"
             >
               {sub}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

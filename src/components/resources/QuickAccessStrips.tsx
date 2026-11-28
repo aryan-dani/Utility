@@ -42,9 +42,9 @@ export const QuickAccessStrips = memo(function QuickAccessStrips({
   return (
     <>
       {favoriteResources.length > 0 && (
-        <div className="rounded-xl border border-border/70 bg-card/80 p-3 shadow-card">
-          <div className="flex items-center gap-1.5 mb-2.5">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-foreground text-background">
+        <div className="rounded-2xl border border-border bg-card p-3.5 shadow-card">
+          <div className="flex items-center gap-2 mb-2.5">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-surface text-foreground">
               <Star className="w-3 h-3 fill-current" />
             </div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -61,7 +61,7 @@ export const QuickAccessStrips = memo(function QuickAccessStrips({
               return (
                 <div
                   key={r.id}
-                  className="group/fav relative shrink-0 max-w-[12rem] rounded-lg border border-border bg-surface/60 pl-2.5 pr-1 py-1.5 flex items-center gap-1.5 hover:bg-surface-hover hover:border-border-strong transition-colors"
+                  className="group/fav relative shrink-0 max-w-[12.5rem] rounded-xl border border-border bg-surface/50 pl-3 pr-1.5 py-2 flex items-center gap-1.5 hover:bg-surface hover:border-border-strong transition-colors"
                 >
                   <button
                     type="button"

@@ -111,14 +111,14 @@ export default function NavUserMenu({
     if (collapsed) {
       return (
         <div
-          className="w-10 h-10 rounded-xl border border-border bg-surface/60 animate-pulse"
+          className="w-10 h-10 rounded-xl border border-border skeleton"
           aria-label="Loading account"
         />
       );
     }
     return (
       <div
-        className="w-full h-16 rounded-xl border border-border bg-surface/60 animate-pulse"
+        className="w-full h-16 rounded-xl border border-border skeleton"
         aria-label="Loading account"
       />
     );

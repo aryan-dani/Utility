@@ -16,7 +16,6 @@ import {
   GraduationCap,
   HardDrive,
   Link as LinkIcon,
-  Loader2,
   LogOut,
   Palette,
   Save,
@@ -26,7 +25,12 @@ import { ScopeSelector } from "@/components/academic/ScopeSelector";
 import { ConnectedAccountsCard } from "@/components/profile/ConnectedAccountsCard";
 import { ProfileThemeToggle } from "@/components/profile/ProfileThemeToggle";
 import AppLink from "@/components/ui/AppLink";
-import { PageShell } from "@/components/ui/LayoutPrimitives";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Card } from "@/components/ui/Card";
+import { Field, PageShell } from "@/components/ui/LayoutPrimitives";
+import { Input } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { BRANCH_OPTIONS_LONG, isAcademicYear } from "@/lib/academic/scope";
 import { authFetch } from "@/lib/authFetch";
@@ -511,24 +515,22 @@ export default function ProfileClientComponent() {
         </AppLink>
 
         <PageHeader
-          className="mb-8"
+          divider
           eyebrow="Your account"
           title="Profile Settings"
           description="Personalize your avatar, set your academic workspace, and manage how you sign in across Utility."
         />
 
-        <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-7">
           <div className="lg:col-span-1 flex flex-col gap-5">
-            <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex flex-col items-center text-center relative overflow-hidden">
-              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary/30 to-foreground/20" />
-
-              <div className="w-28 h-28 rounded-2xl bg-foreground text-background flex items-center justify-center text-4xl font-black shadow-md border border-border/70 overflow-hidden mb-4 shrink-0 ring-4 ring-background">
+            <Card padding="md" className="flex flex-col items-center text-center relative overflow-hidden">
+              <div className="w-24 h-24 rounded-2xl bg-foreground text-background flex items-center justify-center text-3xl font-semibold shadow-card border border-border overflow-hidden mb-4 shrink-0">
                 {photoURL ? (
                   <Image
                     src={photoURL}
                     alt="Avatar"
-                    width={112}
-                    height={112}
+                    width={96}
+                    height={96}
                     className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
                     unoptimized
@@ -538,7 +540,7 @@ export default function ProfileClientComponent() {
                 )}
               </div>
 
-              <h2 className="text-base font-bold text-foreground truncate max-w-full">
+              <h2 className="text-base font-semibold text-foreground truncate max-w-full">
                 {displayName || currentUser.email?.split("@")[0] || "Student"}
               </h2>
               <p className="text-[11px] text-muted font-mono mt-0.5 truncate max-w-full">
@@ -546,100 +548,100 @@ export default function ProfileClientComponent() {
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
-                <span className="inline-flex items-center text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-surface-hover/80 border border-border text-muted">
-                  {providerLabel}
-                </span>
+                <Badge uppercase>{providerLabel}</Badge>
                 {memberSince && (
-                  <span className="inline-flex items-center text-[9px] font-semibold px-2 py-0.5 rounded-full bg-surface/80 border border-border text-muted">
-                    Since {memberSince}
-                  </span>
+                  <Badge>Since {memberSince}</Badge>
                 )}
               </div>
-            </div>
+            </Card>
 
-            <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs flex flex-col gap-3">
-              <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <GraduationCap className="w-3.5 h-3.5 text-muted" />
+            <Card padding="md" className="flex flex-col gap-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <GraduationCap className="w-3.5 h-3.5" />
                 Active workspace
               </h3>
-              <div className="rounded-xl border border-border/80 bg-surface/40 p-3.5 space-y-2">
-                <p className="text-sm font-bold text-foreground">{selectedAcademicYear}</p>
+              <div className="rounded-xl border border-border bg-surface/50 p-3.5 space-y-1.5">
+                <p className="text-sm font-semibold text-foreground">{selectedAcademicYear}</p>
                 <p className="text-xs text-muted leading-relaxed">{branchLabel}</p>
-                <p className="text-xs font-semibold text-foreground">
+                <p className="text-xs font-medium text-foreground">
                   Semester {selectedSemester}
                 </p>
               </div>
-              <p className="text-[10px] text-muted leading-relaxed">
+              <p className="text-[11px] text-muted leading-relaxed">
                 Resources, syllabus, and AI answers follow this scope after you save.
               </p>
-              <AppLink
+              <ButtonLink
                 href={`/resources?${workspaceQs}`}
-                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground hover:text-foreground/80 border border-border rounded-xl px-3 py-2.5 bg-background hover:bg-surface/50 transition-colors"
+                variant="secondary"
+                size="sm"
+                className="w-full justify-between"
               >
                 Open resources
-                <ExternalLink className="w-3 h-3" />
-              </AppLink>
-            </div>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </ButtonLink>
+            </Card>
 
-            <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs flex flex-col gap-3">
-              <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5 text-muted" />
+            <Card padding="md" className="flex flex-col gap-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5" />
                 Appearance
               </h3>
               <ProfileThemeToggle />
-              <p className="text-[10px] text-muted leading-relaxed">
+              <p className="text-[11px] text-muted leading-relaxed">
                 Choose light, dark, or match your system preference.
               </p>
-            </div>
+            </Card>
 
-            <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs flex flex-col gap-3">
-              <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <LinkIcon className="w-3.5 h-3.5 text-muted" />
+            <Card padding="md" className="flex flex-col gap-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <LinkIcon className="w-3.5 h-3.5" />
                 Custom Image Link
               </h3>
               <div className="flex gap-2">
-                <input
+                <Input
                   type="url"
+                  inputSize="sm"
                   placeholder="https://example.com/avatar.jpg"
                   value={tempPhotoUrl}
                   onChange={(e) => setTempPhotoUrl(e.target.value)}
-                  className="flex-1 min-w-0 w-full bg-surface/50 border border-border/70 rounded-xl px-3.5 py-2.5 text-xs outline-none focus:border-foreground/45 text-foreground placeholder:text-muted truncate transition-colors duration-200"
+                  className="flex-1 min-w-0 truncate text-xs"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={handleCustomPhotoUrlSubmit}
-                  className="bg-surface hover:bg-surface-hover border border-border text-foreground font-bold text-xs px-4 py-2.5 rounded-xl transition-colors duration-200 shrink-0"
+                  className="shrink-0"
                 >
                   Apply
-                </button>
+                </Button>
               </div>
-              <p className="text-[10px] text-muted-hover leading-relaxed">
+              <p className="text-[11px] text-muted leading-relaxed">
                 Paste any public image URL (JPEG, PNG, SVG) to set it as your profile avatar.
               </p>
-            </div>
+            </Card>
           </div>
 
           <div className="lg:col-span-2 flex flex-col gap-6">
-            <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex flex-col gap-6">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2 pb-3 border-b border-border/50">
+            <Card padding="lg" className="flex flex-col gap-6">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 pb-3 border-b border-border">
                 <User className="w-4 h-4 text-muted" />
                 General Information
               </h3>
 
-              <div className="flex flex-col gap-2">
-                <label className="text-xs font-bold text-foreground">Display Name</label>
-                <input
+              <Field label="Display Name" htmlFor="profile-display-name">
+                <Input
+                  id="profile-display-name"
                   type="text"
                   required
                   placeholder="E.g., John Doe"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full bg-background border border-border/95 rounded-xl px-4 py-3 text-sm outline-none focus:ring-1 focus:ring-foreground focus:border-foreground text-foreground placeholder:text-muted transition-colors"
                 />
-              </div>
+              </Field>
 
               <div className="flex flex-col gap-3">
-                <label className="text-xs font-bold text-foreground">
+                <label className="text-xs font-semibold text-foreground">
                   Choose Preset Avatar (Monochrome)
                 </label>
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
@@ -648,7 +650,7 @@ export default function ProfileClientComponent() {
                       key={preset.label}
                       type="button"
                       onClick={() => selectPresetAvatar(preset, url)}
-                      className="aspect-square rounded-xl active:scale-[0.97] transition-transform flex items-center justify-center text-2xl relative shadow-xs group border border-border/50 hover:border-foreground/30 overflow-hidden"
+                      className="aspect-square rounded-xl active:scale-[0.97] transition-transform flex items-center justify-center text-2xl relative shadow-xs group border border-border hover:border-border-strong overflow-hidden"
                       style={{
                         background: `linear-gradient(135deg, ${preset.start} 0%, ${preset.end} 100%)`,
                       }}
@@ -656,23 +658,21 @@ export default function ProfileClientComponent() {
                     >
                       <span className="filter grayscale brightness-90">{preset.emoji}</span>
                       {photoURL !== "" && photoURL === url && (
-                        <span className="absolute top-1 right-1 w-2 h-2 bg-foreground border border-background rounded-full" />
+                        <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-foreground border border-background rounded-full" />
                       )}
                     </button>
                   ))}
                 </div>
               </div>
-            </div>
+            </Card>
 
-            <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex flex-col gap-5">
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border/50">
-                <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <Card padding="lg" className="flex flex-col gap-5">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <GraduationCap className="w-4 h-4 text-muted" />
                   Academic workspace
                 </h3>
-                <span className="text-[10px] font-semibold text-muted bg-surface border border-border rounded-full px-2 py-0.5 shrink-0">
-                  Syncs app-wide
-                </span>
+                <Badge className="shrink-0">Syncs app-wide</Badge>
               </div>
 
               <ScopeSelector
@@ -684,14 +684,14 @@ export default function ProfileClientComponent() {
                 onBranchChange={setSelectedBranch}
                 onSemesterChange={setSelectedSemester}
               />
-              <p className="text-[10px] text-muted leading-relaxed">
+              <p className="text-xs text-muted leading-relaxed">
                 Pick your year, branch, and semester. Saving updates the sidebar,
                 resources, syllabus tracker, and AI context.
               </p>
-            </div>
+            </Card>
 
-            <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex flex-col gap-4">
-              <h3 className="text-sm font-bold text-foreground pb-3 border-b border-border/50">
+            <Card padding="lg" className="flex flex-col gap-4">
+              <h3 className="text-sm font-semibold text-foreground pb-3 border-b border-border">
                 Quick shortcuts
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -701,16 +701,16 @@ export default function ProfileClientComponent() {
                     <AppLink
                       key={item.href}
                       href={item.href}
-                      className="group flex items-start gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5 hover:border-border-strong hover:bg-surface/40 transition-colors"
+                      className="group flex items-start gap-3 rounded-xl border border-border bg-surface/40 p-3.5 hover:border-border-strong hover:bg-surface transition-colors"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground group-hover:border-border-strong">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground group-hover:border-border-strong">
                         <Icon className="w-4 h-4" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-xs font-bold text-foreground">
+                        <span className="block text-xs font-semibold text-foreground">
                           {item.label}
                         </span>
-                        <span className="block text-[10px] text-muted mt-0.5">
+                        <span className="block text-[11px] text-muted mt-0.5">
                           {item.desc}
                         </span>
                       </span>
@@ -718,10 +718,10 @@ export default function ProfileClientComponent() {
                   );
                 })}
               </div>
-            </div>
+            </Card>
 
-            <div className="bg-card border border-border/80 rounded-2xl p-6 shadow-xs flex flex-col gap-4">
-              <h3 className="text-sm font-bold text-foreground pb-3 border-b border-border/50 flex items-center gap-2">
+            <Card padding="lg" className="flex flex-col gap-4">
+              <h3 className="text-sm font-semibold text-foreground pb-3 border-b border-border flex items-center gap-2">
                 <HardDrive className="w-4 h-4 text-muted" />
                 Offline files
               </h3>
@@ -729,8 +729,11 @@ export default function ProfileClientComponent() {
                 Recently opened Drive files may stay in this browser. Clearing frees storage;
                 they download again the next time you open them.
               </p>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
+                className="self-start"
                 onClick={async () => {
                   try {
                     await notify.promise(clearDriveFileCache(), {
@@ -743,11 +746,10 @@ export default function ProfileClientComponent() {
                     /* surfaced by notify.promise */
                   }
                 }}
-                className="self-start inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs font-semibold text-foreground hover:bg-surface-hover transition-colors"
               >
                 Clear offline files
-              </button>
-            </div>
+              </Button>
+            </Card>
 
             <ConnectedAccountsCard
               isGoogle={isGoogle}
@@ -760,44 +762,39 @@ export default function ProfileClientComponent() {
               onLinkGoogle={() => void handleLinkGoogle()}
             />
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-1 rounded-2xl border border-border/80 bg-card/80 p-4">
+            <Card padding="sm" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4">
               <div className="flex flex-col gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive hover:bg-destructive/10 border border-destructive/20 w-fit"
                   onClick={async () => {
                     await auth.signOut();
                     router.push("/");
                   }}
-                  className="flex items-center gap-2 text-xs font-bold text-destructive hover:bg-destructive/10 border border-destructive/20 hover:border-transparent px-4 py-2.5 rounded-xl transition-colors w-fit"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Sign out
-                </button>
+                </Button>
                 {lastSavedAt && (
-                  <p className="text-[10px] text-muted">
+                  <p className="text-[11px] text-muted">
                     Last saved {new Date(lastSavedAt).toLocaleString()}
                   </p>
                 )}
               </div>
 
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                size="md"
                 disabled={saving}
-                className="flex items-center justify-center gap-2 bg-foreground text-background font-bold text-sm px-6 py-3 rounded-xl hover:opacity-90 disabled:opacity-50 transition-[opacity,transform] active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] shadow-md sm:ml-auto disabled:active:scale-100"
+                className="sm:ml-auto"
               >
-                {saving ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Saving changes...
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    Save Settings
-                  </>
-                )}
-              </button>
-            </div>
+                {!saving && <Save className="w-4 h-4" />}
+                {saving ? "Saving changes…" : "Save Settings"}
+              </Button>
+            </Card>
           </div>
         </form>
 

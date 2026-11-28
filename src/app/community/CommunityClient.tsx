@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/toast";
-import { Button, Card, Modal, Segmented, PageHeader, PageShell } from "@/components/ui";
+import { Button, EmptyState, Modal, Segmented, PageHeader, PageShell } from "@/components/ui";
 import { NeedsConnection, useOnline } from "@/components/NeedsConnection";
 import { homeOrVercelJson } from "@/lib/homeApi";
 import { WHATSAPP_COMMUNITY_URL, WHATSAPP_GROUPS } from "@/lib/communityLinks";
@@ -294,7 +294,7 @@ export default function CommunityClient({
       {/* WhatsApp community */}
       <section className="mb-12 space-y-5">
         <PageHeader
-          className="border-b border-border pb-6"
+          divider
           eyebrow="WhatsApp community"
           title="Utility OS · MIT-WPU"
           description="One community invite unlocks four rooms. Pick what you need: updates, casual chat, academic help, or product feedback."
@@ -302,7 +302,7 @@ export default function CommunityClient({
             <Button
               variant="primary"
               size="md"
-              className="shrink-0 rounded-xl"
+              className="shrink-0"
               onClick={() => window.open(WHATSAPP_COMMUNITY_URL, "_blank", "noopener,noreferrer")}
             >
               Join on WhatsApp
@@ -320,7 +320,7 @@ export default function CommunityClient({
               href={WHATSAPP_COMMUNITY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex gap-4 rounded-xl border border-border bg-card p-4 sm:p-5 text-left transition-colors hover:bg-surface/60 hover:border-border-strong focus-visible:outline-offset-2"
+              className="group flex gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5 text-left shadow-card transition-[background-color,border-color,box-shadow] duration-200 hover:bg-surface/60 hover:border-border-strong focus-visible:outline-offset-2"
             >
               <div className="w-10 h-10 rounded-xl border border-border bg-surface flex items-center justify-center shrink-0 text-foreground group-hover:border-foreground/30 transition-colors">
                 <Icon className="w-[18px] h-[18px]" />
@@ -403,7 +403,7 @@ export default function CommunityClient({
       </div>
 
       {/* Decks Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-border rounded-2xl overflow-hidden border border-border shadow-card">
         {filteredDecks.map((deck) => (
           <CommunityDeckCard
             key={deck.id}
@@ -428,24 +428,22 @@ export default function CommunityClient({
             description="Community decks need the internet to load. Your saved SRS decks on this device still work offline."
           />
         ) : (
-        <Card
-          padding="lg"
-          className="flex flex-col items-center justify-center p-16 text-center border-dashed bg-surface my-12"
-        >
-          <Search className="w-10 h-10 text-muted/30 mb-3" />
-          <p className="text-base font-semibold text-foreground mb-1">
-            No community decks found
-          </p>
-          <p className="text-sm text-muted mb-6">
-            {searchQuery
+        <EmptyState
+          className="my-12"
+          icon={<Search className="w-8 h-8" />}
+          title="No community decks found"
+          description={
+            searchQuery
               ? `No matches for "${searchQuery}"`
-              : "Be the first scholar to publish a deck!"}
-          </p>
-          <Button variant="primary" size="sm" className="rounded-xl" onClick={() => { router.push("/ask"); }}>
-            Generate & Publish a Deck
-            <ArrowRight className="w-4 h-4" />
-          </Button>
-        </Card>
+              : "Be the first scholar to publish a deck!"
+          }
+          action={
+            <Button variant="primary" size="sm" onClick={() => { router.push("/ask"); }}>
+              Generate & Publish a Deck
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          }
+        />
         ))}
 
       <CommunityStudyModal

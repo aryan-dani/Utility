@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { CheckCircle2, Trash2, User, Clock, Eye, Sparkles } from "lucide-react";
+import { IconButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { timeAgo, type QAAnswer } from "@/lib/qa/types";
 import VoteButton from "./VoteButton";
@@ -76,14 +77,15 @@ function AnswerCardInner({
               </button>
             )}
             {canDelete && (
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="sm"
                 onClick={onDelete}
-                className="p-1.5 rounded-lg text-muted hover:text-destructive hover:bg-destructive/10 transition-colors active:scale-95"
-                title={canModerate && !isOwnAnswer ? "Delete as admin" : "Delete your answer"}
+                className="hover:text-destructive hover:bg-destructive/10"
+                label={canModerate && !isOwnAnswer ? "Delete as admin" : "Delete your answer"}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              </IconButton>
             )}
           </div>
         </div>

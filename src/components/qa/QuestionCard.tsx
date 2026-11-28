@@ -17,7 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { timeAgo, type QAQuestion } from "@/lib/qa/types";
-import { Card } from "@/components/ui";
+import { Card, IconButton } from "@/components/ui";
 import VoteButton from "./VoteButton";
 
 interface QuestionCardProps {
@@ -48,8 +48,8 @@ const QuestionCard = memo(function QuestionCard({
   return (
     <Card
       hover
-      padding="lg"
-      className="content-visibility-auto group relative bg-card/80 hover:bg-card hover:border-primary/40 cursor-pointer active:scale-[0.985] p-5 sm:p-6"
+      padding="md"
+      className="content-visibility-auto group relative bg-card hover:border-border-strong cursor-pointer active:scale-[0.99] sm:p-6"
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -92,7 +92,7 @@ const QuestionCard = memo(function QuestionCard({
               e.stopPropagation();
               onSave();
             }}
-            className="p-1.5 sm:p-2 rounded-xl text-muted hover:text-foreground hover:bg-surface border border-transparent hover:border-border/60 transition-colors active:scale-95"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface border border-transparent hover:border-border transition-colors active:scale-95"
             title={isSaved ? "Unsave question" : "Save question"}
             aria-label={isSaved ? "Unsave question" : "Save question"}
           >
@@ -104,18 +104,18 @@ const QuestionCard = memo(function QuestionCard({
           </button>
 
           {canDelete && onDelete && (
-            <button
-              type="button"
+            <IconButton
+              variant="ghost"
+              size="sm"
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete();
               }}
-              className="p-1.5 sm:p-2 rounded-xl text-muted/70 hover:text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20 transition-colors active:scale-95"
-              title="Delete question"
-              aria-label="Delete question"
+              className="hover:text-destructive hover:bg-destructive/10"
+              label="Delete question"
             >
               <Trash2 className="w-4 h-4" />
-            </button>
+            </IconButton>
           )}
         </div>
       </div>

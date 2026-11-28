@@ -136,8 +136,12 @@ export default function RootLayout({
           </div>
           <InstallPrompt />
         </Providers>
-        <Analytics />
-        <SpeedInsights sampleRate={0.1} />
+        {Boolean(process.env.VERCEL || process.env.NEXT_PUBLIC_VERCEL_ENV) && (
+          <>
+            <Analytics />
+            <SpeedInsights sampleRate={0.1} />
+          </>
+        )}
       </body>
     </html>
   );

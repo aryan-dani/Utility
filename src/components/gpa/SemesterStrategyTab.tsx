@@ -120,21 +120,21 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
       </div>
 
       {isCalculated && (
-        <div id="strategy-results" className="space-y-12 pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 bg-foreground text-background p-4 sm:p-8 rounded-2xl flex flex-col items-center justify-center text-center shadow-card relative overflow-hidden">
-              <p className="text-background/60 text-[10px] font-black uppercase tracking-widest mb-2">
+        <div id="strategy-results" className="space-y-10 pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1 bg-foreground text-background p-6 sm:p-8 rounded-2xl flex flex-col items-center justify-center text-center shadow-card relative overflow-hidden">
+              <p className="text-background/60 text-[10px] font-bold uppercase tracking-widest mb-2">
                 Absolute Best-Case GPA
               </p>
-              <div className="text-8xl font-black tracking-tighter mb-4 tabular-nums">
+              <div className="text-7xl font-semibold tracking-tight mb-4 tabular-nums">
                 {bestCaseGPA.toFixed(2)}
               </div>
-              <p className="text-background/40 text-[10px] uppercase font-bold tracking-wider leading-relaxed px-4">
+              <p className="text-background/50 text-[10px] uppercase font-semibold tracking-wider leading-relaxed px-4">
                 Assuming 40/40 in all final exams
               </p>
             </div>
 
-            <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
+            <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-2xl overflow-hidden border border-border shadow-card">
               {currentBranch.finals.map((sub) => {
                 const current = marks[sub.id] || 0;
                 const maxPossible = current + 40;
@@ -143,11 +143,11 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
 
                 return (
                   <div key={sub.id} className="bg-card p-5 flex flex-col justify-between">
-                    <div className="flex justify-between items-start mb-4">
-                      <h3 className="font-black text-sm uppercase text-foreground">
+                    <div className="flex justify-between items-start gap-2 mb-4">
+                      <h3 className="font-semibold text-sm text-foreground">
                         {sub.name}
                       </h3>
-                      <div className="bg-surface px-2 py-1 rounded-md text-[10px] font-black text-muted border border-border">
+                      <div className="bg-surface px-2 py-0.5 rounded-md text-[10px] font-semibold text-muted border border-border shrink-0">
                         {sub.credits} Cr
                       </div>
                     </div>
@@ -155,9 +155,9 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
                       <p className="text-[10px] font-bold text-muted uppercase tracking-wider">
                         Target Pointer
                       </p>
-                      <div className="text-2xl font-black text-foreground flex items-baseline gap-2 tabular-nums">
+                      <div className="text-2xl font-semibold text-foreground flex items-baseline gap-2 tabular-nums">
                         {bestGP}{" "}
-                        <span className="text-xs font-bold text-muted tracking-normal">
+                        <span className="text-xs font-medium text-muted tracking-normal">
                           Need min {requiredForBest} marks
                         </span>
                       </div>
@@ -168,22 +168,22 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
             </div>
           </div>
 
-          <div className="bg-card border border-border p-4 sm:p-8 rounded-2xl shadow-sm border-dashed">
-            <div className="flex flex-col md:flex-row items-center justify-between mb-10 gap-6">
+          <Card padding="lg" className="p-5 sm:p-8">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-6">
               <div>
-                <h2 className="text-2xl font-black text-foreground flex items-center gap-3">
-                  <Zap className="w-6 h-6 text-foreground" />
+                <h2 className="text-xl font-semibold text-foreground flex items-center gap-2.5 tracking-tight">
+                  <Zap className="w-5 h-5 text-muted" />
                   Projected Simulator
                 </h2>
-                <p className="text-muted text-sm mt-1 uppercase tracking-widest font-bold">
+                <p className="text-muted text-xs mt-1 uppercase tracking-wider font-semibold">
                   Select realistic targets to see your projected GPA
                 </p>
               </div>
-              <div className="bg-surface border border-border px-4 sm:px-10 py-6 text-center min-w-0 sm:min-w-[200px] rounded-xl shadow-xs">
-                <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-1">
+              <div className="bg-surface/70 border border-border px-6 sm:px-8 py-4 text-center min-w-0 sm:min-w-[180px] rounded-xl">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted mb-1">
                   Projected GPA
                 </p>
-                <div className="text-5xl font-black text-foreground tracking-tighter tabular-nums">
+                <div className="text-4xl font-semibold text-foreground tracking-tight tabular-nums">
                   {simulatedGPA.toFixed(2)}
                 </div>
               </div>
@@ -198,12 +198,12 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
                 return (
                   <div key={sub.id} className="space-y-4">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-sm font-black uppercase text-foreground min-w-0 truncate sm:min-w-[120px] sm:overflow-visible sm:whitespace-normal">
+                      <span className="text-sm font-semibold text-foreground min-w-0 truncate sm:min-w-[120px] sm:overflow-visible sm:whitespace-normal">
                         {sub.name}
                       </span>
-                      <div className="h-px flex-1 bg-border/50 hidden sm:block" />
+                      <div className="h-px flex-1 bg-border/60 hidden sm:block" />
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-7 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 max-w-xl">
+                    <div className="grid grid-cols-2 sm:grid-cols-7 gap-px bg-border rounded-xl overflow-hidden border border-border max-w-xl">
                       {GP_SCALE.map((gp) => {
                         const isDisabled = gp > bestGP;
                         const isActive = simSelections[sub.id] === gp;
@@ -214,11 +214,11 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
                             type="button"
                             disabled={isDisabled}
                             onClick={() => onSelectSimGp(sub.id, gp)}
-                            className={`py-3 min-h-11 text-center text-xs font-bold transition-colors ${
+                            className={`py-3 min-h-11 text-center text-xs font-semibold tabular-nums transition-colors ${
                               isDisabled ? "bg-card opacity-20 cursor-not-allowed" : ""
                             } ${
                               isActive
-                                ? "bg-foreground text-background font-black"
+                                ? "bg-foreground text-background"
                                 : "bg-surface text-muted hover:text-foreground hover:bg-surface-hover"
                             }`}
                           >
@@ -231,19 +231,19 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
                 );
               })}
             </div>
-          </div>
+          </Card>
 
-          <details className="group bg-surface/30 border border-border rounded-2xl overflow-hidden">
-            <summary className="px-4 sm:px-8 py-6 cursor-pointer flex items-center justify-between hover:bg-surface/50 active:bg-surface/60 transition-colors">
+          <details className="group bg-card border border-border rounded-2xl overflow-hidden shadow-card">
+            <summary className="px-4 sm:px-8 py-5 cursor-pointer flex items-center justify-between hover:bg-surface/40 active:bg-surface/60 transition-colors">
               <div className="flex items-center gap-3">
-                <Search className="w-5 h-5 text-muted" />
-                <span className="font-black text-sm uppercase tracking-widest text-foreground">
+                <Search className="w-4 h-4 text-muted" />
+                <span className="font-semibold text-sm text-foreground">
                   Advanced Bracket Breakdown
                 </span>
               </div>
               <ChevronLeft className="w-5 h-5 text-muted group-open:-rotate-90 transition-transform" />
             </summary>
-            <div className="p-4 sm:p-8 pt-0 grid grid-cols-1 md:grid-cols-2 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm bg-card">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-border border-t border-border">
               {currentBranch.finals.map((sub) => {
                 const currentMarks = marks[sub.id] || 0;
                 const rawPassReq = 40 - currentMarks;

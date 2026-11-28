@@ -21,12 +21,13 @@ export default function PrivacyPage() {
   return (
     <article className="page-shell max-w-3xl">
       <PageHeader
+        divider
         eyebrow="Legal"
         title={`${APP_LEGAL_NAME} privacy policy`}
         description="This policy describes what Utility collects, who processes it, how long it is kept, and how you can delete it."
       />
 
-      <p className="text-xs text-muted mt-4">Last updated 26 September 2026</p>
+      <p className="text-xs text-muted">Last updated 26 September 2026</p>
 
       <div className="mt-10 space-y-10 text-sm text-foreground-subtle leading-relaxed">
         <section className="space-y-3">

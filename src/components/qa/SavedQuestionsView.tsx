@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Bookmark } from "lucide-react";
+import { Bookmark } from "lucide-react";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { qaFetch as authFetch } from "@/lib/homeApi";
 import { notify } from "@/lib/toast";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, Skeleton } from "@/components/ui";
 import { useAdminStatus } from "@/lib/adminStatus";
 import { useQAInteractions } from "@/lib/qa/useQAInteractions";
 import type { QAQuestion } from "@/lib/qa/types";
@@ -101,8 +101,9 @@ export default function SavedQuestionsView({ onOpenThread }: SavedQuestionsViewP
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-muted" />
+      <div className="space-y-4" aria-busy="true" aria-label="Loading saved questions">
+        <Skeleton className="h-36 w-full rounded-2xl" />
+        <Skeleton className="h-36 w-full rounded-2xl" />
       </div>
     );
   }

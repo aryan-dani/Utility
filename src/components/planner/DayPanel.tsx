@@ -3,6 +3,7 @@
 import { memo, useRef } from "react";
 import { AnimatePresence, m as motion } from "framer-motion";
 import { CalendarDays, Plus, X } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
 import { TaskItem, type TaskActionHandlers } from "@/components/planner/TaskItem";
 import { useFocusTrapDialog } from "@/lib/hooks/useFocusTrapDialog";
 import { useMotionSafe } from "@/lib/motion";
@@ -82,14 +83,14 @@ export const DayPanel = memo(function DayPanel({
               </p>
             </div>
           </div>
-          <button
-            type="button"
+          <IconButton
+            variant="secondary"
+            size="sm"
             onClick={onClose}
-            className="tap-target rounded-lg bg-surface border border-border text-muted hover:text-foreground transition-colors"
-            aria-label="Close day details"
+            label="Close day details"
           >
             <X className="w-4 h-4" />
-          </button>
+          </IconButton>
         </div>
 
         {tasks.length > 0 && (

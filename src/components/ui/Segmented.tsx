@@ -72,7 +72,7 @@ export function Segmented<T extends string | number>({
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={cn(
-        "inline-flex overflow-hidden rounded-lg border border-border bg-surface/40",
+        "inline-flex items-center gap-0.5 rounded-xl border border-border bg-surface/75 p-1 shadow-2xs",
         className,
       )}
     >
@@ -91,12 +91,11 @@ export function Segmented<T extends string | number>({
             disabled={disabled}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "inline-flex flex-1 items-center justify-center font-mono uppercase tracking-wide transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+              "inline-flex flex-1 items-center justify-center rounded-lg font-medium tracking-tight transition-[background-color,color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               sizeClasses[size],
               active
-                ? "bg-foreground text-background"
-                : "text-muted hover:text-foreground",
-              index < options.length - 1 && "border-r border-border",
+                ? "bg-foreground text-background shadow-xs font-semibold"
+                : "text-muted hover:text-foreground hover:bg-card/50",
             )}
           >
             {opt.label}

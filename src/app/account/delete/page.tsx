@@ -28,12 +28,13 @@ export default function AccountDeletePage() {
   return (
     <article className="page-shell max-w-3xl">
       <PageHeader
+        divider
         eyebrow="Account"
         title={`Delete your ${APP_LEGAL_NAME} account`}
         description="This page does not require you to be signed in. Use it to remove your Utility account and the study data stored with it."
       />
 
-      <div className="mt-10 space-y-8 text-sm text-foreground-subtle leading-relaxed">
+      <div className="mt-8 space-y-8 text-sm text-foreground-subtle leading-relaxed">
         <section className="space-y-3">
           <h2 className="font-display text-xl text-foreground tracking-tight">
             In the app

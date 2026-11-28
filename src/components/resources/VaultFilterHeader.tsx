@@ -64,13 +64,13 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
 
       {selectedFilter !== "social" && (
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
           <Input
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search files… (3+ chars for content match)"
-            className="pl-9 rounded-xl"
+            className="pl-9"
             aria-label="Search vault"
           />
         </div>
@@ -92,8 +92,8 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
               variant={active ? "primary" : "secondary"}
               size="sm"
               onClick={() => onSelectFilter(value)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium whitespace-nowrap flex-shrink-0 relative min-h-0 ${
-                active ? "border-transparent shadow-sm" : ""
+              className={`inline-flex items-center gap-1.5 h-8 min-h-8 px-2.5 text-xs font-medium whitespace-nowrap flex-shrink-0 relative ${
+                active ? "border-transparent shadow-xs" : ""
               }`}
             >
               {active && (

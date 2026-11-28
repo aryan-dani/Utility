@@ -23,7 +23,7 @@ import {
   usePendingOAuthReturn,
 } from "@/lib/usePendingOAuthReturn";
 import { describeError } from "@/lib/errors";
-import { PageHeader } from "@/components/ui";
+import { Button, ButtonLink, Card, Field, Input, PageHeader } from "@/components/ui";
 
 const RESET_SUCCESS =
   "If an account exists for that email, we sent a reset link.";
@@ -192,16 +192,16 @@ function LoginContent() {
         </Link>
 
         {/* Card */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: MOTION.duration.enter, ease: MOTION.ease }}
-          className="bg-card border border-border rounded-2xl p-8 shadow-md"
         >
+          <Card padding="lg" className="p-7 sm:p-8 shadow-popover">
           {/* Logo */}
-          <div className="flex items-center gap-2.5 mb-8">
+          <div className="flex items-center gap-2.5 mb-7">
             <div className="flex items-center justify-center">
-              <Layers className="w-8 h-8 text-foreground" />
+              <Layers className="w-7 h-7 text-foreground" />
             </div>
             <div>
               <p className="text-sm font-semibold text-foreground">Utility</p>
@@ -216,26 +216,28 @@ function LoginContent() {
           />
 
           {error && (
-            <div className="mb-5 text-sm text-destructive bg-destructive/10 border border-destructive/20 p-3 rounded-xl">
+            <div className="mb-5 text-sm text-destructive bg-destructive/10 border border-destructive/20 p-3 rounded-lg">
               {error}
             </div>
           )}
           {resetNotice && (
             <div
-              className="mb-5 text-sm text-foreground bg-foreground/5 border border-border p-3 rounded-xl"
+              className="mb-5 text-sm text-foreground bg-surface border border-border p-3 rounded-lg"
               role="status"
             >
               {resetNotice}
             </div>
           )}
 
-          <Link
+          <ButtonLink
             href={`/signup?redirectTo=${encodeURIComponent(redirectTo)}`}
             id="login-create-account-cta"
-            className="mb-5 w-full inline-flex items-center justify-center bg-foreground text-background py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 transition-[opacity,transform] active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)]"
+            variant="primary"
+            size="md"
+            className="mb-5 w-full"
           >
             Create account
-          </Link>
+          </ButtonLink>
 
           {preferRedirect && (
             <p className="mb-4 text-xs text-muted text-center leading-relaxed">
@@ -257,11 +259,12 @@ function LoginContent() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 mb-5">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={handleGoogleSignIn}
               disabled={googleLoading || githubLoading || loading || resetLoading}
-              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-[background-color,opacity,transform] flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)]"
             >
               {googleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
@@ -271,12 +274,13 @@ function LoginContent() {
                 </span>
               )}
               Google
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={handleGithubSignIn}
               disabled={googleLoading || githubLoading || loading || resetLoading}
-              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-[background-color,opacity,transform] flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)]"
             >
               {githubLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
@@ -294,7 +298,7 @@ function LoginContent() {
                 </svg>
               )}
               GitHub
-            </button>
+            </Button>
           </div>
 
           <div className="relative mb-5">
@@ -309,11 +313,8 @@ function LoginContent() {
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label htmlFor="login-email" className="block text-xs font-semibold text-foreground mb-1.5">
-                Email address
-              </label>
-              <input
+            <Field label="Email address" htmlFor="login-email">
+              <Input
                 id="login-email"
                 type="email"
                 required
@@ -321,38 +322,36 @@ function LoginContent() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-0 focus-visible:ring-0 focus:border-foreground/40 text-foreground placeholder:text-muted transition-[border-color,box-shadow] duration-150 input-premium-focus"
               />
-            </div>
+            </Field>
 
             <div>
-              <label htmlFor="login-password" className="block text-xs font-semibold text-foreground mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full bg-background border border-border rounded-xl px-3 py-2.5 pr-10 text-sm outline-none focus:ring-0 focus-visible:ring-0 focus:border-foreground/40 text-foreground placeholder:text-muted transition-[border-color,box-shadow] duration-150 input-premium-focus"
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 inset-y-0 flex items-center text-muted hover:text-foreground"
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
+              <Field label="Password" htmlFor="login-password">
+                <div className="relative">
+                  <Input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 inset-y-0 flex items-center text-muted hover:text-foreground"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </Field>
               <div className="mt-1.5 flex justify-end">
                 <button
                   type="button"
@@ -365,10 +364,12 @@ function LoginContent() {
               </div>
             </div>
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="md"
               disabled={loading || resetLoading}
-              className="w-full bg-foreground text-background py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-[opacity,transform] flex items-center justify-center gap-2 mt-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
+              className="w-full mt-2"
             >
               {loading ? (
                 <>
@@ -378,8 +379,9 @@ function LoginContent() {
               ) : (
                 "Sign in"
               )}
-            </button>
+            </Button>
           </form>
+          </Card>
         </motion.div>
 
         <p className="text-center text-xs text-muted mt-6">

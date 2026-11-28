@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, ChevronLeft, Mail, ExternalLink } from "lucide-react";
 import type { StaffMember } from "@/lib/ishani";
-import { Modal, PageHeader, PageShell } from "@/components/ui";
+import { Button, EmptyState, Input, Modal, PageHeader, PageShell } from "@/components/ui";
 
 const FACULTY_GROUP_ORDER = [
   "B.Tech Computer Science & Engineering",
@@ -84,7 +84,7 @@ export default function DirectoryClient({
 
   return (
     <PageShell>
-      <div className="mb-8 border-b border-border pb-6">
+      <div className="mb-7">
         <Link
           href="/campus"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors mb-4"
@@ -93,6 +93,7 @@ export default function DirectoryClient({
           Campus
         </Link>
         <PageHeader
+          divider
           eyebrow="Faculty directory"
           title="Staff directory"
           description={
@@ -104,62 +105,52 @@ export default function DirectoryClient({
       </div>
 
       {!configured ? (
-        <div className="rounded-xl border border-dashed border-border bg-surface/40 px-6 py-16 text-center">
-          <p className="text-sm font-medium text-foreground mb-1">
-            Campus data unavailable
-          </p>
-          <p className="text-xs text-muted max-w-sm mx-auto">
-            Configure the Ishani API URL on the server to load the faculty
-            directory.
-          </p>
-        </div>
+        <EmptyState
+          title="Campus data unavailable"
+          description="Configure the Ishani API URL on the server to load the faculty directory."
+        />
       ) : (
         <>
           <div className="flex flex-col gap-3 mb-6">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted" />
-              <input
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
+              <Input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, designation, email…"
-                className="w-full bg-surface border border-border rounded-xl pl-9 pr-3 py-2.5 text-sm text-foreground outline-none focus:ring-0 input-premium-focus placeholder:text-muted"
+                className="pl-9"
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <button
+              <Button
                 type="button"
+                size="sm"
+                variant={groupFilter === "ALL" ? "primary" : "secondary"}
                 onClick={() => setGroupFilter("ALL")}
-                className={`px-3 py-2 min-h-11 rounded-lg text-xs font-semibold transition-colors ${
-                  groupFilter === "ALL"
-                    ? "bg-foreground text-background"
-                    : "bg-surface border border-border text-muted hover:text-foreground active:bg-surface-hover"
-                }`}
               >
                 All tracks
-              </button>
+              </Button>
               {groups.map((g) => (
-                <button
+                <Button
                   key={g}
                   type="button"
+                  size="sm"
+                  variant={groupFilter === g ? "primary" : "secondary"}
                   onClick={() => setGroupFilter(g)}
-                  className={`px-3 py-2 min-h-11 rounded-lg text-xs font-semibold transition-colors ${
-                    groupFilter === g
-                      ? "bg-foreground text-background"
-                      : "bg-surface border border-border text-muted hover:text-foreground active:bg-surface-hover"
-                  }`}
                   title={g}
                 >
                   {shortGroupLabel(g)}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
 
           {grouped.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-surface/40 px-6 py-12 text-center text-sm text-muted">
-              No staff match your filters.
-            </div>
+            <EmptyState
+              title="No matching staff"
+              description="No staff match your filters."
+            />
           ) : (
             <div className="space-y-10">
               {grouped.map(({ key, members }) => (
@@ -173,7 +164,7 @@ export default function DirectoryClient({
                         key={`${member.name}-${member.email}-${idx}`}
                         type="button"
                         onClick={() => setSelected(member)}
-                        className="text-left rounded-xl border border-border bg-card p-4 hover:bg-surface/50 active:bg-surface hover:border-border-strong transition-colors focus-visible:outline-offset-2"
+                        className="text-left rounded-2xl border border-border bg-card p-4 shadow-card hover:bg-surface/50 active:bg-surface hover:border-border-strong transition-colors focus-visible:outline-offset-2"
                       >
                         <p className="text-sm font-bold text-foreground line-clamp-1">
                           {String(member.name || "Unknown")}

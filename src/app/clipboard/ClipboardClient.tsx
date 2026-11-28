@@ -17,6 +17,7 @@ import { ShareCodeCard } from "@/components/clipboard/ShareCodeCard";
 import {
   Button,
   ButtonLink,
+  Card,
   EmptyState,
   ErrorState,
   Input,
@@ -408,7 +409,7 @@ export default function ClipboardClient() {
             aria-label="Clipboard text"
           />
 
-          <div className="rounded-xl border border-border bg-card p-3">
+          <Card padding="sm" className="p-4">
             <p className="text-xs font-semibold text-foreground">Drive file</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
               Paste a Google Drive share link. The PDF stays on Drive; this pad
@@ -473,17 +474,29 @@ export default function ClipboardClient() {
                 </Button>
               </div>
             )}
+          </Card>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-muted tabular-nums">
+              {text.length.toLocaleString()} / {CLIPBOARD_MAX_CHARS.toLocaleString()}
+              {" · "}
+              <span className={saveState === "error" ? "text-destructive" : undefined}>
+                {saveLabel}
+              </span>
+            </p>
+            {!shareId && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void createShare()}
+                disabled={sharing}
+              >
+                Share for 24 hours
+              </Button>
+            )}
           </div>
 
-          <p className="text-xs text-muted">
-            {text.length.toLocaleString()} / {CLIPBOARD_MAX_CHARS.toLocaleString()}
-            {" · "}
-            <span className={saveState === "error" ? "text-destructive" : undefined}>
-              {saveLabel}
-            </span>
-          </p>
-
-          {shareId && links ? (
+          {shareId && links && (
             <ShareCodeCard
               shareId={shareId}
               shareExpiresAt={shareExpiresAt}
@@ -492,15 +505,6 @@ export default function ClipboardClient() {
               formatSaved={formatSaved}
               onRevoke={() => void revokeShare()}
             />
-          ) : (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void createShare()}
-              disabled={sharing}
-            >
-              Share for 24 hours
-            </Button>
           )}
         </div>
       )}

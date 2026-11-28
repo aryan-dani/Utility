@@ -1,7 +1,7 @@
 "use client";
 
 import { GraduationCap, Hash, Link2, Link2Off } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
 import { formatShareCode } from "@/lib/clipboard";
 import { notify } from "@/lib/toast";
 
@@ -32,7 +32,7 @@ export function ShareCodeCard({
   onRevoke,
 }: ShareCodeCardProps) {
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+    <Card padding="sm" className="space-y-3 p-4">
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
           Join code
@@ -89,6 +89,6 @@ export function ShareCodeCard({
           Revoke
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

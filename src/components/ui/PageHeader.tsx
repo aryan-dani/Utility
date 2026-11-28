@@ -25,8 +25,8 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
-        divider && "border-b border-border pb-6 mb-6",
+        "flex flex-col gap-3.5 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
+        divider && "border-b border-border pb-6 mb-7",
         className,
       )}
     >

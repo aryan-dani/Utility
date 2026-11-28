@@ -358,9 +358,9 @@ export const AskChatTab = memo(function AskChatTab({
                       <Bot className="w-3.5 h-3.5 text-foreground" />
                     </div>
                     <div className="flex items-center gap-1.5 py-2" aria-label="Thinking">
-                      <div className="w-1.5 h-1.5 rounded-full bg-muted animate-pulse [animation-delay:0ms]" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-muted animate-pulse [animation-delay:150ms]" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-muted animate-pulse [animation-delay:300ms]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-muted opacity-50" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-muted opacity-75" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-muted" />
                     </div>
                   </div>
                 )}
@@ -368,14 +368,15 @@ export const AskChatTab = memo(function AskChatTab({
             )}
 
             {showScrollDown && (
-              <button
-                type="button"
+              <IconButton
+                variant="secondary"
+                size="sm"
                 onClick={scrollToBottom}
-                aria-label="Scroll to latest message"
-                className="absolute bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-card border border-border shadow-popover flex items-center justify-center text-muted hover:text-foreground transition-colors z-10"
+                label="Scroll to latest message"
+                className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-card shadow-popover z-10"
               >
                 <ArrowDown className="w-4 h-4" />
-              </button>
+              </IconButton>
             )}
           </div>
         </div>

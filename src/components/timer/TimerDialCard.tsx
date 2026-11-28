@@ -309,7 +309,7 @@ export function TimerDialCard({
     <div className="flex-1 flex flex-col items-center max-w-md w-full">
       <FadeIn className="w-full mb-6 flex flex-col items-center">
         <div
-          className={`inline-flex items-center gap-2 px-3 py-1 rounded-lg text-2xs font-semibold uppercase tracking-wider mb-4 border border-border ${themeColorClass}`}
+          className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-2xs font-semibold uppercase tracking-wider mb-4 border ${themeColorClass}`}
         >
           {mode === "work" ? <Brain className="w-3 h-3" /> : <Coffee className="w-3 h-3" />}
           {mode === "work" ? "Deep Work Session" : mode === "break" ? "Short Break" : "Long Break"}
@@ -366,7 +366,7 @@ export function TimerDialCard({
               cx="50"
               cy="50"
               r={CIRCLE_RADIUS}
-              className="fill-none stroke-surface-hover"
+              className="fill-none stroke-border/70"
               strokeWidth="4.2"
             />
             <circle
@@ -382,7 +382,7 @@ export function TimerDialCard({
           </svg>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-5xl sm:text-6xl font-black tabular-nums tracking-tighter text-foreground">
+            <span className="text-5xl sm:text-6xl font-semibold tabular-nums tracking-tight text-foreground">
               {formatTime(timeLeft)}
             </span>
             <div className="flex items-center gap-2.5 mt-4">

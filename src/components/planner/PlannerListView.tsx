@@ -4,6 +4,7 @@ import { memo, useMemo } from "react";
 import { AnimatePresence } from "framer-motion";
 import { CalendarDays, Plus } from "lucide-react";
 import { TaskItem, type TaskActionHandlers } from "@/components/planner/TaskItem";
+import { Button, Card, EmptyState } from "@/components/ui";
 import { MONTH_NAMES, todayISO, type CalendarDayCell } from "@/lib/planner/calendar";
 import type { PlanData } from "@/lib/planner/types";
 
@@ -46,29 +47,31 @@ export const PlannerListView = memo(function PlannerListView({
   return (
     <div className="space-y-4 animate-fade-in">
       {scheduledDays.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 bg-card border border-border rounded-xl">
-          <CalendarDays className="w-12 h-12 text-muted/30 mb-3" />
-          <h3 className="text-sm font-bold text-foreground">No tasks scheduled</h3>
-          <p className="text-xs text-muted mt-1 mb-4">
-            No tasks set for the month of {MONTH_NAMES[month - 1]}.
-          </p>
-          <button
-            type="button"
-            onClick={() => onAddBlankTaskAndOpen(todayISO())}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-foreground text-background rounded-lg text-xs font-bold hover:opacity-90 transition-opacity"
-          >
-            <Plus className="w-3.5 h-3.5" /> Create Task for Today
-          </button>
-        </div>
+        <EmptyState
+          icon={<CalendarDays className="w-8 h-8" />}
+          title="No tasks scheduled"
+          description={`No tasks set for ${MONTH_NAMES[month - 1]}.`}
+          action={
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onAddBlankTaskAndOpen(todayISO())}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Create task for today
+            </Button>
+          }
+        />
       ) : (
         <div className="flex flex-col gap-4">
           {scheduledDays.map(({ date, tasks, dayName, dayNum, monthName }) => {
             const isToday = date === today;
 
             return (
-              <div
+              <Card
                 key={date}
-                className="flex flex-col md:flex-row gap-4 bg-card border border-border rounded-xl p-4 shadow-sm hover:border-foreground/10 transition-colors content-visibility-auto"
+                padding="md"
+                className="flex flex-col md:flex-row gap-4 hover:border-border-strong transition-colors content-visibility-auto"
               >
                 <div className="md:w-48 flex-shrink-0 flex items-center md:items-start gap-3 md:flex-col">
                   <div
@@ -105,7 +108,7 @@ export const PlannerListView = memo(function PlannerListView({
                     ))}
                   </AnimatePresence>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>

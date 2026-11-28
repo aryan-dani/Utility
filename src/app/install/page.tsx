@@ -1,8 +1,7 @@
 "use client";
 
 import { Download, ExternalLink } from "lucide-react";
-import Link from "next/link";
-import { PageHeader } from "@/components/ui";
+import { ButtonLink, Card, PageHeader, PageShell } from "@/components/ui";
 import { useIsStandalone } from "@/lib/pwa/displayMode";
 import { CAMPUS_ORIGIN } from "@/lib/siteOrigins";
 
@@ -12,9 +11,10 @@ export default function InstallPage() {
   const standalone = useIsStandalone();
 
   return (
-    <div className="page-shell max-w-xl flex flex-col items-center text-center">
+    <PageShell width="narrow" className="max-w-xl flex flex-col items-center text-center">
       <PageHeader
-        className="mb-10 sm:flex-col sm:items-center [&_p]:mx-auto"
+        divider
+        className="w-full mb-8 sm:flex-col sm:items-center [&_p]:mx-auto"
         size="hero"
         eyebrow="Utility"
         title={standalone ? "You are using the installed app" : "Install the app"}
@@ -27,16 +27,16 @@ export default function InstallPage() {
 
       {standalone ? (
         <div className="w-full space-y-4 text-left">
-          <div className="border border-border bg-card rounded-xl px-6 py-5 text-sm text-muted leading-relaxed">
+          <Card padding="md" className="px-6 py-5 text-sm text-muted leading-relaxed">
             Voice input, Drive previews, and sign-in all use this same site. If a
             new version ships while you are already using Utility, you may see an
             Apply update prompt; otherwise the next open loads the latest build.
-          </div>
+          </Card>
           <a
             href={MICROSOFT_STORE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between gap-3 border border-border bg-card rounded-xl px-5 py-4 text-sm font-medium text-foreground hover:bg-surface transition-colors"
+            className="flex items-center justify-between gap-3 border border-border bg-card rounded-2xl px-5 py-4 text-sm font-medium text-foreground shadow-card hover:bg-surface hover:border-border-strong transition-colors"
           >
             <span>Microsoft Store listing</span>
             <ExternalLink className="w-4 h-4 text-muted shrink-0" />
@@ -44,7 +44,7 @@ export default function InstallPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px w-full mb-6 rounded-xl overflow-hidden border border-border bg-border shadow-sm text-left">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px w-full mb-6 rounded-2xl overflow-hidden border border-border bg-border shadow-card text-left">
             <div className="bg-card p-5">
               <h3 className="text-sm font-semibold text-foreground mb-1">Phone</h3>
               <p className="text-sm text-muted leading-relaxed">
@@ -63,7 +63,7 @@ export default function InstallPage() {
             href={MICROSOFT_STORE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full mb-6 flex items-center justify-between gap-3 border border-border bg-card rounded-xl px-5 py-4 text-left hover:bg-surface transition-colors"
+            className="w-full mb-6 flex items-center justify-between gap-3 border border-border bg-card rounded-2xl px-5 py-4 text-left shadow-card hover:bg-surface hover:border-border-strong transition-colors"
           >
             <div>
               <p className="text-sm font-semibold text-foreground">Microsoft Store</p>
@@ -74,16 +74,16 @@ export default function InstallPage() {
             <ExternalLink className="w-4 h-4 text-muted shrink-0" />
           </a>
 
-          <div className="w-full border border-border bg-card rounded-xl px-6 py-5 text-sm text-muted leading-relaxed flex items-start gap-3 text-left">
+          <Card padding="md" className="w-full px-6 py-5 text-sm text-muted leading-relaxed flex items-start gap-3 text-left">
             <Download className="w-4 h-4 shrink-0 mt-0.5 text-foreground" />
             <span>
               Already installed, or use the browser’s install control above. This page does not block Chrome’s native install banner.
             </span>
-          </div>
+          </Card>
         </>
       )}
 
-      <div className="w-full mt-6 border border-border bg-card rounded-xl px-6 py-5 text-sm text-muted leading-relaxed text-left">
+      <Card padding="md" className="w-full mt-6 px-6 py-5 text-sm text-muted leading-relaxed text-left">
         <p className="text-foreground font-semibold mb-1">Campus Wi-Fi</p>
         <p>
           First visit on college Wi-Fi: open{" "}
@@ -98,14 +98,11 @@ export default function InstallPage() {
           After a good visit with the app installed, later failed loads on the
           custom domain can hop to the campus host automatically.
         </p>
-      </div>
+      </Card>
 
-      <Link
-        href="/"
-        className="mt-10 text-sm text-muted hover:text-foreground underline underline-offset-4 font-medium"
-      >
+      <ButtonLink href="/" variant="secondary" size="sm" className="mt-8">
         Back home
-      </Link>
-    </div>
+      </ButtonLink>
+    </PageShell>
   );
 }

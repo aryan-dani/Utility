@@ -147,13 +147,13 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
       >
         <div className="flex items-center gap-4 min-w-0">
           <div
-            className={`w-12 h-12 flex items-center justify-center shrink-0 border rounded-xl transition-[background-color,color,border-color,transform] duration-300 ${
+            className={`w-11 h-11 flex items-center justify-center shrink-0 border rounded-xl transition-[background-color,color,border-color] duration-200 ${
               isExpanded
-                ? "bg-foreground border-foreground text-background shadow-md scale-105"
+                ? "bg-foreground border-foreground text-background shadow-xs"
                 : "bg-surface/80 border-border text-foreground"
             }`}
           >
-            <SubjectIcon className="w-6 h-6" />
+            <SubjectIcon className="w-5 h-5" />
           </div>
 
           <div className="min-w-0 space-y-1">
@@ -358,16 +358,14 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                           variant="secondary"
                           size="sm"
                           onClick={() => onOpenSchedule(subject.name, mod.title)}
-                          className="rounded-xl shadow-3xs"
                           title="Schedule in Planner"
                         >
-                          <Calendar className="w-3.5 h-3.5 text-foreground/80 shrink-0" />
+                          <Calendar className="w-3.5 h-3.5 text-muted shrink-0" />
                           Schedule
                         </Button>
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="rounded-xl shadow-3xs"
                           onClick={() =>
                             onNavigateAsk(
                               `/ask?tab=chat&prompt=${encodeURIComponent(
@@ -376,13 +374,12 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                             )
                           }
                         >
-                          <Brain className="w-3.5 h-3.5 text-foreground/80 shrink-0" />
+                          <Brain className="w-3.5 h-3.5 text-muted shrink-0" />
                           Guide
                         </Button>
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="rounded-xl shadow-3xs"
                           onClick={() =>
                             onNavigateAsk(
                               `/ask?tab=flashcards&topic=${encodeURIComponent(
@@ -405,7 +402,6 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="rounded-xl shadow-3xs"
                           onClick={() =>
                             onNavigateAsk(
                               `/ask?tab=quiz&topic=${encodeURIComponent(
@@ -414,7 +410,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                             )
                           }
                         >
-                          <HelpCircle className="w-3.5 h-3.5 text-foreground/80 shrink-0" />
+                          <HelpCircle className="w-3.5 h-3.5 text-muted shrink-0" />
                           Quiz
                         </Button>
                       </div>

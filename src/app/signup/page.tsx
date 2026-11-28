@@ -24,7 +24,7 @@ import {
   usePendingOAuthReturn,
 } from "@/lib/usePendingOAuthReturn";
 import { describeError } from "@/lib/errors";
-import { PageHeader } from "@/components/ui";
+import { Button, Card, Field, Input, PageHeader } from "@/components/ui";
 
 function SignupContent() {
   const [email, setEmail] = useState("");
@@ -168,11 +168,11 @@ function SignupContent() {
           initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: MOTION.duration.enter, ease: MOTION.ease }}
-          className="bg-card border border-border rounded-2xl p-8 shadow-md"
         >
-          <div className="flex items-center gap-2.5 mb-8">
+          <Card padding="lg" className="p-7 sm:p-8 shadow-popover">
+          <div className="flex items-center gap-2.5 mb-7">
             <div className="flex items-center justify-center">
-              <Layers className="w-8 h-8 text-foreground" />
+              <Layers className="w-7 h-7 text-foreground" />
             </div>
             <div>
               <p className="text-sm font-semibold text-foreground">Utility</p>
@@ -187,7 +187,7 @@ function SignupContent() {
           />
 
           {error && (
-            <div className="mb-5 text-sm text-destructive bg-destructive/10 border border-destructive/20 p-3 rounded-xl">
+            <div className="mb-5 text-sm text-destructive bg-destructive/10 border border-destructive/20 p-3 rounded-lg">
               {error}
             </div>
           )}
@@ -207,11 +207,8 @@ function SignupContent() {
           )}
 
           <form onSubmit={handleEmailSignup} className="space-y-4">
-            <div>
-              <label htmlFor="signup-email" className="block text-xs font-semibold text-foreground mb-1.5">
-                Email address
-              </label>
-              <input
+            <Field label="Email address" htmlFor="signup-email">
+              <Input
                 id="signup-email"
                 type="email"
                 required
@@ -219,16 +216,12 @@ function SignupContent() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-0 focus-visible:ring-0 focus:border-foreground/40 text-foreground placeholder:text-muted transition-[border-color,box-shadow] duration-150 input-premium-focus"
               />
-            </div>
+            </Field>
 
-            <div>
-              <label htmlFor="signup-password" className="block text-xs font-semibold text-foreground mb-1.5">
-                Password
-              </label>
+            <Field label="Password" htmlFor="signup-password">
               <div className="relative">
-                <input
+                <Input
                   id="signup-password"
                   type={showPassword ? "text" : "password"}
                   required
@@ -237,7 +230,7 @@ function SignupContent() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 6 characters"
-                  className="w-full bg-background border border-border rounded-xl px-3 py-2.5 pr-10 text-sm outline-none focus:ring-0 focus-visible:ring-0 focus:border-foreground/40 text-foreground placeholder:text-muted transition-[border-color,box-shadow] duration-150 input-premium-focus"
+                  className="pr-10"
                 />
                 <button
                   type="button"
@@ -252,13 +245,15 @@ function SignupContent() {
                   )}
                 </button>
               </div>
-            </div>
+            </Field>
 
-            <button
+            <Button
               type="submit"
               id="signup-create-account-btn"
+              variant="primary"
+              size="md"
               disabled={loading || googleLoading || githubLoading}
-              className="w-full bg-foreground text-background py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-[opacity,transform] flex items-center justify-center gap-2 mt-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
+              className="w-full mt-2"
             >
               {loading ? (
                 <>
@@ -268,7 +263,7 @@ function SignupContent() {
               ) : (
                 "Create account"
               )}
-            </button>
+            </Button>
           </form>
 
           <div className="relative my-5">
@@ -283,11 +278,12 @@ function SignupContent() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={handleGoogleSignup}
               disabled={googleLoading || githubLoading || loading}
-              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-[background-color,opacity,transform] flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
             >
               {googleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
@@ -297,12 +293,13 @@ function SignupContent() {
                 </span>
               )}
               Google
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={handleGithubSignup}
               disabled={googleLoading || githubLoading || loading}
-              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-[background-color,opacity,transform] flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
             >
               {githubLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
@@ -320,8 +317,9 @@ function SignupContent() {
                 </svg>
               )}
               GitHub
-            </button>
+            </Button>
           </div>
+          </Card>
         </motion.div>
 
         <p className="text-center text-xs text-muted mt-6">

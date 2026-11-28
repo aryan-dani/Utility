@@ -3,8 +3,7 @@
 import { memo } from "react";
 import { Calculator, GraduationCap } from "lucide-react";
 import { FadeIn } from "@/components/Animations";
-import { PageShell } from "@/components/ui/LayoutPrimitives";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageHeader, PageShell } from "@/components/ui";
 import { COURSE_DATA } from "@/lib/gpa/calculations";
 
 interface CoursePickerViewProps {
@@ -48,23 +47,23 @@ export const CoursePickerView = memo(function CoursePickerView({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {Object.entries(COURSE_DATA).map(([key, data]) => (
             <button
               key={key}
               type="button"
               onClick={() => onSelectCourse(key)}
-              className="group relative resource-card-hover rounded-2xl bg-card p-4 sm:p-8 text-left w-full h-full border border-border transition-[border-color,transform] duration-200 active:scale-[0.98] flex flex-col justify-between overflow-hidden"
+              className="group relative rounded-2xl bg-card p-6 sm:p-7 text-left w-full h-full border border-border shadow-card hover:bg-card-hover hover:border-border-strong hover:shadow-card-hover transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.985] flex flex-col justify-between overflow-hidden"
             >
               <div>
-                <div className="w-12 h-12 bg-surface border border-border rounded-xl flex items-center justify-center mb-6 transition-colors duration-200 group-hover:bg-foreground group-hover:text-background group-hover:border-foreground shadow-xs">
-                  <GraduationCap className="w-6 h-6 text-foreground group-hover:text-background transition-colors" />
+                <div className="w-11 h-11 bg-surface border border-border rounded-xl flex items-center justify-center mb-5 transition-colors duration-200 group-hover:bg-foreground group-hover:text-background group-hover:border-foreground">
+                  <GraduationCap className="w-5 h-5 text-foreground group-hover:text-background transition-colors" />
                 </div>
-                <h3 className="text-xl font-extrabold text-foreground mb-2 leading-tight tracking-tight">
+                <h3 className="text-lg font-semibold text-foreground mb-1 leading-snug tracking-tight">
                   {data.name}
                 </h3>
               </div>
-              <p className="text-muted text-[10px] font-extrabold uppercase tracking-widest mt-6">
+              <p className="text-muted text-[11px] font-bold uppercase tracking-widest mt-6 tabular-nums">
                 {data.totalCredits} Credits Total
               </p>
             </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { ImagePlus, Loader2, BookOpen, FileText } from "lucide-react";
+import { ImagePlus, BookOpen, FileText } from "lucide-react";
 import { Button, Modal, Textarea, Input, Select } from "@/components/ui";
 import {
   QUESTION_CATEGORIES,
@@ -406,8 +406,8 @@ export default function QuestionComposer({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-border pt-4 mt-6">
-          <Button variant="secondary" size="sm" onClick={onClose} className="rounded-xl">
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-4 mt-6">
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -415,10 +415,8 @@ export default function QuestionComposer({
             size="sm"
             onClick={handleSubmit}
             disabled={!body.trim() || isSubmitting}
-            className="rounded-xl"
           >
-            {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-            Post Question
+            {isSubmitting ? "Posting…" : "Post Question"}
           </Button>
         </div>
       </Modal>
