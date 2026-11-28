@@ -156,7 +156,10 @@ services:
     logging: *default-logging
 
   gotenberg:
-    image: gotenberg/gotenberg:8
+    image: utility-gotenberg:${UTILITY_TAG:-latest}
+    build:
+      context: ./gotenberg
+      dockerfile: Dockerfile
     restart: unless-stopped
     command:
       - gotenberg

@@ -24,6 +24,7 @@ import { embedBatch } from "../../lib/embed.js";
 import { syncCatalogs } from "../../lib/catalogSync.js";
 import { chunkText } from "../../lib/textChunks.js";
 import { indexPdfBuffer } from "../../lib/pdfIndex.js";
+import { stripPptxEmbeddedFonts } from "../lib/stripPptxEmbeddedFonts.js";
 
 export type DriveSyncPayload = { mode: "incremental" | "full" };
 
@@ -164,8 +165,12 @@ async function convertWithGotenberg(
   filename: string,
 ): Promise<Buffer | null> {
   try {
+    const payload =
+      extname(filename).toLowerCase() === ".pptx"
+        ? stripPptxEmbeddedFonts(buf)
+        : buf;
     const form = new FormData();
-    form.append("files", new Blob([new Uint8Array(buf)]), filename);
+    form.append("files", new Blob([new Uint8Array(payload)]), filename);
     const res = await fetch(
       `${env().GOTENBERG_URL}/forms/libreoffice/convert`,
       {

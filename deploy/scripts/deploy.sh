@@ -112,7 +112,7 @@ fi
 PREV="$CURRENT"
 echo "$TARGET" > "$STATE_DIR/deploying"
 
-docker compose -f "$COMPOSE_FILE" build api worker scheduler backup
+docker compose -f "$COMPOSE_FILE" build api worker scheduler gotenberg backup
 docker compose -f "$COMPOSE_FILE" --profile migrate run --rm migrate
 docker compose -f "$COMPOSE_FILE" up -d postgres api worker scheduler files gotenberg backup
 
