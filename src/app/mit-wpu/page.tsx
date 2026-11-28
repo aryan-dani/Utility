@@ -11,7 +11,7 @@ import { MitWpuPage, MitWpuSignInCta } from "@/components/seo/MitWpuChrome";
 
 export const revalidate = 86400;
 
-const title = "MIT-WPU study workspace — syllabus, notes, GPA";
+const title = "MIT-WPU study workspace: syllabus, notes, GPA";
 const description =
   "Browse MIT-WPU AIDS, CSE, and ECE syllabus indexes and study resource titles by semester. Free GPA calculator, algorithm visualizer, and signed-in planner and Ask AI.";
 
@@ -54,7 +54,7 @@ export default function MitWpuHubPage() {
         MIT-WPU study workspace
       </h1>
       <p className="text-base text-muted leading-relaxed mb-8 max-w-2xl">
-        Utility OS is a free academic workspace for MIT-WPU students — not the
+        Utility OS is a free academic workspace for MIT-WPU students, not the
         official ERP or ILIP attendance app. Browse syllabus indexes and open
         the Resource Vault without signing in. Sign in only when you need Ask
         AI, the planner, doubt board, or other personal tools.

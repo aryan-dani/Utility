@@ -7,7 +7,7 @@ export const revalidate = 86400;
 
 const title = "Semester study planner for college students";
 const description =
-  "Plan MIT-WPU weeks with tasks tied to your syllabus. Utility OS planner is free after sign-in — not a campus ERP.";
+  "Plan MIT-WPU weeks with tasks tied to your syllabus. Utility OS planner is free after sign-in (not a campus ERP).";
 const path = "/mit-wpu/study-planner";
 
 export const metadata: Metadata = {
@@ -51,7 +51,7 @@ export default function StudyPlannerLandingPage() {
       <p className="text-base text-muted leading-relaxed mb-6">
         Map exams, assignments, and focus blocks against the same MIT-WPU
         branch and semester you use in the vault. Utility OS is a student study
-        workspace — it does not replace official attendance, fees, or ERP tools.
+        workspace; it does not replace official attendance, fees, or ERP tools.
       </p>
       <ul className="list-disc pl-5 text-sm text-muted space-y-2 mb-8">
         <li>Weekly tasks with live home-desk progress when you are signed in</li>

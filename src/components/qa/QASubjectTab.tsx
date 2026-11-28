@@ -204,7 +204,7 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
       <EmptyState
         icon={<LogIn className="w-10 h-10" />}
         title="Sign in to view the doubt board"
-        description="Questions and answers stay behind an account so posts stay accountable. Browse notes freely — sign in only to ask or reply."
+        description="Questions and answers stay behind an account so posts stay accountable. Browse notes freely; sign in only to ask or reply."
         action={
           <ButtonLink
             href={`/login?redirectTo=${encodeURIComponent(

@@ -43,7 +43,7 @@ export function ServerStatusBanner() {
       role="status"
       className="w-full border-b border-border bg-surface px-3 py-1.5 text-center text-xs text-muted"
     >
-      Home server offline — using Drive previews and cached data. Ask AI answers
+      Home server offline: using Drive previews and cached data. Ask AI answers
       without notes until it returns.
     </div>
   );

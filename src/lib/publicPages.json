@@ -114,7 +114,7 @@
   {
     "path": "/visualize",
     "title": "Algorithm visualizer",
-    "description": "Step through BFS, DFS, A*, N-Queens, and more — free educational visualizers on Utility OS.",
+    "description": "Step through BFS, DFS, A*, N-Queens, and more with free educational visualizers on Utility OS.",
     "changeFrequency": "monthly",
     "priority": 0.75,
     "lastModified": "2026-11-10"

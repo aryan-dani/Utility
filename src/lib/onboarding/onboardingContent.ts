@@ -19,7 +19,7 @@ export const NEW_STEPS = [
     items: [
       {
         title: "Vault",
-        blurb: "Browse by subject. Files stay on Drive — we never proxy the PDF.",
+        blurb: "Browse by subject. Files stay on Drive; we never proxy the PDF.",
         Icon: BookOpen,
       },
     ],
@@ -44,7 +44,7 @@ export const NEW_STEPS = [
   {
     title: "Day to day",
     heading: "Planner and a lab clipboard",
-    body: "Deadlines stay on your account. Clipboard syncs a pad — and a Drive PDF as a link — to a 24-hour code.",
+    body: "Deadlines stay on your account. Clipboard syncs a pad (and a Drive PDF as a link) to a 24-hour code.",
     items: [
       {
         title: "Planner",

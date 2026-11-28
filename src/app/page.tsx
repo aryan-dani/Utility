@@ -52,7 +52,7 @@ export default async function Home() {
           <Link href="/visualize" className="text-foreground underline-offset-2 hover:underline">
             algorithm visualizer
           </Link>
-          — plus a signed-in vault and Ask AI for AIDS, CSE, and ECE.
+          , plus a signed-in vault and Ask AI for AIDS, CSE, and ECE.
         </p>
         <div className="flex flex-col items-center gap-3">
           <AuthButtons />

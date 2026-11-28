@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const canonicalSlug = redirectTo ?? subjectSlug;
   const official = findOfficialSubject(branch, semester, canonicalSlug);
   const name = official?.name ?? canonicalSlug.replace(/-/g, " ");
-  const title = `${name} — MIT-WPU ${branch} Sem ${semester}`;
+  const title = `${name} - MIT-WPU ${branch} Sem ${semester}`;
   const description = official
     ? `Unit outline and study resource titles for ${name} (${official.code}) in MIT-WPU ${branch} Semester ${semester}.`
     : `Study resource titles for ${name} in MIT-WPU ${branchLabel(branch)}, Semester ${semester}.`;
@@ -128,7 +128,7 @@ export default async function MitWpuSubjectPage({ params }: Props) {
       </h1>
       <p className="text-base text-muted leading-relaxed mb-8">
         {official
-          ? `${official.type} · ${official.credits} credits. Unit outline below; open files in the Resource Vault — no sign-in required.`
+          ? `${official.type} · ${official.credits} credits. Unit outline below; open files in the Resource Vault, no sign-in required.`
           : "Resource titles from the Utility catalog. Open PDFs and notebooks in the Resource Vault without signing in."}
       </p>
 

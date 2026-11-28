@@ -110,9 +110,8 @@ export default function AdminClient({
       diskFreeRatio?: number | null;
       lastBackupAt?: string | null;
     };
-    setHomeHealth(
-      `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "—"} · backup ${data.lastBackupAt ?? "—"} · disk free ${data.diskFreeRatio ?? "—"}`,
-    );
+    const statusText = `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "-"} · backup ${data.lastBackupAt ?? "-"} · disk free ${data.diskFreeRatio ?? "-"}`;
+    setHomeHealth(statusText);
   }, []);
 
   useEffect(() => {
@@ -132,7 +131,7 @@ export default function AdminClient({
       };
       if (cancelled) return;
       setHomeHealth(
-        `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "—"} · backup ${data.lastBackupAt ?? "—"} · disk free ${data.diskFreeRatio ?? "—"}`,
+        `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "-"} · backup ${data.lastBackupAt ?? "-"} · disk free ${data.diskFreeRatio ?? "-"}`,
       );
     });
     return () => {

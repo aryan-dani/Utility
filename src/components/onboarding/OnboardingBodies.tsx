@@ -182,7 +182,7 @@ export function NewUserBody({
         <p className="flex items-start gap-2 text-xs leading-relaxed text-muted">
           <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           Sign-in keeps Vault, Ask, and the Doubt Board on your semester so the
-          catalog — and campus stats — stay accurate.
+          catalog and campus stats stay accurate.
         </p>
       )}
 

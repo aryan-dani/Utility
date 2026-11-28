@@ -20,7 +20,7 @@ export default function InstallPage() {
         title={standalone ? "You are using the installed app" : "Install the app"}
         description={
           standalone
-            ? "This window runs Utility OS from the live site. Website deploys land automatically on the next open — no Store recertify for normal updates."
+            ? "This window runs Utility OS from the live site. Website deploys land automatically on the next open, with no Store recertification needed for normal updates."
             : "Add Utility to your home screen, desktop, or install from the Microsoft Store for an app-like window."
         }
       />

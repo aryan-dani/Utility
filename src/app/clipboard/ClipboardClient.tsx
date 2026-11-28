@@ -297,7 +297,7 @@ export default function ClipboardClient() {
       try {
         await navigator.clipboard.writeText(canonical);
         notify.success("Share ready", {
-          description: `Code ${formatShareCode(data.share_id)} — link copied.`,
+          description: `Code ${formatShareCode(data.share_id)} (link copied).`,
         });
       } catch {
         notify.success("Share ready", {
@@ -345,7 +345,7 @@ export default function ClipboardClient() {
       <PageHeader
         eyebrow="Tools"
         title="Clipboard"
-        description="One pad on your account — it saves as you type. Attach a Google Drive PDF as a link (bytes stay on Drive). Hand someone a 24-hour code if they are on a lab PC."
+        description="One pad on your account that saves as you type. Attach a Google Drive PDF as a link (bytes stay on Drive). Hand someone a 24-hour code if they are on a lab PC."
         divider
       />
 
@@ -411,7 +411,7 @@ export default function ClipboardClient() {
           <div className="rounded-xl border border-border bg-card p-3">
             <p className="text-xs font-semibold text-foreground">Drive file</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted">
-              Paste a Google Drive share link. The PDF stays on Drive — this pad
+              Paste a Google Drive share link. The PDF stays on Drive; this pad
               only stores the file id.
             </p>
             {driveFileId ? (

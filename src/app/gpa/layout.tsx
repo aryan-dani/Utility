@@ -79,7 +79,7 @@ export default function GpaLayout({ children }: { children: React.ReactNode }) {
             <dt className="font-medium text-foreground">How is CGPA calculated?</dt>
             <dd className="mt-1 leading-relaxed">
               CGPA is the credit-weighted average of your semester SGPAs across
-              completed terms. Many forms also use percentage ≈ CGPA × 10 —
+              completed terms. Many forms also use percentage ≈ CGPA × 10;
               confirm with the latest university circular when you apply.
             </dd>
           </div>

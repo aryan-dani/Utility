@@ -44,7 +44,7 @@ export function SyllabusUnitActions({
     try {
       const data = await homeOrVercelStudy({
         type: "flashcards",
-        topic: `${subject} — ${unit}. ${description}`.slice(0, 500),
+        topic: `${subject}: ${unit}. ${description}`.slice(0, 500),
         context: { academicYear, branch, semester, subjects: [subject] },
       });
       const flashcards = Array.isArray(data.flashcards)

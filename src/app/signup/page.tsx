@@ -138,7 +138,7 @@ function SignupContent() {
     return (
       <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-3" role="status">
         <span className="loading-orb" aria-hidden />
-        <p className="text-xs font-medium text-muted tracking-wide">Signed in — continuing…</p>
+        <p className="text-xs font-medium text-muted tracking-wide">Signed in, continuing…</p>
       </div>
     );
   }

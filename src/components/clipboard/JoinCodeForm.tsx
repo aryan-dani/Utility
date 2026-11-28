@@ -27,7 +27,7 @@ export function JoinCodeForm() {
     >
       <p className="text-xs font-semibold text-foreground">Have a code?</p>
       <p className="mt-1 text-[11px] leading-relaxed text-muted">
-        Open a 24-hour share on this site or the campus host — no account needed.
+        Open a 24-hour share on this site or the campus host, no account needed.
       </p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <Input

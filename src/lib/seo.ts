@@ -3,7 +3,7 @@ import { CANONICAL_ORIGIN } from "@/lib/siteOrigins";
 import publicPagesJson from "@/lib/publicPages.json";
 
 export const SITE_NAME = "Utility OS";
-export const SITE_TITLE = "Utility OS — MIT-WPU study workspace";
+export const SITE_TITLE = "Utility OS - MIT-WPU study workspace";
 /** Microsoft Store listing that already ranks for this name. */
 export const MICROSOFT_STORE_URL =
   "https://apps.microsoft.com/detail/9PPFG0G5R0MG";

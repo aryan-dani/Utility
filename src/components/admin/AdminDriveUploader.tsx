@@ -310,7 +310,7 @@ export function AdminDriveUploader({
         open={confirmOverwriteName !== null}
         onClose={() => {
           setConfirmOverwriteName(null);
-          setStatus("Upload cancelled — file already exists.");
+          setStatus("Upload cancelled: file already exists.");
         }}
         size="sm"
         title="Replace existing file?"
@@ -325,7 +325,7 @@ export function AdminDriveUploader({
               size="sm"
               onClick={() => {
                 setConfirmOverwriteName(null);
-                setStatus("Upload cancelled — file already exists.");
+                setStatus("Upload cancelled: file already exists.");
               }}
             >
               Cancel

@@ -139,7 +139,7 @@ export async function homeOrVercelStudy(
                 const rawOpts = item.options;
                 const options = Array.isArray(rawOpts)
                   ? rawOpts.map(String)
-                  : [String(item.a || item.answer || "—")];
+                  : [String(item.a || item.answer || "-")];
                 return {
                   id: String(i + 1),
                   question: String(item.q || item.question || ""),
