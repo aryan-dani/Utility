@@ -1,45 +1,44 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
+import { m as motion, useReducedMotion } from "framer-motion";
 import {
+  Code2,
   Download,
   ExternalLink,
   FileSpreadsheet,
   FileText,
-  Code2,
-  X,
-  Maximize,
-  Table2,
-  Play,
   ImageIcon,
+  Maximize,
   PanelRight,
+  Play,
+  Table2,
+  X,
 } from "lucide-react";
-import { ResourceItem } from "@/lib/dataFetcher";
+import type { ResourceItem } from "@/lib/dataFetcher";
 import {
-  getFileExtension,
   getDriveFileId,
-  getDriveEmbedUrl,
+  getFileExtension,
   isCodeExtension,
-  isNotebookExtension,
   isCsvExtension,
   isImageExtension,
+  isNotebookExtension,
 } from "@/lib/fileUtils";
-import { m as motion, useReducedMotion } from "framer-motion";
 import { MOTION } from "@/lib/motion";
-import { cleanResourceTitle, shortCodeLabel } from "@/lib/titleUtils";
-import dynamic from "next/dynamic";
+import { cleanResourceTitle } from "@/lib/titleUtils";
 import type { PdfPreviewHandle } from "@/components/PdfPreview";
-import { folderIdForResource, folderLabelFromId, getResourceFileRole } from "@/lib/resourceGroups";
-import {
-  fetchCachedDriveFile,
-  getDirectDownloadUrl,
-  matchCachedDriveFile,
-} from "@/lib/driveFileCache";
+import { folderIdForResource, folderLabelFromId } from "@/lib/resourceGroups";
+import { matchCachedDriveFile } from "@/lib/driveFileCache";
 import { nativeFileUrl } from "@/lib/utilityServer";
 import { useIsClient } from "@/lib/clientHooks";
-import { WindowChrome, IconButton } from "@/components/ui";
-import { StudyCompanion } from "@/components/resources/StudyCompanion";
+import { WindowChrome } from "@/components/ui/WindowChrome";
+import { IconButton } from "@/components/ui/IconButton";
+import { getDirectUrl, getViewerUrl } from "@/lib/resources/viewerUrls";
+import { useResourceTextContent } from "@/lib/resources/useResourceTextContent";
+import { ViewerLoadingOverlay } from "@/components/resources/ViewerLoadingOverlay";
+import { ViewerRelatedBar } from "@/components/resources/ViewerRelatedBar";
 
 const PdfPreview = dynamic(() => import("@/components/PdfPreview"), {
   ssr: false,
@@ -55,6 +54,13 @@ const NotebookViewer = dynamic(() => import("@/components/NotebookViewer"), {
 const CsvPreview = dynamic(() => import("@/components/CsvPreview"), {
   ssr: false,
 });
+const StudyCompanion = dynamic(
+  () =>
+    import("@/components/resources/StudyCompanion").then((mod) => ({
+      default: mod.StudyCompanion,
+    })),
+  { ssr: false },
+);
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
@@ -62,44 +68,12 @@ const FOCUSABLE =
 interface ResourceViewerProps {
   resource: ResourceItem;
   onClose: () => void;
-  /** @deprecated Prefer assignmentSiblings */
   relatedCodes?: ResourceItem[];
-  /** @deprecated Prefer assignmentSiblings */
   relatedWriteups?: ResourceItem[];
-  /** @deprecated Prefer assignmentSiblings */
   relatedDatasets?: ResourceItem[];
-  /** All files in the same assignment (writeup, codes, datasets) */
   assignmentSiblings?: ResourceItem[];
   onOpenRelated?: (item: ResourceItem) => void;
-  /** Jump to this PDF page once the viewer is ready */
   initialPage?: number | null;
-}
-
-function getViewerUrl(resource: ResourceItem, page?: number | null) {
-  const extension = getFileExtension(resource.title, resource.file_url);
-  const driveId = getDriveFileId(resource.file_url);
-
-  if (driveId) {
-    return getDriveEmbedUrl(driveId, page);
-  }
-
-  if (extension === "pdf") {
-    return resource.file_url;
-  }
-
-  if (extension === "ppt" || extension === "pptx") {
-    return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(resource.file_url)}`;
-  }
-
-  return resource.file_url;
-}
-
-function getDirectUrl(resource: ResourceItem) {
-  const driveId = getDriveFileId(resource.file_url);
-  if (driveId) {
-    return getDirectDownloadUrl(driveId);
-  }
-  return resource.file_url;
 }
 
 export default function ResourceViewer({
@@ -120,10 +94,9 @@ export default function ResourceViewer({
   const isNotebook = isNotebookExtension(extension);
   const isCsv = isCsvExtension(extension);
   const isImage = isImageExtension(extension);
-  // Extension decides the code path. category "codes" alone can include
-  // PDFs or archives that must stay on pdf.js / download, not text fetch.
   const isCode = !isCsv && !isImage && isCodeExtension(extension);
   const isTextFetch = isCode || isCsv || isNotebook;
+
   const embedUrl = useMemo(
     () => getViewerUrl(resource, initialPage),
     [resource, initialPage],
@@ -156,7 +129,6 @@ export default function ResourceViewer({
 
   const siblings = useMemo(() => {
     if (assignmentSiblings.length > 0) return assignmentSiblings;
-    // Fallback: merge legacy related props
     const seen = new Set<string>();
     const merged: ResourceItem[] = [];
     for (const item of [
@@ -172,7 +144,6 @@ export default function ResourceViewer({
   }, [assignmentSiblings, relatedCodes, relatedWriteups, relatedDatasets]);
 
   const hasRelatedBar = siblings.length > 0 && !!onOpenRelated;
-
   const folderLabel = folderLabelFromId(folderIdForResource(resource));
   const trailParts = [
     resource.subject_name,
@@ -186,12 +157,24 @@ export default function ResourceViewer({
   const pdfRef = useRef<PdfPreviewHandle>(null);
 
   const mounted = useIsClient();
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [codeContent, setCodeContent] = useState<string | null>(null);
+  const [nonTextLoading, setNonTextLoading] = useState(
+    !(isPdf && Boolean(driveId)),
+  );
+  const [nonTextError, setNonTextError] = useState(false);
   const [pdfDirectFailed, setPdfDirectFailed] = useState(false);
   const [hasCachedPdf, setHasCachedPdf] = useState(false);
+  const [cacheProbeDone, setCacheProbeDone] = useState(
+    !(isPdf && Boolean(driveId)),
+  );
   const [companionOpen, setCompanionOpen] = useState(false);
+
+  const textState = useResourceTextContent({
+    isTextFetch,
+    resourceId: resource.id,
+    fileUrl: resource.file_url,
+    driveId,
+  });
+
   const nativeMeta = resource.native;
   const nativePdfUrl =
     nativeMeta &&
@@ -204,142 +187,62 @@ export default function ResourceViewer({
     nativePdfUrl && initialPage && initialPage > 0
       ? `${nativePdfUrl}#page=${initialPage}`
       : nativePdfUrl;
-  // Prefer pdf.js whenever a native PDF exists (including Gotenberg-converted
-  // Office). Extension may still be .docx/.pptx after conversion.
+
+  const needsCacheProbe =
+    !nativePdfUrl && Boolean(driveId) && (isPdf || Boolean(nativeMeta?.convertedFrom));
   const usePdfJs =
     !pdfDirectFailed &&
-    (!!nativePdfUrl || (isPdf && !!driveId && hasCachedPdf));
-  // Notebooks, source, and CSVs render in-app. Drive's embed cannot preview
-  // them and shows "No preview available".
+    (Boolean(nativePdfUrl) || (isPdf && Boolean(driveId) && hasCachedPdf));
+  // Avoid flash-mounting Drive embed iframe while probing local Cache API for cached PDFs.
+  const waitingForCacheProbe = needsCacheProbe && !cacheProbeDone && !pdfDirectFailed;
   const usesIframePreview =
-    !!embedUrl && !usePdfJs && !isImage && !isTextFetch;
+    !!embedUrl && !usePdfJs && !waitingForCacheProbe && !isImage && !isTextFetch;
   const activeIframeSrc = embedUrl;
 
-  const resourcePreviewKey = `${resource.id}:${embedUrl}:${resource.file_url}`;
-  const [prevResourcePreviewKey, setPrevResourcePreviewKey] =
-    useState(resourcePreviewKey);
-  if (prevResourcePreviewKey !== resourcePreviewKey) {
-    setPrevResourcePreviewKey(resourcePreviewKey);
-    setIsLoading(!(isPdf && getDriveFileId(resource.file_url)));
-    setLoadError(false);
-    setCodeContent(null);
-    setPdfDirectFailed(false);
-    setHasCachedPdf(false);
-  }
+  const isLoading = isTextFetch ? textState.loading : nonTextLoading;
+  const loadError = isTextFetch ? textState.error : nonTextError;
+
+  const onCloseRef = useRef(onClose);
+  const usePdfJsRef = useRef(usePdfJs);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    usePdfJsRef.current = usePdfJs;
+  }, [onClose, usePdfJs]);
 
   useEffect(() => {
-    // Native mirror skips the Cache API probe — usePdfJs already keys off nativePdfUrl.
-    if (nativePdfUrl || !driveId) return;
-    if (!isPdf && !nativeMeta?.convertedFrom) return;
+    if (!needsCacheProbe || !driveId) {
+      queueMicrotask(() => {
+        setHasCachedPdf(false);
+        setCacheProbeDone(true);
+      });
+      return;
+    }
     let cancelled = false;
     matchCachedDriveFile(driveId)
       .then((blob) => {
-        if (!cancelled) setHasCachedPdf(!!blob);
+        if (!cancelled) {
+          setHasCachedPdf(!!blob);
+          setCacheProbeDone(true);
+          if (!blob) setNonTextLoading(true);
+        }
       })
       .catch(() => {
-        if (!cancelled) setHasCachedPdf(false);
+        if (!cancelled) {
+          setHasCachedPdf(false);
+          setCacheProbeDone(true);
+          setNonTextLoading(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [isPdf, driveId, resource.id, nativePdfUrl, nativeMeta?.convertedFrom]);
-
-  useEffect(() => {
-    if (!isTextFetch) return;
-
-    let cancelled = false;
-    const abort = new AbortController();
-
-    const MAX_TEXT_BYTES = 8 * 1024 * 1024;
-
-    function acceptText(text: string) {
-      if (new TextEncoder().encode(text).length > MAX_TEXT_BYTES) {
-        throw new Error("File too large to preview in-app");
-      }
-      if (!cancelled) {
-        setCodeContent(text);
-        setIsLoading(false);
-      }
-    }
-
-    async function loadText() {
-      setIsLoading(true);
-      setLoadError(false);
-      try {
-        if (driveId) {
-          const cached = await matchCachedDriveFile(driveId);
-          if (cached) {
-            acceptText(await cached.text());
-            return;
-          }
-          let stored: string | null = null;
-          try {
-            const previewRes = await fetch(
-              `/api/resources/text?id=${encodeURIComponent(resource.id)}`,
-              { signal: abort.signal },
-            );
-            if (previewRes.ok) {
-              const payload = (await previewRes.json()) as { text?: string };
-              if (typeof payload.text === "string" && payload.text.length > 0) {
-                stored = payload.text;
-              }
-            }
-          } catch (err) {
-            if (abort.signal.aborted || cancelled) return;
-            void err;
-          }
-          if (stored) {
-            acceptText(stored);
-            return;
-          }
-          const blob = await fetchCachedDriveFile(driveId, {
-            signal: abort.signal,
-            maxBytes: MAX_TEXT_BYTES,
-          });
-          acceptText(await blob.text());
-          return;
-        }
-        const res = await fetch(resource.file_url, {
-          signal: abort.signal,
-          credentials: "omit",
-          redirect: "follow",
-        });
-        if (!res.ok) throw new Error("Failed to load file");
-
-        const contentType = (res.headers.get("content-type") || "").toLowerCase();
-        if (contentType.includes("text/html")) {
-          throw new Error("drive interstitial");
-        }
-
-        const totalHeader = res.headers.get("content-length");
-        const total = totalHeader ? Number(totalHeader) : null;
-        if (total !== null && Number.isFinite(total) && total > MAX_TEXT_BYTES) {
-          throw new Error("File too large to preview in-app");
-        }
-
-        acceptText(await res.text());
-      } catch (err) {
-        if (abort.signal.aborted || cancelled) return;
-        if (!cancelled) {
-          setLoadError(true);
-          setIsLoading(false);
-        }
-        void err;
-      }
-    }
-
-    loadText();
-    return () => {
-      cancelled = true;
-      abort.abort();
-    };
-  }, [isTextFetch, resource.file_url, resource.id, driveId]);
+  }, [needsCacheProbe, driveId, resource.id]);
 
   useEffect(() => {
     if (!usesIframePreview || !isLoading) return;
     const timer = setTimeout(() => {
-      setLoadError(true);
-      setIsLoading(false);
+      setNonTextError(true);
+      setNonTextLoading(false);
     }, 20000);
     return () => clearTimeout(timer);
   }, [usesIframePreview, isLoading, activeIframeSrc]);
@@ -360,11 +263,11 @@ export default function ResourceViewer({
           document.exitFullscreen().catch(() => {});
           return;
         }
-        onClose();
+        onCloseRef.current();
         return;
       }
 
-      if (isMod && event.key.toLowerCase() === "f" && usePdfJs) {
+      if (isMod && event.key.toLowerCase() === "f" && usePdfJsRef.current) {
         event.preventDefault();
         pdfRef.current?.openFind();
         return;
@@ -381,16 +284,12 @@ export default function ResourceViewer({
         const firstElement = nodes[0];
         const lastElement = nodes[nodes.length - 1];
 
-        if (event.shiftKey) {
-          if (document.activeElement === firstElement) {
-            lastElement.focus();
-            event.preventDefault();
-          }
-        } else {
-          if (document.activeElement === lastElement) {
-            firstElement.focus();
-            event.preventDefault();
-          }
+        if (event.shiftKey && document.activeElement === firstElement) {
+          lastElement.focus();
+          event.preventDefault();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+          firstElement.focus();
+          event.preventDefault();
         }
         return;
       }
@@ -430,18 +329,19 @@ export default function ResourceViewer({
     document.body.style.overscrollBehavior = "none";
     document.documentElement.style.overscrollBehavior = "none";
     window.addEventListener("keydown", handleKeyDown);
-    requestAnimationFrame(() => {
-      containerRef.current?.focus();
+    const raf = requestAnimationFrame(() => {
+      containerRef.current?.focus({ preventScroll: true });
     });
 
     return () => {
+      cancelAnimationFrame(raf);
       document.body.style.overflow = prevBodyOverflow;
       document.body.style.overscrollBehavior = prevBodyOverscroll;
       document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
       window.removeEventListener("keydown", handleKeyDown);
-      previouslyFocused?.focus?.();
+      previouslyFocused?.focus?.({ preventScroll: true });
     };
-  }, [onClose, usePdfJs]);
+  }, []);
 
   const viewerKindLabel = isNotebook
     ? "Notebook"
@@ -456,6 +356,16 @@ export default function ResourceViewer({
             : isPresentation
               ? "Presentation"
               : "File";
+
+  const loadingLabel = isNotebook
+    ? "Loading notebook..."
+    : isImage
+      ? "Loading image..."
+      : isCsv
+        ? "Loading dataset..."
+        : isCode
+          ? "Loading source..."
+          : "Preparing document preview...";
 
   const content = (
     <motion.div
@@ -528,7 +438,9 @@ export default function ResourceViewer({
               </a>
               <IconButton
                 label={companionOpen ? "Hide study panel" : "Study panel"}
-                title={companionOpen ? "Hide Ask / Card / Pad" : "Ask / Card / Pad"}
+                title={
+                  companionOpen ? "Hide Ask / Card / Pad" : "Ask / Card / Pad"
+                }
                 className="hidden lg:inline-flex"
                 onClick={() => setCompanionOpen((open) => !open)}
               >
@@ -572,294 +484,191 @@ export default function ResourceViewer({
 
         <div className="relative flex-1 min-h-0 overflow-hidden bg-card flex items-stretch">
           <div className="relative flex-1 min-h-0 overflow-hidden">
-          {isLoading && (
-            <div className="absolute inset-0 flex flex-col items-between justify-between p-8 bg-background z-20">
-              <div className="w-full flex-1 flex flex-col gap-6 mt-12 max-w-4xl mx-auto">
-                <div className="skeleton h-8 rounded-lg w-1/3" />
-                <div className="skeleton h-4 rounded-lg w-full" />
-                <div className="skeleton h-4 rounded-lg w-5/6" />
-                <div className="skeleton h-4 rounded-lg w-4/5" />
-                <div className="flex-1 min-h-[200px] border border-border/40 rounded-xl p-6 flex flex-col gap-4">
-                  <div className="skeleton h-6 rounded-lg w-1/4" />
-                  <div className="skeleton h-40 rounded-lg w-full" />
-                  <div className="skeleton h-4 rounded-lg w-3/4" />
-                  <div className="skeleton h-4 rounded-lg w-1/2" />
-                </div>
-              </div>
+            {isLoading && (
+              <ViewerLoadingOverlay
+                label={loadingLabel}
+                loadError={loadError}
+                fallbackUrl={resource.file_url}
+              />
+            )}
 
-              <div className="w-full text-center pb-8 flex flex-col items-center gap-3">
-                <span className="loading-orb" aria-hidden />
-                <p className="text-sm font-medium text-foreground/75 mt-2 tracking-wide">
-                  {isNotebook
-                    ? "Loading notebook..."
-                    : isImage
-                      ? "Loading image..."
-                      : isCsv
-                        ? "Loading dataset..."
-                        : isCode
-                          ? "Loading source..."
-                          : "Preparing document preview..."}
-                </p>
-                {loadError && (
-                  <motion.div
-                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="text-xs text-muted flex flex-col items-center gap-1.5 mt-2"
-                  >
-                    <span>Having trouble loading?</span>
-                    <a
-                      href={resource.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-foreground underline underline-offset-4 hover:text-muted transition-colors font-bold inline-flex items-center gap-1"
-                    >
-                      Open directly <ExternalLink className="h-3 w-3 inline" />
-                    </a>
-                  </motion.div>
+            {isNotebook ? (
+              <div className="h-full w-full">
+                {textState.content !== null && (
+                  <NotebookViewer content={textState.content} />
                 )}
-              </div>
-            </div>
-          )}
-
-          {isNotebook ? (
-            <div className="h-full w-full">
-              {codeContent !== null && <NotebookViewer content={codeContent} />}
-              {!isLoading && loadError && codeContent === null && (
-                <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
-                  <p className="text-sm">Could not load notebook in-app.</p>
-                  <a
-                    href={downloadUrl}
-                    className="text-foreground underline underline-offset-4 text-sm"
-                  >
-                    Download
-                  </a>
-                  {colabUrl ? (
+                {!isLoading && loadError && textState.content === null && (
+                  <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
+                    <p className="text-sm">Could not load notebook in-app.</p>
                     <a
-                      href={colabUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={downloadUrl}
                       className="text-foreground underline underline-offset-4 text-sm"
                     >
-                      Open in Colab
+                      Download
                     </a>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          ) : isImage ? (
-            <div className="h-full w-full overflow-auto bg-background flex items-center justify-center p-4 sm:p-8">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={imageUrl}
-                alt={cleanResourceTitle(resource.title)}
-                className="max-w-full max-h-full object-contain rounded-xl border border-border shadow-sm bg-card"
-                onLoad={() => setIsLoading(false)}
-                onError={() => {
-                  setLoadError(true);
-                  setIsLoading(false);
+                    {colabUrl ? (
+                      <a
+                        href={colabUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-foreground underline underline-offset-4 text-sm"
+                      >
+                        Open in Colab
+                      </a>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            ) : isImage ? (
+              <div className="h-full w-full overflow-auto bg-background flex items-center justify-center p-4 sm:p-8">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl}
+                  alt={cleanResourceTitle(resource.title)}
+                  className="max-w-full max-h-full object-contain rounded-xl border border-border shadow-sm bg-card"
+                  onLoad={() => setNonTextLoading(false)}
+                  onError={() => {
+                    setNonTextError(true);
+                    setNonTextLoading(false);
+                  }}
+                />
+                {!isLoading && loadError && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-muted bg-background/80">
+                    <p className="text-sm">Could not preview image in-app.</p>
+                    <a
+                      href={downloadUrl}
+                      className="text-foreground underline underline-offset-4 text-sm"
+                    >
+                      Download image
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : isCsv ? (
+              <div className="h-full w-full">
+                {textState.content !== null && (
+                  <CsvPreview content={textState.content} />
+                )}
+                {!isLoading && loadError && textState.content === null && (
+                  <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
+                    <p className="text-sm">Could not load dataset in-app.</p>
+                    <a
+                      href={downloadUrl}
+                      className="text-foreground underline underline-offset-4 text-sm"
+                    >
+                      Download CSV
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : isCode ? (
+              <div className="h-full w-full overflow-auto bg-background p-4 sm:p-6">
+                {textState.content !== null && (
+                  <pre className="text-xs sm:text-sm leading-relaxed font-mono text-foreground whitespace-pre tab-size-4">
+                    <code>{textState.content}</code>
+                  </pre>
+                )}
+                {!isLoading && loadError && textState.content === null && (
+                  <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
+                    <p className="text-sm">Could not load source in-app.</p>
+                    <a
+                      href={downloadUrl}
+                      className="text-foreground underline underline-offset-4 text-sm"
+                    >
+                      Download
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : usePdfJs && (driveId || nativePdfUrl) ? (
+              <PdfPreview
+                ref={pdfRef}
+                driveId={driveId || resource.id}
+                ext={extension || "pdf"}
+                title={cleanResourceTitle(resource.title)}
+                fallbackUrl={driveViewUrl}
+                resourceId={resource.id}
+                sourceUrl={nativePdfWithPage}
+                onReady={() => {
+                  setNonTextLoading(false);
+                  setNonTextError(false);
+                  if (initialPage && initialPage > 0) {
+                    requestAnimationFrame(() => {
+                      pdfRef.current?.scrollToPage(initialPage);
+                    });
+                  }
+                }}
+                onFail={() => {
+                  setPdfDirectFailed(true);
+                  setNonTextLoading(true);
+                  setNonTextError(false);
                 }}
               />
-              {!isLoading && loadError && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-muted bg-background/80">
-                  <p className="text-sm">Could not preview image in-app.</p>
-                  <a
-                    href={downloadUrl}
-                    className="text-foreground underline underline-offset-4 text-sm"
-                  >
-                    Download image
-                  </a>
-                </div>
-              )}
-            </div>
-          ) : isCsv ? (
-            <div className="h-full w-full">
-              {codeContent !== null && <CsvPreview content={codeContent} />}
-              {!isLoading && loadError && codeContent === null && (
-                <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
-                  <p className="text-sm">Could not load dataset in-app.</p>
-                  <a
-                    href={downloadUrl}
-                    className="text-foreground underline underline-offset-4 text-sm"
-                  >
-                    Download CSV
-                  </a>
-                </div>
-              )}
-            </div>
-          ) : isCode ? (
-            <div className="h-full w-full overflow-auto bg-background p-4 sm:p-6">
-              {codeContent !== null && (
-                <pre className="text-xs sm:text-sm leading-relaxed font-mono text-foreground whitespace-pre tab-size-4">
-                  <code>{codeContent}</code>
-                </pre>
-              )}
-              {!isLoading && loadError && codeContent === null && (
-                <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
-                  <p className="text-sm">Could not load source in-app.</p>
-                  <a
-                    href={downloadUrl}
-                    className="text-foreground underline underline-offset-4 text-sm"
-                  >
-                    Download
-                  </a>
-                </div>
-              )}
-            </div>
-          ) : usePdfJs && (driveId || nativePdfUrl) ? (
-            <PdfPreview
-              ref={pdfRef}
-              driveId={driveId || resource.id}
-              ext={extension || "pdf"}
-              title={cleanResourceTitle(resource.title)}
-              fallbackUrl={driveViewUrl}
-              resourceId={resource.id}
-              sourceUrl={nativePdfWithPage}
-              onReady={() => {
-                setIsLoading(false);
-                setLoadError(false);
-                if (initialPage && initialPage > 0) {
-                  requestAnimationFrame(() => {
-                    pdfRef.current?.scrollToPage(initialPage);
-                  });
-                }
-              }}
-              onFail={() => {
-                setPdfDirectFailed(true);
-                setIsLoading(true);
-                setLoadError(false);
-              }}
-            />
-          ) : usesIframePreview && activeIframeSrc ? (
-            <>
-              <iframe
-                src={activeIframeSrc}
-                title={resource.title}
-                className="h-full w-full bg-background"
-                loading="eager"
-                allow="autoplay; encrypted-media"
-                referrerPolicy="no-referrer-when-downgrade"
-                onLoad={() => {
-                  setIsLoading(false);
-                  setLoadError(false);
-                }}
-              />
-              {!isLoading && loadError && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-muted bg-background/90 z-10 p-6">
-                  <p className="text-sm">Preview is taking longer than usual.</p>
-                  <a
-                    href={isDrive ? driveViewUrl : resource.file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-foreground underline underline-offset-4 text-sm inline-flex items-center gap-1"
-                  >
-                    Open file <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="h-full w-full flex flex-col items-center justify-center gap-3 text-center text-muted">
-              <p className="text-sm">Preview not available in-app.</p>
-              <a
-                href={isDrive ? driveViewUrl : resource.file_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-foreground underline underline-offset-4 text-sm inline-flex items-center gap-1"
-              >
-                Open file <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-          )}
+            ) : usesIframePreview && activeIframeSrc ? (
+              <>
+                <iframe
+                  src={activeIframeSrc}
+                  title={resource.title}
+                  className="h-full w-full bg-background"
+                  loading="eager"
+                  allow="autoplay; encrypted-media"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  onLoad={() => {
+                    setNonTextLoading(false);
+                    setNonTextError(false);
+                  }}
+                />
+                {!isLoading && loadError && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-muted bg-background/90 z-10 p-6">
+                    <p className="text-sm">
+                      Preview is taking longer than usual.
+                    </p>
+                    <a
+                      href={isDrive ? driveViewUrl : resource.file_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-foreground underline underline-offset-4 text-sm inline-flex items-center gap-1"
+                    >
+                      Open file <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
+              </>
+            ) : !waitingForCacheProbe ? (
+              <div className="h-full w-full flex flex-col items-center justify-center gap-3 text-center text-muted">
+                <p className="text-sm">Preview not available in-app.</p>
+                <a
+                  href={isDrive ? driveViewUrl : resource.file_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground underline underline-offset-4 text-sm inline-flex items-center gap-1"
+                >
+                  Open file <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            ) : null}
           </div>
-          {companionOpen ? (
+
+          {companionOpen && (
             <StudyCompanion
               resource={resource}
               onJump={(page) => pdfRef.current?.scrollToPage(page)}
               onCollapse={() => setCompanionOpen(false)}
             />
-          ) : null}
+          )}
         </div>
       </div>
 
       {hasRelatedBar && (
-        <motion.div
-          initial={reduceMotion ? false : { y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{
-            delay: reduceMotion ? 0 : MOTION.duration.fast,
-            duration: MOTION.duration.base,
-            ease: MOTION.ease,
-          }}
-          className="viewer-fullscreen-related absolute bottom-4 inset-x-0 z-10 flex justify-center px-4 pointer-events-none"
-        >
-          <div className="pointer-events-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-card/95 backdrop-blur-md border border-border rounded-2xl pl-3 pr-1.5 py-1.5 shadow-popover max-w-[min(96vw,48rem)]">
-            <RelatedChipRow
-              label={folderLabel ? `This assignment` : "Related files"}
-              icon={<Code2 className="h-3.5 w-3.5 text-muted" />}
-              items={siblings}
-              onOpenRelated={onOpenRelated}
-            />
-          </div>
-        </motion.div>
+        <ViewerRelatedBar
+          label={folderLabel ? "This assignment" : "Related files"}
+          items={siblings}
+          onOpenRelated={onOpenRelated}
+        />
       )}
     </motion.div>
   );
 
   if (!mounted) return null;
   return createPortal(content, document.body);
-}
-
-function siblingIcon(item: ResourceItem) {
-  const role = getResourceFileRole(item);
-  if (role === "dataset") return <Table2 className="h-3.5 w-3.5 text-muted shrink-0" />;
-  if (role === "writeup") return <FileText className="h-3.5 w-3.5 text-muted shrink-0" />;
-  if (role === "notebook" || role === "code")
-    return <Code2 className="h-3.5 w-3.5 text-muted shrink-0" />;
-  return <FileText className="h-3.5 w-3.5 text-muted shrink-0" />;
-}
-
-function siblingLabel(item: ResourceItem): string {
-  const role = getResourceFileRole(item);
-  if (role === "dataset" || role === "notebook" || role === "code") {
-    return shortCodeLabel(item.title);
-  }
-  return cleanResourceTitle(item.title);
-}
-
-function RelatedChipRow({
-  label,
-  icon,
-  items,
-  onOpenRelated,
-}: {
-  label: string;
-  icon: ReactNode;
-  items: ResourceItem[];
-  onOpenRelated?: (item: ResourceItem) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2 min-w-0">
-      <div className="flex items-center gap-1.5 h-8 shrink-0">
-        {icon}
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted whitespace-nowrap leading-none">
-          {label}
-        </span>
-      </div>
-      <div className="w-px h-4 bg-border shrink-0" />
-      <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onOpenRelated?.(item)}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-surface hover:bg-surface-hover border border-border text-xs font-medium text-foreground transition-colors max-w-full leading-none"
-            title={item.title}
-          >
-            {siblingIcon(item)}
-            <span className="truncate">{siblingLabel(item)}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }

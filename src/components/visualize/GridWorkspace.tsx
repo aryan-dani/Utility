@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { GridCanvas } from "@/components/visualize/GridCanvas";
 import { PlaybackToolbar } from "@/components/visualize/PlaybackToolbar";
@@ -32,8 +32,7 @@ import { useVisualizerPlayback } from "@/lib/visualize/useVisualizerPlayback";
 import { usePendingPlay } from "@/lib/visualize/usePendingPlay";
 import { AlgorithmStep } from "@/lib/visualize/types";
 import { saveGrid } from "@/lib/visualize/client";
-import { auth } from "@/lib/firebase/auth";
-import { onAuthStateChanged } from "firebase/auth";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 
 const GRID_PSEUDOCODE = {
   bfs: [
@@ -127,7 +126,8 @@ export function GridWorkspace({
   const [hasGenerated, setHasGenerated] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState(false);
+  const { user } = useNavUserSession();
+  const signedIn = Boolean(user);
   const [gridHeuristic, setGridHeuristic] = useState<GridHeuristicId>("manhattan");
 
   const showGridHeuristicPicker =
@@ -135,18 +135,6 @@ export function GridWorkspace({
 
   const playback = useVisualizerPlayback(steps, algorithmId);
   const { setPendingPlay } = usePendingPlay(steps, playback);
-
-  useEffect(() => {
-    return onAuthStateChanged(auth, (user) => setSignedIn(!!user));
-  }, []);
-
-  const [prevInitialGrid, setPrevInitialGrid] = useState(initialGridData);
-  if (initialGridData && prevInitialGrid !== initialGridData) {
-    setPrevInitialGrid(initialGridData);
-    setStartPos(initialGridData.startPos);
-    setGoalPos(initialGridData.goalPos);
-    setWalls(initialGridData.walls);
-  }
 
   const editableGridState = useMemo<GridState>(() => {
     const grid = createInitialGrid(rows, cols, startPos, goalPos, walls);

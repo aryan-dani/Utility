@@ -1,15 +1,7 @@
 "use client";
 
-import { useState, useRef, useCallback, useMemo } from "react";
-import {
-  ImagePlus,
-  X,
-  Loader2,
-  UploadCloud,
-  Eye,
-  BookOpen,
-  FileText,
-} from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { ImagePlus, Loader2, BookOpen, FileText } from "lucide-react";
 import { Button, Modal, Textarea, Input, Select } from "@/components/ui";
 import {
   QUESTION_CATEGORIES,
@@ -17,7 +9,11 @@ import {
   ATTACHMENT_MAX,
   type QuestionCategory,
 } from "@/lib/qa/types";
-import { compressImageFile } from "@/lib/qa/imageUtils";
+import { useQAAttachments } from "@/lib/qa/useQAAttachments";
+import {
+  QAAttachmentPreviewStrip,
+  QAImageDropzoneOverlay,
+} from "@/components/qa/QAAttachmentParts";
 import type { ResourceItem } from "@/lib/dataFetcher";
 import QAImageViewer from "./QAImageViewer";
 
@@ -62,21 +58,28 @@ export default function QuestionComposer({
   const [category, setCategory] = useState<QuestionCategory>("doubt");
   const [topicUnit, setTopicUnit] = useState("");
   const [body, setBody] = useState("");
-  const [attachments, setAttachments] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [previewImageIndex, setPreviewImageIndex] = useState<number | null>(null);
 
-  const fileRef = useRef<HTMLInputElement>(null);
+  const {
+    attachments,
+    isDragging,
+    previewImageIndex,
+    fileRef,
+    setPreviewImageIndex,
+    handleFileChange,
+    handleDragOver,
+    handleDragLeave,
+    handleDrop,
+    handlePaste,
+    removeAttachment,
+    clearAttachments,
+  } = useQAAttachments();
 
-  // Sync initialSubject when modal opens or initial subject changes (React-recommended pattern)
-  const [prevOpen, setPrevOpen] = useState(open);
-  const [prevInitial, setPrevInitial] = useState(effectiveInitial);
-
-  if (open !== prevOpen || effectiveInitial !== prevInitial) {
-    setPrevOpen(open);
-    setPrevInitial(effectiveInitial);
-    if (open) {
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
       if (effectiveInitial && effectiveInitial !== "all") {
         setSubject(effectiveInitial);
         setIsCustomSubject(false);
@@ -84,10 +87,12 @@ export default function QuestionComposer({
         setSubject(availableSubjects[0]);
         setIsCustomSubject(false);
       }
-    }
-  }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, effectiveInitial, availableSubjects]);
 
-  // Derived list of resources for the currently active subject
   const currentActiveSubject = isCustomSubject ? customSubject.trim() : subject;
 
   const subjectResources = useMemo(() => {
@@ -103,79 +108,15 @@ export default function QuestionComposer({
     });
   }, [availableResources, currentActiveSubject]);
 
-  const processImageFile = useCallback(async (file: File) => {
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 15 * 1024 * 1024) return;
-    try {
-      const compressed = await compressImageFile(file);
-      setAttachments((prev) => {
-        if (prev.length >= ATTACHMENT_MAX) return prev;
-        return [...prev, compressed];
-      });
-    } catch (err) {
-      console.error("Failed to process attachment", err);
-    }
-  }, []);
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-    for (const file of Array.from(files)) {
-      if (attachments.length >= ATTACHMENT_MAX) break;
-      await processImageFile(file);
-    }
-    e.target.value = "";
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    const files = e.dataTransfer?.files;
-    if (!files) return;
-    for (const file of Array.from(files)) {
-      if (attachments.length >= ATTACHMENT_MAX) break;
-      await processImageFile(file);
-    }
-  };
-
-  const handlePaste = async (e: React.ClipboardEvent) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of Array.from(items)) {
-      if (item.type.startsWith("image/")) {
-        e.preventDefault();
-        const file = item.getAsFile();
-        if (file) await processImageFile(file);
-      }
-    }
-  };
-
-  const removeAttachment = (index: number) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index));
-  };
-
   const handleSubmit = async () => {
     if (!body.trim() || isSubmitting) return;
 
     const resolvedSubject =
       (isCustomSubject ? customSubject.trim() : subject.trim()) || "General";
 
-    let resource_id: string | undefined = undefined;
-    let resource_title: string | undefined = undefined;
-    let resource_url: string | undefined = undefined;
+    let resource_id: string | undefined;
+    let resource_title: string | undefined;
+    let resource_url: string | undefined;
 
     if (selectedResourceId === "custom") {
       resource_title = customReference.trim() || undefined;
@@ -201,11 +142,10 @@ export default function QuestionComposer({
         attachments,
       });
 
-      // Reset form
       setCategory("doubt");
       setTopicUnit("");
       setBody("");
-      setAttachments([]);
+      clearAttachments();
       setSelectedResourceId("none");
       setCustomReference("");
       setIsCustomSubject(false);
@@ -241,13 +181,11 @@ export default function QuestionComposer({
           onDrop={handleDrop}
           onPaste={handlePaste}
         >
-          {/* Drag and drop overlay */}
           {isDragging && (
-            <div className="absolute inset-0 z-30 bg-card/95 border-2 border-dashed border-foreground/40 rounded-2xl flex flex-col items-center justify-center p-6 text-center backdrop-blur-md">
-              <UploadCloud className="w-10 h-10 text-foreground animate-bounce mb-2" />
-              <p className="text-sm font-bold text-foreground">Drop image file here</p>
-              <p className="text-xs text-muted">Supports PNG, JPG, WebP (auto-compressed)</p>
-            </div>
+            <QAImageDropzoneOverlay
+              title="Drop image file here"
+              subtitle="Supports PNG, JPG, WebP (auto-compressed)"
+            />
           )}
 
           {/* Subject Selection Row */}
@@ -373,7 +311,7 @@ export default function QuestionComposer({
                     key={cat.value}
                     type="button"
                     onClick={() => setCategory(cat.value)}
-                    className={`flex flex-col text-left p-2.5 rounded-xl border transition-all ${
+                    className={`flex flex-col text-left p-2.5 rounded-xl border transition-colors ${
                       isSelected
                         ? "bg-foreground text-background border-foreground shadow-sm"
                         : "bg-surface/40 hover:bg-surface/80 border-border/80 text-foreground"
@@ -439,44 +377,12 @@ export default function QuestionComposer({
               </label>
             </div>
 
-            {/* Attachment preview grid */}
-            {attachments.length > 0 && (
-              <div className="flex flex-wrap gap-2.5 mb-3">
-                {attachments.map((url, i) => (
-                  <div
-                    key={i}
-                    className="relative group w-20 h-20 rounded-xl overflow-hidden border border-border bg-surface/60 shadow-xs"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={url}
-                      alt={`Attachment ${i + 1}`}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewImageIndex(i)}
-                        className="p-1 rounded-md bg-white/20 hover:bg-white/40 text-white transition-all"
-                        title="View Fullscreen"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeAttachment(i)}
-                        className="p-1 rounded-md bg-destructive/80 hover:bg-destructive text-white transition-all"
-                        title="Remove"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <QAAttachmentPreviewStrip
+              attachments={attachments}
+              onPreview={setPreviewImageIndex}
+              onRemove={removeAttachment}
+            />
 
-            {/* Add Image Dropzone Button */}
             <input
               ref={fileRef}
               type="file"
@@ -489,7 +395,7 @@ export default function QuestionComposer({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={attachments.length >= ATTACHMENT_MAX}
-              className="w-full flex items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-border hover:border-foreground/40 bg-surface/30 hover:bg-surface/60 transition-all text-xs text-muted hover:text-foreground disabled:opacity-50 group"
+              className="w-full flex items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-border hover:border-foreground/40 bg-surface/30 hover:bg-surface/60 transition-colors text-xs text-muted hover:text-foreground disabled:opacity-50 group"
             >
               <ImagePlus className="w-4 h-4 group-hover:scale-110 transition-transform" />
               <span>
@@ -517,7 +423,6 @@ export default function QuestionComposer({
         </div>
       </Modal>
 
-      {/* Fullscreen Image Preview Lightbox */}
       <QAImageViewer
         open={previewImageIndex !== null}
         images={attachments}

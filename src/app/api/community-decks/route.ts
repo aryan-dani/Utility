@@ -55,10 +55,22 @@ export async function GET(request: Request) {
   }
 }
 
-const cardSchema = z.object({
-  front: z.string().min(1).max(2000),
-  back: z.string().min(1).max(4000),
-});
+const cardSchema = z
+  .union([
+    z.object({
+      front: z.string().min(1).max(2000),
+      back: z.string().min(1).max(4000),
+    }),
+    z.object({
+      question: z.string().min(1).max(2000),
+      answer: z.string().min(1).max(4000),
+    }),
+  ])
+  .transform((card) =>
+    "front" in card
+      ? { front: card.front, back: card.back }
+      : { front: card.question, back: card.answer },
+  );
 
 const publishSchema = z.object({
   title: z.string().min(1).max(200).optional(),

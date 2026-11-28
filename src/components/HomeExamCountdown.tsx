@@ -4,37 +4,39 @@ import { useEffect, useState } from "react";
 import AppLink from "@/components/ui/AppLink";
 import { CalendarCheck } from "lucide-react";
 import { getSoonestUpcomingExam, type UpcomingExam } from "@/lib/examCountdown";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { loadPlannerMonth } from "@/lib/plannerLive";
 
 export default function HomeExamCountdown() {
+  const { user, authResolved } = useNavUserSession();
   const [exam, setExam] = useState<UpcomingExam | null>(null);
 
   useEffect(() => {
+    if (!authResolved) return;
     let cancelled = false;
-    let unsub = () => {};
-    void import("@/lib/firebase/auth").then(({ auth }) => {
-      if (cancelled) return;
-      unsub = auth.onAuthStateChanged((user) => {
-        if (!user) {
-          if (!cancelled) setExam(getSoonestUpcomingExam());
-          return;
-        }
-        void (async () => {
-          const now = new Date();
-          const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-          await Promise.all([
-            loadPlannerMonth(now.getFullYear(), now.getMonth() + 1),
-            loadPlannerMonth(next.getFullYear(), next.getMonth() + 1),
-          ]);
-          if (!cancelled) setExam(getSoonestUpcomingExam());
-        })();
+
+    if (!user) {
+      queueMicrotask(() => {
+        if (!cancelled) setExam(getSoonestUpcomingExam());
       });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    void Promise.all([
+      loadPlannerMonth(now.getFullYear(), now.getMonth() + 1),
+      loadPlannerMonth(next.getFullYear(), next.getMonth() + 1),
+    ]).then(() => {
+      if (!cancelled) setExam(getSoonestUpcomingExam());
     });
+
     return () => {
       cancelled = true;
-      unsub();
     };
-  }, []);
+  }, [authResolved, user]);
 
   if (!exam) return null;
 

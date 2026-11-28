@@ -1,21 +1,23 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { memo, type MouseEvent } from "react";
 import {
-  FileText,
-  FileSpreadsheet,
-  HardDrive,
-  ExternalLink,
   CheckCircle2,
-  PenTool,
   Code2,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  HardDrive,
   Link2,
+  PenTool,
   Star,
 } from "lucide-react";
-import { ResourceItem, ResourceCategory } from "@/lib/dataFetcher";
+import type { ResourceItem } from "@/lib/dataFetcher";
 import { getFileExtension, isCodeExtension } from "@/lib/fileUtils";
 import { cleanResourceTitle } from "@/lib/titleUtils";
-import { Button, IconButton } from "@/components/ui";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { CATEGORY_CONFIG } from "@/lib/resources/filters";
 
 interface ResourceCardProps {
   item: ResourceItem;
@@ -26,24 +28,7 @@ interface ResourceCardProps {
   relatedCodes?: ResourceItem[];
 }
 
-const CATEGORY_CONFIG: Record<
-  ResourceCategory,
-  { color: string; label: string }
-> = {
-  notes: { color: "var(--accent-notes)", label: "Notes" },
-  "question-bank": { color: "var(--accent-qb)", label: "Question Bank" },
-  "solved-question-bank": {
-    color: "var(--accent-qb-solved)",
-    label: "Solved QB",
-  },
-  ppt: { color: "var(--accent-ppt)", label: "Presentation" },
-  pyq: { color: "var(--accent-pyq)", label: "PYQ" },
-  writeup: { color: "var(--accent-writeup)", label: "Writeup" },
-  codes: { color: "var(--accent-codes)", label: "Codes" },
-  other: { color: "var(--accent-other)", label: "Other" },
-};
-
-export default function ResourceCard({
+const ResourceCard = memo(function ResourceCard({
   item,
   onOpenResource,
   onShare,
@@ -109,7 +94,7 @@ export default function ResourceCard({
           handleOpen();
         }
       }}
-      className="group bg-card hover:bg-surface/50 p-5 flex flex-col gap-3.5 text-left cursor-pointer relative overflow-hidden h-full transition-colors duration-200 w-full focus-visible:outline-offset-2 focus-visible:z-10"
+      className="group bg-card hover:bg-surface/50 p-5 flex flex-col gap-3.5 text-left cursor-pointer relative overflow-hidden h-full transition-colors duration-200 w-full focus-visible:outline-offset-2 focus-visible:z-10 content-visibility-auto"
       style={
         {
           ["--card-accent" as string]: config.color,
@@ -258,4 +243,6 @@ export default function ResourceCard({
       </div>
     </div>
   );
-}
+});
+
+export default ResourceCard;

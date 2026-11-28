@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   MessageCircle,
   CheckCircle2,
@@ -30,7 +31,7 @@ interface QuestionCardProps {
   onClick: () => void;
 }
 
-export default function QuestionCard({
+const QuestionCard = memo(function QuestionCard({
   question,
   userVote,
   isSaved,
@@ -48,7 +49,7 @@ export default function QuestionCard({
     <Card
       hover
       padding="lg"
-      className="group relative bg-card/80 hover:bg-card hover:border-primary/40 cursor-pointer active:scale-[0.97] p-5 sm:p-6"
+      className="content-visibility-auto group relative bg-card/80 hover:bg-card hover:border-primary/40 cursor-pointer active:scale-[0.985] p-5 sm:p-6"
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -59,9 +60,8 @@ export default function QuestionCard({
         }
       }}
     >
-      {/* ── Top Header Row: Author, Meta & Status/Save ── */}
+      {/* Top Header Row: Author, Meta & Status/Save */}
       <div className="flex items-center justify-between gap-3 mb-3.5">
-        {/* Author info & time */}
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-primary/80 to-primary text-primary-foreground flex items-center justify-center text-xs font-bold shadow-xs shrink-0 ring-2 ring-border/50">
             {question.author_name?.[0]?.toUpperCase() || <User className="w-3.5 h-3.5" />}
@@ -78,7 +78,6 @@ export default function QuestionCard({
           </div>
         </div>
 
-        {/* Right Status & Save & Delete */}
         <div className="flex items-center gap-1.5 shrink-0">
           {isResolved && (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/25 shadow-2xs">
@@ -87,14 +86,13 @@ export default function QuestionCard({
             </span>
           )}
 
-          {/* Bookmark Button */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onSave();
             }}
-            className="p-1.5 sm:p-2 rounded-xl text-muted hover:text-foreground hover:bg-surface border border-transparent hover:border-border/60 transition-all active:scale-95"
+            className="p-1.5 sm:p-2 rounded-xl text-muted hover:text-foreground hover:bg-surface border border-transparent hover:border-border/60 transition-colors active:scale-95"
             title={isSaved ? "Unsave question" : "Save question"}
             aria-label={isSaved ? "Unsave question" : "Save question"}
           >
@@ -105,7 +103,6 @@ export default function QuestionCard({
             )}
           </button>
 
-          {/* Delete Button (Author or Admin) */}
           {canDelete && onDelete && (
             <button
               type="button"
@@ -113,7 +110,7 @@ export default function QuestionCard({
                 e.stopPropagation();
                 onDelete();
               }}
-              className="p-1.5 sm:p-2 rounded-xl text-muted/70 hover:text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20 transition-all active:scale-95"
+              className="p-1.5 sm:p-2 rounded-xl text-muted/70 hover:text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20 transition-colors active:scale-95"
               title="Delete question"
               aria-label="Delete question"
             >
@@ -123,15 +120,13 @@ export default function QuestionCard({
         </div>
       </div>
 
-      {/* ── Badges Row: Subject, Category, Topic, Reference ── */}
+      {/* Badges Row */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-3.5">
-        {/* Subject */}
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary px-3 py-1 rounded-full bg-primary/10 border border-primary/25 shadow-2xs">
           <BookOpen className="w-3.5 h-3.5 shrink-0" />
           <span>{question.subject_name}</span>
         </span>
 
-        {/* Category Pill (Doubt / General) */}
         {question.category === "doubt" ? (
           <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-2xs">
             Doubt
@@ -142,7 +137,6 @@ export default function QuestionCard({
           </span>
         )}
 
-        {/* Topic / Unit */}
         {question.topic_unit && (
           <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-surface/80 text-foreground/80 border border-border/80 shadow-2xs">
             <Hash className="w-3 h-3 text-muted" />
@@ -150,7 +144,6 @@ export default function QuestionCard({
           </span>
         )}
 
-        {/* Referenced Notes or PPT */}
         {question.resource_title && (
           <span
             className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground px-3 py-1 rounded-full bg-surface/80 border border-border/80 max-w-[260px] truncate shadow-2xs"
@@ -162,16 +155,16 @@ export default function QuestionCard({
         )}
       </div>
 
-      {/* ── Question Body (Hero Content) ── */}
+      {/* Question Body */}
       <div className="mb-4">
         <p className="text-base sm:text-[17px] font-semibold text-foreground leading-relaxed tracking-tight group-hover:text-primary transition-colors line-clamp-3">
           {question.body}
         </p>
       </div>
 
-      {/* ── Attachment Preview (if any) ── */}
+      {/* Attachment Preview */}
       {firstAttachment && (
-        <div className="flex items-center gap-3 mb-4 p-2 pr-4 rounded-2xl bg-surface/50 border border-border/80 hover:bg-surface/80 hover:border-border transition-all max-w-fit">
+        <div className="flex items-center gap-3 mb-4 p-2 pr-4 rounded-2xl bg-surface/50 border border-border/80 hover:bg-surface/80 hover:border-border transition-colors max-w-fit">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={firstAttachment}
@@ -191,15 +184,13 @@ export default function QuestionCard({
         </div>
       )}
 
-      {/* ── Bottom Action & Social Bar ── */}
+      {/* Bottom Action Bar */}
       <div className="flex items-center justify-between gap-4 pt-3.5 border-t border-border/50 text-xs">
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Upvote Button */}
           <div onClick={(e) => e.stopPropagation()}>
             <VoteButton upvotes={question.upvotes} userVote={userVote} onVote={onVote} />
           </div>
 
-          {/* Answer Count Pill */}
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface/80 border border-border/70 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-surface transition-colors">
             <MessageCircle className="w-3.5 h-3.5 text-muted" />
             <span>
@@ -207,7 +198,6 @@ export default function QuestionCard({
             </span>
           </span>
 
-          {/* AI Answered Tag */}
           {question.ai_auto_answered && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-2xs font-semibold bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20">
               <Sparkles className="w-3 h-3 text-violet-500" />
@@ -216,7 +206,6 @@ export default function QuestionCard({
           )}
         </div>
 
-        {/* View Discussion Affordance */}
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted group-hover:text-primary transition-colors">
           <span className="hidden sm:inline">View discussion</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -224,4 +213,6 @@ export default function QuestionCard({
       </div>
     </Card>
   );
-}
+});
+
+export default QuestionCard;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { jsonLdScript } from "@/lib/seo";
-import { breadcrumbJsonLd } from "@/lib/mitWpuCatalog";
+import { breadcrumbJsonLd } from "@/lib/mitWpuHelpers";
 
 export type Crumb = { name: string; path: string };
 

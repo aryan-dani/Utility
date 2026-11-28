@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { Button, EmptyState } from "@/components/ui";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/States";
 import { utilityFetch } from "@/lib/utilityServer";
 import { useAcademicStore } from "@/store/academicStore";
 import { useSRSStore } from "@/store/srsStore";
@@ -16,44 +17,101 @@ type PackQuiz = {
   explanation?: string;
 };
 
+interface CachedStudyPack {
+  cards: PackCard[];
+  quiz: PackQuiz[];
+  createdAt: string | null;
+  empty: boolean;
+}
+
+const studyPackCache = new Map<number, CachedStudyPack>();
+
 export function StudyPackPanel() {
   const semester = useAcademicStore((s) => s.semester);
   const decks = useSRSStore((s) => s.decks);
   const createDeck = useSRSStore((s) => s.createDeck);
   const addMultipleCards = useSRSStore((s) => s.addMultipleCards);
-  const [cards, setCards] = useState<PackCard[]>([]);
-  const [quiz, setQuiz] = useState<PackQuiz[]>([]);
-  const [createdAt, setCreatedAt] = useState<string | null>(null);
-  const [empty, setEmpty] = useState(false);
+
+  const [packState, setPackState] = useState<{
+    semester: number;
+    loaded: boolean;
+    cards: PackCard[];
+    quiz: PackQuiz[];
+    createdAt: string | null;
+    empty: boolean;
+  }>(() => {
+    const cached = studyPackCache.get(semester);
+    if (cached) {
+      return { semester, loaded: true, ...cached };
+    }
+    return {
+      semester,
+      loaded: false,
+      cards: [],
+      quiz: [],
+      createdAt: null,
+      empty: false,
+    };
+  });
   const [deckId, setDeckId] = useState("");
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    const cached = studyPackCache.get(semester);
+    if (cached) {
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setPackState({ semester, loaded: true, ...cached });
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     let cancelled = false;
     void (async () => {
       const res = await utilityFetch(`/v1/study-pack?semester=${semester}`);
       if (cancelled) return;
-        if (!res?.ok) {
-        setEmpty(true);
-        setLoaded(true);
+      if (!res?.ok) {
+        const entry: CachedStudyPack = {
+          cards: [],
+          quiz: [],
+          createdAt: null,
+          empty: true,
+        };
+        studyPackCache.set(semester, entry);
+        setPackState({ semester, loaded: true, ...entry });
         return;
       }
       const data = (await res.json()) as {
         pack?: { flashcards?: PackCard[]; quiz?: PackQuiz[] } | null;
         created_at?: string;
       };
-      const flashcards = Array.isArray(data.pack?.flashcards) ? data.pack.flashcards : [];
-      const questions = Array.isArray(data.pack?.quiz) ? data.pack.quiz : [];
-      setCards(flashcards.filter((card) => card.question && card.answer));
-      setQuiz(questions.filter((item) => item.question));
-      setCreatedAt(data.created_at || null);
-      setEmpty(flashcards.length === 0 && questions.length === 0);
-      setLoaded(true);
+      const flashcards = (
+        Array.isArray(data.pack?.flashcards) ? data.pack.flashcards : []
+      ).filter((card) => card.question && card.answer);
+      const questions = (
+        Array.isArray(data.pack?.quiz) ? data.pack.quiz : []
+      ).filter((item) => item.question);
+      const entry: CachedStudyPack = {
+        cards: flashcards,
+        quiz: questions,
+        createdAt: data.created_at || null,
+        empty: flashcards.length === 0 && questions.length === 0,
+      };
+      studyPackCache.set(semester, entry);
+      setPackState({ semester, loaded: true, ...entry });
     })();
     return () => {
       cancelled = true;
     };
   }, [semester]);
+
+  const { loaded, cards, quiz, createdAt, empty } =
+    packState.semester === semester
+      ? packState
+      : { loaded: false, cards: [], quiz: [], createdAt: null, empty: false };
 
   const copyCards = () => {
     const items = cards.map((card) => ({

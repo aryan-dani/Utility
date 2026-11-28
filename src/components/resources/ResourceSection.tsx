@@ -1,70 +1,40 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { ResourceItem } from "@/lib/dataFetcher";
+import type { ResourceItem } from "@/lib/dataFetcher";
 import {
-  ResourceFolderNode,
-  countFolderFiles,
-  isSingletonFolder,
-  singletonFile,
   allTopLevelSingletons,
   collectSingletonFiles,
+  countFolderFiles,
   folderScrollSelector,
+  isSingletonFolder,
+  singletonFile,
+  type ResourceFolderNode,
 } from "@/lib/resourceGroups";
-import { m as motion, AnimatePresence } from "framer-motion";
 import ResourceCard from "./ResourceCard";
 import ResourceFolder from "./ResourceFolder";
 import ResourceFileRow from "./ResourceFileRow";
-import { NotesDisclaimer } from "../NotesDisclaimer";
-import { MOTION } from "@/lib/motion";
+import { NotesDisclaimer } from "@/components/NotesDisclaimer";
 
 interface ResourceSectionProps {
   title: string;
   icon: React.ReactNode;
   accentColor: string;
-  /** Flat list fallback when folders are not provided */
   items?: ResourceItem[];
-  /** Hierarchical folder tree (preferred) */
   folders?: ResourceFolderNode[];
   onOpenResource: (item: ResourceItem) => void;
-  onSummarize: (item: ResourceItem) => void;
+  onSummarize?: (item: ResourceItem) => void;
   onShare?: (item: ResourceItem) => void;
   onFavorite?: (item: ResourceItem) => void;
   favoriteIds?: Set<string>;
+  offlineDriveIds?: Set<string>;
   defaultExpanded?: boolean;
   relatedCodesById?: Record<string, ResourceItem[]>;
-  /** Folder id to keep expanded / highlight */
   activeFolderId?: string | null;
-  /**
-   * Folder id to scroll into view once (deep links / browser back).
-   * Must not track user toggles — that jumps the page to the top on expand.
-   */
   scrollToFolderId?: string | null;
   onFolderChange?: (folderId: string | null) => void;
   highlightFileId?: string | null;
-}
-
-function collectExpandDefaults(
-  folders: ResourceFolderNode[],
-  activeFolderId: string | null | undefined,
-): Set<string> {
-  const ids = new Set<string>();
-  // Expand first multi-file folder by default when nothing is active
-  if (!activeFolderId && folders.length > 0) {
-    const firstBundle = folders.find((f) => !isSingletonFolder(f));
-    if (firstBundle) ids.add(firstBundle.id);
-  }
-  const walk = (nodes: ResourceFolderNode[]) => {
-    for (const node of nodes) {
-      if (activeFolderId && (node.id === activeFolderId || hasDescendant(node, activeFolderId))) {
-        ids.add(node.id);
-      }
-      walk(node.children);
-    }
-  };
-  walk(folders);
-  return ids;
 }
 
 function hasDescendant(node: ResourceFolderNode, id: string): boolean {
@@ -74,7 +44,31 @@ function hasDescendant(node: ResourceFolderNode, id: string): boolean {
   return false;
 }
 
-export default function ResourceSection({
+function collectExpandDefaults(
+  folders: ResourceFolderNode[],
+  activeFolderId: string | null | undefined,
+): Set<string> {
+  const ids = new Set<string>();
+  if (!activeFolderId && folders.length > 0) {
+    const firstBundle = folders.find((f) => !isSingletonFolder(f));
+    if (firstBundle) ids.add(firstBundle.id);
+  }
+  const walk = (nodes: ResourceFolderNode[]) => {
+    for (const node of nodes) {
+      if (
+        activeFolderId &&
+        (node.id === activeFolderId || hasDescendant(node, activeFolderId))
+      ) {
+        ids.add(node.id);
+      }
+      walk(node.children);
+    }
+  };
+  walk(folders);
+  return ids;
+}
+
+const ResourceSection = memo(function ResourceSection({
   title,
   icon,
   accentColor,
@@ -85,6 +79,7 @@ export default function ResourceSection({
   onShare,
   onFavorite,
   favoriteIds,
+  offlineDriveIds,
   defaultExpanded = true,
   relatedCodesById = {},
   activeFolderId = null,
@@ -93,21 +88,29 @@ export default function ResourceSection({
   highlightFileId = null,
 }: ResourceSectionProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const useFolders = folders && folders.length > 0;
-  const flattenAllSingles =
-    useFolders && allTopLevelSingletons(folders!);
-  const totalCount = useFolders
-    ? folders.reduce((sum, f) => sum + countFolderFiles(f), 0)
-    : items.length;
+  const useFolders = Boolean(folders && folders.length > 0);
+  const flattenAllSingles = Boolean(
+    useFolders && folders && allTopLevelSingletons(folders),
+  );
+  const totalCount =
+    useFolders && folders
+      ? folders.reduce((sum, f) => sum + countFolderFiles(f), 0)
+      : items.length;
 
-  const singletonCardItems = flattenAllSingles
-    ? collectSingletonFiles(folders!)
-    : [];
+  const singletonCardItems =
+    flattenAllSingles && folders ? collectSingletonFiles(folders) : [];
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() =>
-    useFolders ? collectExpandDefaults(folders!, activeFolderId) : new Set(),
+    useFolders && folders
+      ? collectExpandDefaults(folders, activeFolderId)
+      : new Set(),
   );
+  const expandedIdsRef = useRef(expandedIds);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    expandedIdsRef.current = expandedIds;
+  }, [expandedIds]);
 
   useEffect(() => {
     if (!flattenAllSingles || !scrollToFolderId || !scrollRef.current) return;
@@ -117,46 +120,48 @@ export default function ResourceSection({
     el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [flattenAllSingles, scrollToFolderId, singletonCardItems.length]);
 
-  const [prevActiveFolder, setPrevActiveFolder] = useState(activeFolderId);
-  if (useFolders && folders && activeFolderId && prevActiveFolder !== activeFolderId) {
-    setPrevActiveFolder(activeFolderId);
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      let changed = false;
-      const ensure = (nodes: ResourceFolderNode[]) => {
-        for (const node of nodes) {
-          if (node.id === activeFolderId || hasDescendant(node, activeFolderId)) {
-            if (!next.has(node.id)) {
-              next.add(node.id);
-              changed = true;
+  useEffect(() => {
+    if (!useFolders || !folders || !activeFolderId) return;
+    queueMicrotask(() => {
+      setExpandedIds((prev) => {
+        const next = new Set(prev);
+        let changed = false;
+        const ensure = (nodes: ResourceFolderNode[]) => {
+          for (const node of nodes) {
+            if (
+              node.id === activeFolderId ||
+              hasDescendant(node, activeFolderId)
+            ) {
+              if (!next.has(node.id)) {
+                next.add(node.id);
+                changed = true;
+              }
             }
+            ensure(node.children);
           }
-          ensure(node.children);
-        }
-      };
-      ensure(folders);
-      return changed ? next : prev;
+        };
+        ensure(folders);
+        return changed ? next : prev;
+      });
     });
-  }
+  }, [useFolders, folders, activeFolderId]);
 
   const toggleFolder = useCallback(
     (folderId: string) => {
-      const wasExpanded = expandedIds.has(folderId);
+      const wasExpanded = expandedIdsRef.current.has(folderId);
       setExpandedIds((prev) => {
         const next = new Set(prev);
         if (prev.has(folderId)) next.delete(folderId);
         else next.add(folderId);
         return next;
       });
-      // Parent setState must stay outside the updater (pure) to avoid
-      // "Cannot update a component while rendering a different component".
       if (wasExpanded) {
         if (activeFolderId === folderId) onFolderChange?.(null);
       } else {
         onFolderChange?.(folderId);
       }
     },
-    [activeFolderId, expandedIds, onFolderChange],
+    [activeFolderId, onFolderChange],
   );
 
   if (totalCount === 0) return null;
@@ -165,7 +170,8 @@ export default function ResourceSection({
     <div className="space-y-4">
       <button
         type="button"
-        onClick={() => setIsExpanded(!isExpanded)}
+        onClick={() => setIsExpanded((prev) => !prev)}
+        aria-expanded={isExpanded}
         className="w-full flex items-center gap-3 pb-3 border-b border-border group cursor-pointer select-none"
       >
         <div
@@ -190,141 +196,116 @@ export default function ResourceSection({
           {totalCount}
         </span>
         <ChevronDown
-          className={`w-4 h-4 ml-auto text-muted group-hover:text-foreground transition-all duration-200 ${
+          className={`w-4 h-4 ml-auto text-muted group-hover:text-foreground transition-transform duration-200 ${
             isExpanded ? "rotate-0" : "-rotate-90"
           }`}
         />
       </button>
 
-      <AnimatePresence initial={false}>
-        {isExpanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: MOTION.duration.enter, ease: MOTION.ease }}
-            className="overflow-hidden"
-          >
-            {/notes/i.test(title) && (
-              <NotesDisclaimer compact className="mb-3" />
-            )}
+      <div className="accordion-grid" data-open={isExpanded}>
+        <div>
+          {/notes/i.test(title) && <NotesDisclaimer compact className="mb-3" />}
 
-            {useFolders ? (
-              flattenAllSingles ? (
-                <div
-                  ref={scrollRef}
-                  className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm"
-                >
-                  {singletonCardItems.map((item, index) => {
-                    const folderMatch = folders!.find(
-                      (f) => singletonFile(f)?.id === item.id,
-                    );
-                    const highlighted =
-                      highlightFileId === item.id ||
-                      (!!activeFolderId && folderMatch?.id === activeFolderId);
+          {useFolders && folders ? (
+            flattenAllSingles ? (
+              <div
+                ref={scrollRef}
+                className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm"
+              >
+                {singletonCardItems.map((item) => {
+                  const folderMatch = folders.find(
+                    (f) => singletonFile(f)?.id === item.id,
+                  );
+                  const highlighted =
+                    highlightFileId === item.id ||
+                    (!!activeFolderId && folderMatch?.id === activeFolderId);
+                  return (
+                    <div
+                      key={item.id}
+                      {...(folderMatch && activeFolderId === folderMatch.id
+                        ? { "data-folder-scroll": folderMatch.id }
+                        : {})}
+                      className={`h-full bg-card ${
+                        highlighted ? "ring-2 ring-inset ring-foreground/20" : ""
+                      }`}
+                    >
+                      <ResourceCard
+                        item={item}
+                        onOpenResource={onOpenResource}
+                        onShare={onShare}
+                        onFavorite={onFavorite}
+                        isFavorite={favoriteIds?.has(item.id)}
+                        relatedCodes={relatedCodesById[item.id]}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border/70 overflow-hidden shadow-sm bg-card">
+                {folders.map((folder) => {
+                  if (isSingletonFolder(folder)) {
+                    const item = singletonFile(folder);
+                    if (!item) return null;
                     return (
-                      <motion.div
-                        key={item.id}
-                        {...(folderMatch && activeFolderId === folderMatch.id
-                          ? { "data-folder-scroll": folderMatch.id }
-                          : {})}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: MOTION.duration.base,
-                          delay: Math.min(index * 0.03, 0.15),
-                          ease: MOTION.ease,
-                        }}
-                        className={`h-full bg-card ${
-                          highlighted ? "ring-2 ring-inset ring-foreground/20" : ""
-                        }`}
-                        style={{ willChange: "transform, opacity" }}
-                      >
-                        <ResourceCard
-                          item={item}
-                          onOpenResource={onOpenResource}
-                          onShare={onShare}
-                          onFavorite={onFavorite}
-                          isFavorite={favoriteIds?.has(item.id)}
-                          relatedCodes={relatedCodesById[item.id]}
-                        />
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-border/70 overflow-hidden shadow-sm bg-card">
-                  {folders!.map((folder) => {
-                    if (isSingletonFolder(folder)) {
-                      const item = singletonFile(folder);
-                      if (!item) return null;
-                      return (
-                        <ResourceFileRow
-                          key={folder.id}
-                          item={item}
-                          onOpenResource={onOpenResource}
-                          onSummarize={onSummarize}
-                          onShare={onShare}
-                          onFavorite={onFavorite}
-                          isFavorite={favoriteIds?.has(item.id)}
-                          highlight={
-                            highlightFileId === item.id ||
-                            activeFolderId === folder.id
-                          }
-                          scrollTarget={scrollToFolderId === folder.id}
-                        />
-                      );
-                    }
-                    return (
-                      <ResourceFolder
+                      <ResourceFileRow
                         key={folder.id}
-                        folder={folder}
-                        expanded={expandedIds.has(folder.id)}
-                        onToggle={toggleFolder}
-                        expandedIds={expandedIds}
+                        item={item}
                         onOpenResource={onOpenResource}
                         onSummarize={onSummarize}
                         onShare={onShare}
                         onFavorite={onFavorite}
-                        favoriteIds={favoriteIds}
-                        highlightFileId={highlightFileId}
-                        activeFolderId={activeFolderId}
-                        scrollToId={scrollToFolderId}
+                        isFavorite={favoriteIds?.has(item.id)}
+                        offlineDriveIds={offlineDriveIds}
+                        highlight={
+                          highlightFileId === item.id ||
+                          activeFolderId === folder.id
+                        }
+                        scrollTarget={scrollToFolderId === folder.id}
                       />
                     );
-                  })}
-                </div>
-              )
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
-                {items.map((item, index) => (
-                  <motion.div
-                    key={item.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: MOTION.duration.base,
-                      delay: Math.min(index * 0.03, 0.15),
-                      ease: MOTION.ease,
-                    }}
-                    className="h-full bg-card"
-                    style={{ willChange: "transform, opacity" }}
-                  >
-                    <ResourceCard
-                      item={item}
+                  }
+                  return (
+                    <ResourceFolder
+                      key={folder.id}
+                      folder={folder}
+                      expanded={expandedIds.has(folder.id)}
+                      onToggle={toggleFolder}
+                      expandedIds={expandedIds}
                       onOpenResource={onOpenResource}
+                      onSummarize={onSummarize}
                       onShare={onShare}
                       onFavorite={onFavorite}
-                      isFavorite={favoriteIds?.has(item.id)}
-                      relatedCodes={relatedCodesById[item.id]}
+                      favoriteIds={favoriteIds}
+                      offlineDriveIds={offlineDriveIds}
+                      highlightFileId={highlightFileId}
+                      activeFolderId={activeFolderId}
+                      scrollToId={scrollToFolderId}
                     />
-                  </motion.div>
-                ))}
+                  );
+                })}
               </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+            )
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
+              {items.map((item) => (
+                <div key={item.id} className="h-full bg-card">
+                  <ResourceCard
+                    item={item}
+                    onOpenResource={onOpenResource}
+                    onShare={onShare}
+                    onFavorite={onFavorite}
+                    isFavorite={favoriteIds?.has(item.id)}
+                    relatedCodes={relatedCodesById[item.id]}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
-}
+});
+
+export default ResourceSection;

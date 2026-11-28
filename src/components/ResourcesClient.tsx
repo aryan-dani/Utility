@@ -1,59 +1,57 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import AppLink from "@/components/ui/AppLink";
-import { ResourceItem } from "@/lib/dataFetcher";
+import dynamic from "next/dynamic";
+import { AnimatePresence } from "framer-motion";
+import {
+  BookOpenCheck,
+  CheckCircle2,
+  ClipboardList,
+  FileSpreadsheet,
+  FileText,
+  Folder,
+  HardDrive,
+  Search,
+} from "lucide-react";
+import type { ResourceItem } from "@/lib/dataFetcher";
 import { useAcademicStore } from "@/store/academicStore";
 import { isSubjectMatch } from "@/lib/subjectMatcher";
-import { AnimatePresence, m as motion } from "framer-motion";
-import { MOTION } from "@/lib/motion";
-import {
-  HardDrive,
-  BookOpenCheck,
-  FileText,
-  FileSpreadsheet,
-  Folder,
-  Layers,
-  Search,
-  Brain,
-  CheckCircle2,
-  Loader2,
-  ChevronRight,
-  ClipboardList,
-  Clock,
-  Star,
-  X,
-  MessageCircle,
-  type LucideIcon,
-} from "lucide-react";
-import dynamic from "next/dynamic";
 import { notify } from "@/lib/toast";
-import ResourceSection from "./resources/ResourceSection";
+import ResourceSection from "@/components/resources/ResourceSection";
 import { cleanResourceTitle } from "@/lib/titleUtils";
-import { NotesDisclaimer } from "./NotesDisclaimer";
+import { NotesDisclaimer } from "@/components/NotesDisclaimer";
 import { isDatasetResource } from "@/lib/resourceLinks";
-import { auth } from "@/lib/firebase/auth";
 import {
+  findAssignmentSiblings,
+  folderIdForResource,
+  folderLabelFromId,
+  folderScopeSubject,
   groupByAssignment,
   groupByUnit,
   groupByYear,
-  subjectSummaryCounts,
-  folderIdForResource,
-  folderLabelFromId,
-  findAssignmentSiblings,
-  folderScopeSubject,
   subjectFolderScope,
+  subjectSummaryCounts,
 } from "@/lib/resourceGroups";
 import {
-  resolveSubjectName,
-  subjectToSlug,
+  buildResourcesHref,
   parseResourceFilter,
   parseResourceFolder,
-  buildResourcesHref,
-  pageFromSectionLabel,
+  resolveSubjectName,
+  subjectToSlug,
   type ResourceFilter,
 } from "@/lib/resourceUrl";
+import {
+  filterLabel,
+  isAssignmentCategory,
+} from "@/lib/resources/filters";
 import {
   getRecentResources,
   pushRecentResource,
@@ -61,55 +59,41 @@ import {
 } from "@/lib/recentResources";
 import {
   getFavoriteResources,
-  toggleFavoriteResource,
   removeFavoriteResource,
+  toggleFavoriteResource,
   type FavoriteResource,
 } from "@/lib/favoriteResources";
 import { getReadingProgress } from "@/lib/readingProgress";
-import { logResourceOpen } from "@/lib/activity";
-import { homeOrVercelSearch } from "@/lib/homeApi";
+import { listCachedDriveFileIds } from "@/lib/driveFileCache";
 import { useWorkspaceResources } from "@/lib/useWorkspaceResources";
 import { LEGACY_ACADEMIC_YEAR } from "@/lib/workspace";
-import { Button, Card, Badge, PageHeader, Input, IconButton, EmptyState, ErrorState, PageShell } from "@/components/ui";
+import { Card } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { EmptyState, ErrorState } from "@/components/ui/States";
+import { PageShell } from "@/components/ui/LayoutPrimitives";
 import { NeedsConnection, useOnline } from "@/components/NeedsConnection";
 import PageSkeleton from "@/components/PageSkeleton";
 import type { RAGSearchResult } from "@/lib/ragSearch";
+import { VaultBreadcrumb } from "@/components/resources/VaultBreadcrumb";
+import { SubjectSidebar } from "@/components/resources/SubjectSidebar";
+import { QuickAccessStrips } from "@/components/resources/QuickAccessStrips";
+import { VaultFilterHeader } from "@/components/resources/VaultFilterHeader";
+import { ContentMatchGrid } from "@/components/resources/ContentMatchGrid";
 
 const ResourceViewer = dynamic(() => import("./ResourceViewer"), { ssr: false });
 const SummaryModal = dynamic(() => import("./SummaryModal"), { ssr: false });
 const QASubjectTab = dynamic(() => import("./qa/QASubjectTab"), { ssr: false });
 
-const RESOURCE_FILTERS: { value: ResourceFilter; label: string; Icon: LucideIcon }[] =
-  [
-    { value: "all", label: "All", Icon: Layers },
-    { value: "notes", label: "Notes", Icon: FileText },
-    { value: "question-bank", label: "Question Banks", Icon: BookOpenCheck },
-    { value: "ppt", label: "Presentations", Icon: FileSpreadsheet },
-    { value: "pyq", label: "PYQ", Icon: FileText },
-    // One chip: writeups, notebooks, and datasets are one assignment bundle.
-    // Older links may still use ?filter=codes; that alias is handled below.
-    { value: "writeup", label: "Assignments", Icon: ClipboardList },
-    { value: "social", label: "Social", Icon: MessageCircle },
-  ];
-
-function isAssignmentCategory(category: string): boolean {
-  return category === "writeup" || category === "codes";
-}
-
-function filterLabel(filter: ResourceFilter): string | null {
-  if (filter === "all") return null;
-  if (filter === "social") return "Social";
-  if (filter === "writeup" || filter === "codes") return "Assignments";
-  const match = RESOURCE_FILTERS.find((f) => f.value === filter);
-  return match?.label ?? filter;
-}
-
 export default function ResourcesClient() {
   const online = useOnline();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { searchQuery, setSearchQuery, aiSearchQuery, setAiSearchQuery } =
-    useAcademicStore();
+  const searchQuery = useAcademicStore((s) => s.searchQuery);
+  const setSearchQuery = useAcademicStore((s) => s.setSearchQuery);
+  const aiSearchQuery = useAcademicStore((s) => s.aiSearchQuery);
+  const setAiSearchQuery = useAcademicStore((s) => s.setAiSearchQuery);
+  const deferredSearch = useDeferredValue(searchQuery);
+
   const {
     resources,
     loading: catalogLoading,
@@ -120,60 +104,84 @@ export default function ResourcesClient() {
     semester,
   } = useWorkspaceResources();
 
-  const initialFilter = parseResourceFilter(searchParams.get("filter"));
-  const initialView = searchParams.get("view");
-  const initialFolder = searchParams.get("folder");
-  const initialSubject = searchParams.get("subject");
+  const urlSlug = searchParams.get("subject");
+  const urlFilterParam = searchParams.get("filter");
+  const urlFolderParam = searchParams.get("folder");
+  const urlViewParam = searchParams.get("view");
+  const urlPageParam = searchParams.get("page");
 
-  // Defaults only for first paint - URL deep-links apply in useEffect after mount
-  // so static SSR (empty searchParams) matches the client hydration pass.
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<ResourceFilter>("all");
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
-  /** One-shot scroll target for deep links — never set from user expand toggles. */
   const [scrollToFolderId, setScrollToFolderId] = useState<string | null>(null);
   const [viewerResource, setViewerResource] = useState<ResourceItem | null>(
     null,
   );
   const [viewerPage, setViewerPage] = useState<number | null>(null);
   const [recentResources, setRecentResources] = useState<RecentResource[]>([]);
-  const [favoriteResources, setFavoriteResources] = useState<FavoriteResource[]>([]);
+  const [favoriteResources, setFavoriteResources] = useState<
+    FavoriteResource[]
+  >([]);
+  const [offlineDriveIds, setOfflineDriveIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [summarizingResource, setSummarizingResource] =
     useState<ResourceItem | null>(null);
   const [contentResults, setContentResults] = useState<RAGSearchResult[]>([]);
   const [isSearchingContent, setIsSearchingContent] = useState(false);
-  const [didOpenInitialView, setDidOpenInitialView] = useState(false);
-  const [didHydrateFromUrl, setDidHydrateFromUrl] = useState(false);
-  const [skipFolderUrlHydrate, setSkipFolderUrlHydrate] = useState(true);
-  const [lastUserSubject, setLastUserSubject] = useState<string | null>(null);
   const [isSubjectPending, setIsSubjectPending] = useState(false);
-  const scopeKey = `${academicYear}:${branch}:${semester}`;
-  const [prevScope, setPrevScope] = useState(scopeKey);
-  const [scopeLoading, setScopeLoading] = useState(false);
-  const subjectPendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchRequestId = useRef(0);
-  /** Next URL folder sync came from a user expand — skip scrollIntoView. */
-  const [suppressFolderScroll, setSuppressFolderScroll] = useState(false);
 
-  if (prevScope !== scopeKey) {
-    setPrevScope(scopeKey);
-    setDidHydrateFromUrl(false);
-    setLastUserSubject(null);
-    setDidOpenInitialView(false);
-    setScopeLoading(true);
-    setSelectedFilter("all");
-    setActiveFolderId(null);
-    setScrollToFolderId(null);
-    setViewerResource(null);
-  }
-  const isScopeLoading = scopeLoading && catalogLoading;
-  if (scopeLoading && !catalogLoading) {
-    setScopeLoading(false);
-  }
+  const scopeKey = `${academicYear}:${branch}:${semester}`;
+  const didHydrateFromUrlRef = useRef(false);
+  const didOpenInitialViewRef = useRef(false);
+  const lastUserSubjectRef = useRef<string | null>(null);
+  const suppressFolderScrollRef = useRef(false);
+  const subjectPendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const searchRequestIdRef = useRef(0);
+
+  const resourceById = useMemo(
+    () => new Map(resources.map((r) => [r.id, r])),
+    [resources],
+  );
+
+  const subjectsMap = useMemo(
+    () =>
+      resources.reduce(
+        (acc, resource) => {
+          if (!acc[resource.subject_name]) acc[resource.subject_name] = [];
+          acc[resource.subject_name].push(resource);
+          return acc;
+        },
+        {} as Record<string, ResourceItem[]>,
+      ),
+    [resources],
+  );
+
+  const subjectNames = useMemo(
+    () => Object.keys(subjectsMap).sort(),
+    [subjectsMap],
+  );
+
+  const filteredSubjectNames = useMemo(() => {
+    if (!deferredSearch.trim()) return subjectNames;
+    const q = deferredSearch.toLowerCase();
+    return subjectNames.filter((name) => {
+      const subjResources = subjectsMap[name] ?? [];
+      return (
+        name.toLowerCase().includes(q) ||
+        isSubjectMatch(name, deferredSearch) ||
+        subjResources.some((r) => r.title.toLowerCase().includes(q))
+      );
+    });
+  }, [subjectNames, subjectsMap, deferredSearch]);
 
   useEffect(() => {
     return () => {
-      if (subjectPendingTimer.current) clearTimeout(subjectPendingTimer.current);
+      if (subjectPendingTimerRef.current) {
+        clearTimeout(subjectPendingTimerRef.current);
+      }
     };
   }, []);
 
@@ -182,7 +190,23 @@ export default function ResourcesClient() {
       setRecentResources(getRecentResources());
       setFavoriteResources(getFavoriteResources());
     });
-  }, []);
+    void listCachedDriveFileIds()
+      .then(setOfflineDriveIds)
+      .catch(() => {});
+  }, [viewerResource?.id]);
+
+  // Reset scope state when workspace scope changes.
+  useEffect(() => {
+    didHydrateFromUrlRef.current = false;
+    lastUserSubjectRef.current = null;
+    didOpenInitialViewRef.current = false;
+    queueMicrotask(() => {
+      setSelectedFilter("all");
+      setActiveFolderId(null);
+      setScrollToFolderId(null);
+      setViewerResource(null);
+    });
+  }, [scopeKey]);
 
   const syncUrl = useCallback(
     (next: {
@@ -201,8 +225,7 @@ export default function ResourcesClient() {
       const filter = next.filter !== undefined ? next.filter : selectedFilter;
       const view =
         next.view !== undefined ? next.view : (viewerResource?.id ?? null);
-      const folder =
-        next.folder !== undefined ? next.folder : activeFolderId;
+      const folder = next.folder !== undefined ? next.folder : activeFolderId;
 
       if (subject) params.set("subject", subjectToSlug(subject));
       else params.delete("subject");
@@ -234,8 +257,7 @@ export default function ResourcesClient() {
 
       const nextQs = params.toString();
       const nextUrl = nextQs ? `${pathname}?${nextQs}` : pathname;
-      // Keep subject/filter changes in place. Router navigation can remount this
-      // catch-all page and briefly restore the "Select a Subject" empty state.
+      // Keep subject/filter changes in place via History API to avoid remounting the catch-all page.
       window.history.replaceState(window.history.state, "", nextUrl);
     },
     [
@@ -251,141 +273,103 @@ export default function ResourcesClient() {
     ],
   );
 
-  const subjectsMap = useMemo(
-    () =>
-      resources.reduce(
-        (acc, resource) => {
-          if (!acc[resource.subject_name]) acc[resource.subject_name] = [];
-          acc[resource.subject_name].push(resource);
-          return acc;
-        },
-        {} as Record<string, ResourceItem[]>,
-      ),
-    [resources],
-  );
-
-  const subjectNames = useMemo(
-    () => Object.keys(subjectsMap).sort(),
-    [subjectsMap],
-  );
-
-  const filteredSubjectNames = useMemo(() => {
-    if (!searchQuery.trim()) return subjectNames;
-    const q = searchQuery.toLowerCase();
-    return subjectNames.filter((name) => {
-      const subjResources = subjectsMap[name] ?? [];
-      return (
-        name.toLowerCase().includes(q) ||
-        isSubjectMatch(name, searchQuery) ||
-        subjResources.some((r) => r.title.toLowerCase().includes(q))
-      );
-    });
-  }, [subjectNames, subjectsMap, searchQuery]);
-
-  const selectSubject = useCallback(
-    (subjectName: string, opts?: { filter?: ResourceFilter; fromUser?: boolean }) => {
-      const filter = opts?.filter ?? "all";
-      const fromUser = opts?.fromUser ?? true;
-
-      if (fromUser) {
-        setLastUserSubject(subjectName);
-        setIsSubjectPending(true);
-        if (subjectPendingTimer.current) clearTimeout(subjectPendingTimer.current);
-        subjectPendingTimer.current = setTimeout(() => setIsSubjectPending(false), 180);
+  // Sync subject, filter, and folder from catalog & URL params cleanly in effect.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (subjectNames.length === 0) {
+        setSelectedSubject(null);
+        return;
+      }
+      if (filteredSubjectNames.length === 0) {
+        return;
       }
 
-      setSelectedSubject(subjectName);
-      setSelectedFilter(filter);
-      setActiveFolderId(null);
-      setViewerResource(null);
-      syncUrl({ subject: subjectName, filter, view: null, folder: null });
-    },
-    [syncUrl, setSelectedSubject, setSelectedFilter, setActiveFolderId, setViewerResource, setLastUserSubject],
-  );
-
-  const urlSlug = searchParams.get("subject");
-  const urlFilterParam = searchParams.get("filter");
-  const urlFolderParam = searchParams.get("folder");
-  const subjectSyncKey = `${scopeKey}|${filteredSubjectNames.join("\0")}|${searchParams.toString()}|${initialSubject}|${initialFilter}|${initialFolder}`;
-  const [prevSubjectSyncKey, setPrevSubjectSyncKey] = useState(subjectSyncKey);
-
-  if (prevSubjectSyncKey !== subjectSyncKey) {
-    setPrevSubjectSyncKey(subjectSyncKey);
-
-    if (subjectNames.length === 0) {
-      setSelectedSubject(null);
-    } else if (filteredSubjectNames.length === 0) {
-      // A content/vault search must not clear the user's selected subject.
-      // Keep the current selection; the subject panel simply shows no matches.
-    } else {
       const fromLiveUrl = resolveSubjectName(urlSlug, filteredSubjectNames);
-      const userPick = lastUserSubject;
+      const userPick = lastUserSubjectRef.current;
 
       if (userPick) {
         if (filteredSubjectNames.includes(userPick)) {
           setSelectedSubject(userPick);
           if (fromLiveUrl === userPick || subjectToSlug(userPick) === urlSlug) {
-            setLastUserSubject(null);
+            lastUserSubjectRef.current = null;
           }
         } else {
-          setLastUserSubject(null);
+          lastUserSubjectRef.current = null;
         }
-      } else if (!didHydrateFromUrl) {
-        setDidHydrateFromUrl(true);
-        const fromInitial = resolveSubjectName(initialSubject, filteredSubjectNames);
-        const target = fromLiveUrl || fromInitial || filteredSubjectNames[0];
+        return;
+      }
+
+      if (!didHydrateFromUrlRef.current) {
+        didHydrateFromUrlRef.current = true;
+        const target = fromLiveUrl || filteredSubjectNames[0];
         setSelectedSubject(target);
-        setSelectedFilter(parseResourceFilter(urlFilterParam || initialFilter));
-        const urlFolder = parseResourceFolder(
-          searchParams.get("folder") || initialFolder,
-        );
+        setSelectedFilter(parseResourceFilter(urlFilterParam));
+        const urlFolder = parseResourceFolder(urlFolderParam);
         if (urlFolder) {
           setActiveFolderId(urlFolder);
           setScrollToFolderId(urlFolder);
         }
-      } else if (fromLiveUrl) {
+        return;
+      }
+
+      if (fromLiveUrl) {
         setSelectedSubject(fromLiveUrl);
         setSelectedFilter(parseResourceFilter(urlFilterParam));
-      } else if (!selectedSubject || !filteredSubjectNames.includes(selectedSubject)) {
+      } else if (
+        !selectedSubject ||
+        !filteredSubjectNames.includes(selectedSubject)
+      ) {
         setSelectedSubject(filteredSubjectNames[0]);
         setSelectedFilter("all");
         setActiveFolderId(null);
       }
-    }
-  }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [
+    subjectNames,
+    filteredSubjectNames,
+    urlSlug,
+    urlFilterParam,
+    urlFolderParam,
+    selectedSubject,
+  ]);
 
-  const [prevUrlFolderParam, setPrevUrlFolderParam] = useState(urlFolderParam);
-  if (!skipFolderUrlHydrate && prevUrlFolderParam !== urlFolderParam) {
-    setPrevUrlFolderParam(urlFolderParam);
+  useEffect(() => {
     const urlFolder = parseResourceFolder(urlFolderParam);
-    const fromUser = suppressFolderScroll;
-    if (fromUser) setSuppressFolderScroll(false);
+    const fromUser = suppressFolderScrollRef.current;
+    if (fromUser) suppressFolderScrollRef.current = false;
 
-    if (!urlFolder) {
-      setActiveFolderId(null);
-      if (!fromUser) setScrollToFolderId(null);
-    } else if (selectedSubject) {
-      const scope = folderScopeSubject(urlFolder);
-      const subjectScope = subjectFolderScope(selectedSubject);
-      if (scope && scope !== subjectScope) {
+    const id = requestAnimationFrame(() => {
+      if (!urlFolder) {
         setActiveFolderId(null);
         if (!fromUser) setScrollToFolderId(null);
+      } else if (selectedSubject) {
+        const scope = folderScopeSubject(urlFolder);
+        const subjectScope = subjectFolderScope(selectedSubject);
+        if (scope && scope !== subjectScope) {
+          setActiveFolderId(null);
+          if (!fromUser) setScrollToFolderId(null);
+        } else {
+          setActiveFolderId(urlFolder);
+          if (!fromUser) setScrollToFolderId(urlFolder);
+        }
       } else {
         setActiveFolderId(urlFolder);
-        // User expand already synced the URL — do not scrollIntoView (jumps to top).
         if (!fromUser) setScrollToFolderId(urlFolder);
       }
-    } else {
-      setActiveFolderId(urlFolder);
-      if (!fromUser) setScrollToFolderId(urlFolder);
-    }
-  }
-  if (skipFolderUrlHydrate) {
-    setSkipFolderUrlHydrate(false);
-  }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [urlFolderParam, selectedSubject]);
 
+  // Clamp invalid category filter cleanly when switching subjects.
   const effectiveSelectedFilter = useMemo(() => {
-    if (!selectedSubject || selectedFilter === "all" || selectedFilter === "social") return selectedFilter;
+    if (
+      !selectedSubject ||
+      selectedFilter === "all" ||
+      selectedFilter === "social"
+    ) {
+      return selectedFilter;
+    }
     const items = subjectsMap[selectedSubject] ?? [];
     const hasItems =
       selectedFilter === "question-bank"
@@ -396,35 +380,26 @@ export default function ResourcesClient() {
           )
         : selectedFilter === "writeup" || selectedFilter === "codes"
           ? items.some(
-              (r) =>
-                isAssignmentCategory(r.category) || isDatasetResource(r),
+              (r) => isAssignmentCategory(r.category) || isDatasetResource(r),
             )
           : items.some((r) => r.category === selectedFilter);
     return hasItems ? selectedFilter : "all";
   }, [selectedSubject, selectedFilter, subjectsMap]);
 
-  const [prevEffectiveFilter, setPrevEffectiveFilter] =
-    useState(effectiveSelectedFilter);
-  if (prevEffectiveFilter !== effectiveSelectedFilter) {
-    setPrevEffectiveFilter(effectiveSelectedFilter);
-    if (selectedFilter !== effectiveSelectedFilter) {
-      setSelectedFilter(effectiveSelectedFilter);
-    }
-  }
+  // Open initial deep-linked ?view= resource safely in useEffect (no render-time side effects).
+  useEffect(() => {
+    if (didOpenInitialViewRef.current || !urlViewParam) return;
+    const match = resourceById.get(urlViewParam);
+    if (!match) return;
+    didOpenInitialViewRef.current = true;
 
-  const viewId = initialView || searchParams.get("view");
-  const initialViewKey = `${viewId ?? ""}|${resources.length}|${scopeKey}`;
-  const [prevInitialViewKey, setPrevInitialViewKey] = useState(initialViewKey);
-  if (!didOpenInitialView && viewId && prevInitialViewKey !== initialViewKey) {
-    setPrevInitialViewKey(initialViewKey);
-    const match = resources.find((r) => r.id === viewId);
-    if (match) {
-      setDidOpenInitialView(true);
+    const pageNum = urlPageParam ? Number(urlPageParam) : NaN;
+    const fromQuery =
+      Number.isFinite(pageNum) && pageNum > 0 ? pageNum : null;
+    const resumePage = fromQuery ?? getReadingProgress(match.id);
+
+    queueMicrotask(() => {
       setViewerResource(match);
-      const pageRaw = searchParams.get("page");
-      const pageNum = pageRaw ? Number(pageRaw) : NaN;
-      const fromQuery = Number.isFinite(pageNum) && pageNum > 0 ? pageNum : null;
-      const resumePage = fromQuery ?? getReadingProgress(match.id);
       setViewerPage(resumePage);
       setRecentResources(
         pushRecentResource(match, {
@@ -434,19 +409,63 @@ export default function ResourcesClient() {
           page: resumePage,
         }),
       );
+      if (match.subject_name) {
+        lastUserSubjectRef.current = match.subject_name;
+        setSelectedSubject(match.subject_name);
+      }
+      const folder = folderIdForResource(match);
+      if (folder) setActiveFolderId(folder);
+    });
+
+    void import("@/lib/activity").then(({ logResourceOpen }) => {
       logResourceOpen({
         id: match.id,
         title: match.title,
         subject: match.subject_name,
       });
-      if (match.subject_name) {
-        setLastUserSubject(match.subject_name);
-        setSelectedSubject(match.subject_name);
+    });
+  }, [
+    urlViewParam,
+    urlPageParam,
+    resourceById,
+    academicYear,
+    branch,
+    semester,
+  ]);
+
+  const selectSubject = useCallback(
+    (
+      subjectName: string,
+      opts?: { filter?: ResourceFilter; fromUser?: boolean },
+    ) => {
+      const filter = opts?.filter ?? "all";
+      const fromUser = opts?.fromUser ?? true;
+
+      if (fromUser) {
+        lastUserSubjectRef.current = subjectName;
+        setIsSubjectPending(true);
+        if (subjectPendingTimerRef.current) {
+          clearTimeout(subjectPendingTimerRef.current);
+        }
+        subjectPendingTimerRef.current = setTimeout(
+          () => setIsSubjectPending(false),
+          120,
+        );
       }
-      const folder = folderIdForResource(match);
-      if (folder) setActiveFolderId(folder);
-    }
-  }
+
+      setSelectedSubject(subjectName);
+      setSelectedFilter(filter);
+      setActiveFolderId(null);
+      setViewerResource(null);
+      syncUrl({ subject: subjectName, filter, view: null, folder: null });
+    },
+    [syncUrl],
+  );
+
+  const handleJumpSubject = useCallback((subjectName: string) => {
+    lastUserSubjectRef.current = subjectName;
+    setSelectedSubject(subjectName);
+  }, []);
 
   const favoriteIds = useMemo(
     () => new Set(favoriteResources.map((f) => f.id)),
@@ -479,7 +498,7 @@ export default function ResourcesClient() {
         });
       }
     },
-    [academicYear, branch, semester, favoriteIds, setFavoriteResources],
+    [academicYear, branch, semester, favoriteIds],
   );
 
   const handleUnfavorite = useCallback(
@@ -509,25 +528,34 @@ export default function ResourcesClient() {
         },
       });
     },
-    [favoriteResources, setFavoriteResources],
+    [favoriteResources],
   );
 
   useEffect(() => {
     if (!selectedSubject) return;
-    if (lastUserSubject && lastUserSubject !== selectedSubject) {
+    if (
+      lastUserSubjectRef.current &&
+      lastUserSubjectRef.current !== selectedSubject
+    ) {
       return;
     }
     syncUrl({
       subject: selectedSubject,
-      filter: selectedFilter,
+      filter: effectiveSelectedFilter,
       view: viewerResource?.id ?? null,
       folder: activeFolderId,
     });
-  }, [selectedSubject, selectedFilter, viewerResource?.id, activeFolderId, syncUrl, lastUserSubject]);
+  }, [
+    selectedSubject,
+    effectiveSelectedFilter,
+    viewerResource?.id,
+    activeFolderId,
+    syncUrl,
+  ]);
 
   const openResource = useCallback(
     (item: ResourceItem, page?: number | null) => {
-      setLastUserSubject(item.subject_name);
+      lastUserSubjectRef.current = item.subject_name;
       setSelectedSubject(item.subject_name);
       const folder = folderIdForResource(item);
       if (folder) setActiveFolderId(folder);
@@ -543,23 +571,15 @@ export default function ResourcesClient() {
           page: explicit ?? saved,
         }),
       );
-      logResourceOpen({
-        id: item.id,
-        title: item.title,
-        subject: item.subject_name,
+      void import("@/lib/activity").then(({ logResourceOpen }) => {
+        logResourceOpen({
+          id: item.id,
+          title: item.title,
+          subject: item.subject_name,
+        });
       });
     },
-    [
-      academicYear,
-      branch,
-      semester,
-      setLastUserSubject,
-      setSelectedSubject,
-      setActiveFolderId,
-      setViewerResource,
-      setViewerPage,
-      setRecentResources,
-    ],
+    [academicYear, branch, semester],
   );
 
   const shareResource = useCallback(
@@ -592,12 +612,12 @@ export default function ResourcesClient() {
   const closeViewer = useCallback(() => {
     setViewerResource(null);
     setViewerPage(null);
-  }, [setViewerResource, setViewerPage]);
+  }, []);
 
   const handleFolderChange = useCallback((folderId: string | null) => {
-    setSuppressFolderScroll(true);
+    suppressFolderScrollRef.current = true;
     setActiveFolderId(folderId);
-  }, [setSuppressFolderScroll, setActiveFolderId]);
+  }, []);
 
   useEffect(() => {
     if (!scrollToFolderId) return;
@@ -625,13 +645,17 @@ export default function ResourcesClient() {
     if (!aiSearchActive) return;
 
     const abortController = new AbortController();
-    const requestId = ++searchRequestId.current;
+    const requestId = ++searchRequestIdRef.current;
     const timer = setTimeout(async () => {
       try {
         setIsSearchingContent(true);
+        const [{ auth }, { homeOrVercelSearch }] = await Promise.all([
+          import("@/lib/firebase/auth"),
+          import("@/lib/homeApi"),
+        ]);
         const user = auth.currentUser;
         if (!user) {
-          if (searchRequestId.current === requestId) {
+          if (searchRequestIdRef.current === requestId) {
             setContentResults([]);
             setIsSearchingContent(false);
             notify.message("Sign in for content search");
@@ -645,7 +669,7 @@ export default function ResourcesClient() {
           semester,
           signal: abortController.signal,
         });
-        if (searchRequestId.current === requestId) {
+        if (searchRequestIdRef.current === requestId) {
           setContentResults(results);
         }
       } catch (err: unknown) {
@@ -654,11 +678,11 @@ export default function ResourcesClient() {
           console.error("Content search error:", err);
         }
       } finally {
-        if (searchRequestId.current === requestId) {
+        if (searchRequestIdRef.current === requestId) {
           setIsSearchingContent(false);
         }
       }
-    }, 500);
+    }, 400);
 
     return () => {
       clearTimeout(timer);
@@ -668,134 +692,153 @@ export default function ResourcesClient() {
 
   const searchedResources = useMemo(() => {
     const all = selectedSubject ? (subjectsMap[selectedSubject] ?? []) : [];
-    if (!searchQuery.trim()) return all;
-    const q = searchQuery.toLowerCase();
+    if (!deferredSearch.trim()) return all;
+    const q = deferredSearch.toLowerCase();
     return all.filter(
       (r) =>
         r.title.toLowerCase().includes(q) ||
         r.subject_name.toLowerCase().includes(q) ||
-        isSubjectMatch(r.subject_name, searchQuery),
+        isSubjectMatch(r.subject_name, deferredSearch),
     );
-  }, [selectedSubject, subjectsMap, searchQuery]);
+  }, [selectedSubject, subjectsMap, deferredSearch]);
 
-  /** Assignments filter (and the legacy codes alias) keeps each folder complete. */
   const filteredResources = useMemo(() => {
-    if (selectedFilter === "all") return searchedResources;
-    if (selectedFilter === "question-bank") {
+    if (effectiveSelectedFilter === "all") return searchedResources;
+    if (effectiveSelectedFilter === "question-bank") {
       return searchedResources.filter(
         (r) =>
           r.category === "question-bank" ||
           r.category === "solved-question-bank",
       );
     }
-    if (selectedFilter === "writeup" || selectedFilter === "codes") {
-      // Include all assignment-related files so folders stay complete
+    if (
+      effectiveSelectedFilter === "writeup" ||
+      effectiveSelectedFilter === "codes"
+    ) {
       return searchedResources.filter(
-        (r) =>
-          isAssignmentCategory(r.category) || isDatasetResource(r),
+        (r) => isAssignmentCategory(r.category) || isDatasetResource(r),
       );
     }
-    return searchedResources.filter((r) => r.category === selectedFilter);
-  }, [searchedResources, selectedFilter]);
+    return searchedResources.filter(
+      (r) => r.category === effectiveSelectedFilter,
+    );
+  }, [searchedResources, effectiveSelectedFilter]);
 
-  const filterCounts = useMemo(
-    () =>
-      RESOURCE_FILTERS.reduce(
-        (acc, filter) => {
-          if (filter.value === "all") {
-            acc[filter.value] = searchedResources.length;
-          } else if (filter.value === "social") {
-            acc[filter.value] = 0;
-          } else if (filter.value === "question-bank") {
-            acc[filter.value] = searchedResources.filter(
-              (r) =>
-                r.category === "question-bank" ||
-                r.category === "solved-question-bank",
-            ).length;
-          } else if (filter.value === "writeup" || filter.value === "codes") {
-            acc[filter.value] = searchedResources.filter(
-              (r) =>
-                isAssignmentCategory(r.category) || isDatasetResource(r),
-            ).length;
-          } else {
-            acc[filter.value] = searchedResources.filter(
-              (r) => r.category === filter.value,
-            ).length;
-          }
-          return acc;
-        },
-        {} as Record<ResourceFilter, number>,
-      ),
-    [searchedResources],
-  );
+  // Single-pass filter counts across searchedResources.
+  const filterCounts = useMemo(() => {
+    const counts: Record<ResourceFilter, number> = {
+      all: searchedResources.length,
+      notes: 0,
+      "question-bank": 0,
+      "solved-question-bank": 0,
+      ppt: 0,
+      pyq: 0,
+      writeup: 0,
+      codes: 0,
+      other: 0,
+      social: 0,
+    };
+    for (const r of searchedResources) {
+      if (
+        r.category === "question-bank" ||
+        r.category === "solved-question-bank"
+      ) {
+        counts["question-bank"] += 1;
+      } else if (isAssignmentCategory(r.category) || isDatasetResource(r)) {
+        counts.writeup += 1;
+      } else if (r.category in counts) {
+        counts[r.category as ResourceFilter] += 1;
+      }
+    }
+    return counts;
+  }, [searchedResources]);
 
-  const assignmentItems = useMemo(
-    () =>
-      filteredResources.filter(
-        (r) => isAssignmentCategory(r.category) || isDatasetResource(r),
-      ),
-    [filteredResources],
-  );
+  const showAssignments =
+    effectiveSelectedFilter === "all" ||
+    effectiveSelectedFilter === "writeup" ||
+    effectiveSelectedFilter === "codes";
+  const showNotes =
+    effectiveSelectedFilter === "all" || effectiveSelectedFilter === "notes";
+  const showPpt =
+    effectiveSelectedFilter === "all" || effectiveSelectedFilter === "ppt";
+  const showPyq =
+    effectiveSelectedFilter === "all" || effectiveSelectedFilter === "pyq";
+  const showQb =
+    effectiveSelectedFilter === "all" ||
+    effectiveSelectedFilter === "question-bank";
+  const showOther =
+    effectiveSelectedFilter === "all" || effectiveSelectedFilter === "other";
 
   const assignmentFolders = useMemo(
     () =>
-      groupByAssignment(assignmentItems, selectedSubject ?? undefined),
-    [assignmentItems, selectedSubject],
+      showAssignments
+        ? groupByAssignment(
+            filteredResources.filter(
+              (r) => isAssignmentCategory(r.category) || isDatasetResource(r),
+            ),
+            selectedSubject ?? undefined,
+          )
+        : [],
+    [showAssignments, filteredResources, selectedSubject],
   );
 
   const notesFolders = useMemo(
     () =>
-      groupByUnit(
-        filteredResources.filter((r) => r.category === "notes"),
-        selectedSubject ?? undefined,
-      ),
-    [filteredResources, selectedSubject],
+      showNotes
+        ? groupByUnit(
+            filteredResources.filter((r) => r.category === "notes"),
+            selectedSubject ?? undefined,
+          )
+        : [],
+    [showNotes, filteredResources, selectedSubject],
   );
 
   const pptFolders = useMemo(
     () =>
-      groupByUnit(
-        filteredResources.filter((r) => r.category === "ppt"),
-        selectedSubject ?? undefined,
-      ),
-    [filteredResources, selectedSubject],
+      showPpt
+        ? groupByUnit(
+            filteredResources.filter((r) => r.category === "ppt"),
+            selectedSubject ?? undefined,
+          )
+        : [],
+    [showPpt, filteredResources, selectedSubject],
   );
 
   const pyqFolders = useMemo(
     () =>
-      groupByYear(
-        filteredResources.filter((r) => r.category === "pyq"),
-        selectedSubject ?? undefined,
-      ),
-    [filteredResources, selectedSubject],
+      showPyq
+        ? groupByYear(
+            filteredResources.filter((r) => r.category === "pyq"),
+            selectedSubject ?? undefined,
+          )
+        : [],
+    [showPyq, filteredResources, selectedSubject],
   );
 
   const qbItems = useMemo(
     () =>
-      filteredResources.filter(
-        (r) =>
-          r.category === "question-bank" ||
-          r.category === "solved-question-bank",
-      ),
-    [filteredResources],
+      showQb
+        ? filteredResources.filter(
+            (r) =>
+              r.category === "question-bank" ||
+              r.category === "solved-question-bank",
+          )
+        : [],
+    [showQb, filteredResources],
   );
 
   const otherItems = useMemo(
     () =>
-      filteredResources.filter(
-        (r) =>
-          r.category === "other" &&
-          !isDatasetResource(r),
-      ),
-    [filteredResources],
-  );
-
-  const summary = useMemo(
-    () => subjectSummaryCounts(searchedResources),
-    [searchedResources],
+      showOther
+        ? filteredResources.filter(
+            (r) => r.category === "other" && !isDatasetResource(r),
+          )
+        : [],
+    [showOther, filteredResources],
   );
 
   const summaryHint = useMemo(() => {
+    const summary = subjectSummaryCounts(searchedResources);
     const parts: string[] = [];
     if (summary.assignments > 0) {
       parts.push(
@@ -808,14 +851,10 @@ export default function ResourcesClient() {
     if (summary.ppt > 0) {
       parts.push(`${summary.ppt} PPT${summary.ppt === 1 ? "" : "s"}`);
     }
-    if (summary.pyq > 0) {
-      parts.push(`${summary.pyq} PYQ`);
-    }
-    if (summary.qb > 0) {
-      parts.push(`${summary.qb} QB`);
-    }
+    if (summary.pyq > 0) parts.push(`${summary.pyq} PYQ`);
+    if (summary.qb > 0) parts.push(`${summary.qb} QB`);
     return parts.join(" · ");
-  }, [summary]);
+  }, [searchedResources]);
 
   const viewerSiblings = useMemo(
     () =>
@@ -825,29 +864,29 @@ export default function ResourcesClient() {
     [viewerResource, resources],
   );
 
+  const handleSelectFilter = useCallback((value: ResourceFilter) => {
+    setSelectedFilter(value);
+    setActiveFolderId(null);
+  }, []);
+
+  const handleClearFilters = useCallback(() => {
+    handleVaultSearch("");
+    setSelectedFilter("all");
+    setActiveFolderId(null);
+  }, [handleVaultSearch]);
+
   const breadcrumbFolderLabel = folderLabelFromId(activeFolderId);
   const breadcrumbFilterLabel =
-    filterLabel(selectedFilter) ||
+    filterLabel(effectiveSelectedFilter) ||
     (activeFolderId?.startsWith("assignment-")
       ? "Assignments"
       : activeFolderId?.startsWith("unit-")
-        ? selectedFilter === "ppt"
+        ? effectiveSelectedFilter === "ppt"
           ? "Presentations"
           : "Notes"
         : activeFolderId?.startsWith("year-")
           ? "PYQ"
           : null);
-
-  const showAssignments =
-    selectedFilter === "all" ||
-    selectedFilter === "writeup" ||
-    selectedFilter === "codes";
-  const showNotes = selectedFilter === "all" || selectedFilter === "notes";
-  const showPpt = selectedFilter === "all" || selectedFilter === "ppt";
-  const showPyq = selectedFilter === "all" || selectedFilter === "pyq";
-  const showQb =
-    selectedFilter === "all" || selectedFilter === "question-bank";
-  const showOther = selectedFilter === "all" || selectedFilter === "other";
 
   if (catalogLoading && resources.length === 0) {
     return <PageSkeleton variant="split" />;
@@ -862,64 +901,19 @@ export default function ResourcesClient() {
         description={`${branch} · Semester ${semester} · ${resources.length} files`}
       />
 
-      {/* Breadcrumb trail */}
-      <nav
-        aria-label="Resource location"
-        className="flex flex-wrap items-center gap-1 text-xs text-muted mb-4"
-      >
-        <span className="font-medium text-foreground/80">
-          {branch} · Sem {semester}
-        </span>
-        {selectedSubject && (
-          <>
-            <ChevronRight className="w-3 h-3 flex-shrink-0" />
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFilter("all");
-                setActiveFolderId(null);
-              }}
-              className="font-medium hover:text-foreground transition-colors truncate max-w-[10rem]"
-            >
-              {selectedSubject}
-            </button>
-          </>
-        )}
-        {breadcrumbFilterLabel && (
-          <>
-            <ChevronRight className="w-3 h-3 flex-shrink-0" />
-            <button
-              type="button"
-              onClick={() => setActiveFolderId(null)}
-              className="font-medium hover:text-foreground transition-colors"
-            >
-              {breadcrumbFilterLabel}
-            </button>
-          </>
-        )}
-        {breadcrumbFolderLabel && (
-          <>
-            <ChevronRight className="w-3 h-3 flex-shrink-0" />
-            <span className="font-semibold text-foreground truncate max-w-[12rem]">
-              {breadcrumbFolderLabel}
-            </span>
-          </>
-        )}
-        <span className="hidden sm:inline mx-2 text-border">|</span>
-        <AppLink
-          href={`/syllabus?year=${encodeURIComponent(academicYear)}&branch=${branch}&semester=${semester}`}
-          className="hidden sm:inline hover:text-foreground transition-colors"
-        >
-          Syllabus
-        </AppLink>
-        <span className="hidden sm:inline text-border">·</span>
-        <AppLink
-          href={`/ask?year=${encodeURIComponent(academicYear)}&branch=${branch}&semester=${semester}`}
-          className="hidden sm:inline hover:text-foreground transition-colors"
-        >
-          Ask AI
-        </AppLink>
-      </nav>
+      <VaultBreadcrumb
+        academicYear={academicYear}
+        branch={branch}
+        semester={semester}
+        selectedSubject={selectedSubject}
+        breadcrumbFilterLabel={breadcrumbFilterLabel}
+        breadcrumbFolderLabel={breadcrumbFolderLabel}
+        onClearSubjectScope={() => {
+          setSelectedFilter("all");
+          setActiveFolderId(null);
+        }}
+        onClearFolder={() => setActiveFolderId(null)}
+      />
 
       <NotesDisclaimer className="mb-8" />
 
@@ -951,292 +945,51 @@ export default function ResourcesClient() {
         />
       ) : (
         <div className="flex flex-col lg:flex-row gap-8 items-start">
-          <Card
-            padding="none"
-            className="w-full lg:w-60 shrink-0 shadow-sm overflow-hidden lg:sticky lg:top-24 z-10"
-          >
-            <div className="px-4 py-3 border-b border-border bg-surface/50 flex items-center justify-between">
-              <h3 className="font-semibold text-xs uppercase tracking-wider text-muted">
-                Subjects
-              </h3>
-              <Badge>{filteredSubjectNames.length}</Badge>
-            </div>
-            <div className="flex flex-col max-h-[65vh] overflow-y-auto scrollbar-none p-2 gap-0.5 relative">
-              {filteredSubjectNames.map((subjectName) => {
-                const isActive = selectedSubject === subjectName;
-                const subjectResources = subjectsMap[subjectName] ?? [];
-                return (
-                  <button
-                    key={subjectName}
-                    onClick={() => selectSubject(subjectName)}
-                    className={`group flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors text-sm rounded-lg relative ${
-                      isActive
-                        ? "text-background font-medium shadow-sm"
-                        : "text-muted hover:text-foreground hover:bg-surface/60"
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeSubject"
-                        className="absolute inset-0 bg-foreground rounded-lg -z-10"
-                        transition={MOTION.spring}
-                      />
-                    )}
-                    <Folder
-                      className={`w-4 h-4 flex-shrink-0 z-10 ${isActive ? "text-background" : "text-muted group-hover:text-foreground"}`}
-                    />
-                    <span className="flex-1 truncate text-[13px] z-10">
-                      {subjectName}
-                    </span>
-                    <Badge
-                      variant={isActive ? "active" : "default"}
-                      className={`z-10 text-[10px] ${isActive ? "bg-background/20 text-background border-transparent" : ""}`}
-                    >
-                      {subjectResources.length}
-                    </Badge>
-                  </button>
-                );
-              })}
-              {filteredSubjectNames.length === 0 && (
-                <p className="px-4 py-8 text-sm text-muted text-center font-medium">
-                  No subjects match.
-                </p>
-              )}
-            </div>
-          </Card>
+          <SubjectSidebar
+            filteredSubjectNames={filteredSubjectNames}
+            subjectsMap={subjectsMap}
+            selectedSubject={selectedSubject}
+            onSelectSubject={selectSubject}
+          />
 
-          <div className="flex-1 w-full min-w-0 relative">
-            {(isSubjectPending || isScopeLoading) && (
+          <div className="flex-1 w-full min-w-0 relative space-y-8">
+            {isSubjectPending && (
               <div
-                className="absolute inset-0 z-20 rounded-2xl bg-background/70 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3"
+                className="absolute inset-0 z-20 rounded-2xl bg-background/70 flex flex-col items-center justify-center gap-3 pointer-events-none"
                 role="status"
                 aria-live="polite"
               >
                 <span className="loading-orb" aria-hidden />
                 <p className="text-xs font-medium text-muted tracking-wide">
-                  {isScopeLoading ? "Loading semester…" : "Switching subject…"}
+                  Switching subject…
                 </p>
               </div>
             )}
+
             {selectedSubject && subjectsMap[selectedSubject] ? (
-              <motion.div
-                key={selectedSubject}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: isSubjectPending ? 0.55 : 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
-                className="space-y-8"
-              >
-                {favoriteResources.length > 0 && (
-                  <div className="rounded-xl border border-border/70 bg-card/80 p-3 shadow-card">
-                    <div className="flex items-center gap-1.5 mb-2.5">
-                      <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-foreground text-background">
-                        <Star className="w-3 h-3 fill-current" />
-                      </div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                        Favorites
-                      </p>
-                      <span className="text-[10px] font-semibold text-muted tabular-nums">
-                        {favoriteResources.length}
-                      </span>
-                    </div>
-                    <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
-                      {favoriteResources.slice(0, 8).map((r) => {
-                        const live = resources.find((x) => x.id === r.id);
-                        const resume = getReadingProgress(r.id);
-                        return (
-                          <div
-                            key={r.id}
-                            className="group/fav relative shrink-0 max-w-[12rem] rounded-lg border border-border bg-surface/60 pl-2.5 pr-1 py-1.5 flex items-center gap-1.5 hover:bg-surface-hover hover:border-border-strong transition-colors"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (live) openResource(live);
-                                else if (r.subject_name) {
-                                  setLastUserSubject(r.subject_name);
-                                  setSelectedSubject(r.subject_name);
-                                }
-                              }}
-                              className="min-w-0 flex-1 text-left"
-                              title={cleanResourceTitle(r.title)}
-                            >
-                              <p className="text-xs font-medium text-foreground truncate">
-                                {cleanResourceTitle(r.title)}
-                              </p>
-                              <p className="text-[10px] text-muted truncate mt-0.5">
-                                {r.subject_name}
-                                {resume ? ` · Resume p.${resume}` : ""}
-                              </p>
-                            </button>
-                            <IconButton
-                              size="sm"
-                              variant="ghost"
-                              label="Remove from favorites"
-                              className="opacity-70 group-hover/fav:opacity-100 shrink-0"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleUnfavorite(r.id, r.title);
-                              }}
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </IconButton>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+              <div className="space-y-8">
+                <QuickAccessStrips
+                  favoriteResources={favoriteResources}
+                  recentResources={recentResources}
+                  resourceById={resourceById}
+                  onOpenResource={openResource}
+                  onJumpSubject={handleJumpSubject}
+                  onUnfavorite={handleUnfavorite}
+                />
 
-                {recentResources.length > 0 && (
-                  <div className="rounded-xl border border-border/70 bg-surface/40 p-3">
-                    <div className="flex items-center gap-1.5 mb-2">
-                      <Clock className="w-3.5 h-3.5 text-muted" />
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                        Recently viewed
-                      </p>
-                    </div>
-                    <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
-                      {recentResources.slice(0, 8).map((r) => {
-                        const live = resources.find((x) => x.id === r.id);
-                        const resume = getReadingProgress(r.id);
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => {
-                              if (live) openResource(live);
-                              else if (r.subject_name) {
-                                setLastUserSubject(r.subject_name);
-                                setSelectedSubject(r.subject_name);
-                              }
-                            }}
-                            className="shrink-0 max-w-[11rem] rounded-lg border border-border bg-card px-2.5 py-2 text-left hover:bg-surface-hover transition-colors"
-                            title={cleanResourceTitle(r.title)}
-                          >
-                            <p className="text-xs font-medium text-foreground truncate">
-                              {cleanResourceTitle(r.title)}
-                            </p>
-                            <p className="text-[10px] text-muted truncate mt-0.5">
-                              {r.subject_name}
-                              {resume ? ` · Resume p.${resume}` : ""}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+                <VaultFilterHeader
+                  selectedSubject={selectedSubject}
+                  summaryHint={summaryHint}
+                  searchQuery={searchQuery}
+                  selectedFilter={effectiveSelectedFilter}
+                  filteredCount={filteredResources.length}
+                  filterCounts={filterCounts}
+                  onSearchChange={handleVaultSearch}
+                  onSelectFilter={handleSelectFilter}
+                  onClearFilters={handleClearFilters}
+                />
 
-                <div className="flex flex-col gap-4 border-b border-border pb-5">
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <h2 className="text-xl font-bold text-foreground tracking-tight">
-                        {selectedSubject}
-                      </h2>
-                      {(searchQuery || (selectedFilter !== "all" && selectedFilter !== "social")) && (
-                        <div className="flex items-center gap-2">
-                          <Badge>
-                            {filteredResources.length}{" "}
-                            {filteredResources.length !== 1
-                              ? "results"
-                              : "result"}
-                          </Badge>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              handleVaultSearch("");
-                              setSelectedFilter("all");
-                              setActiveFolderId(null);
-                            }}
-                            className="underline underline-offset-4"
-                          >
-                            Clear filters
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                    {summaryHint && (
-                      <p className="text-xs text-muted font-medium">
-                        {summaryHint}
-                      </p>
-                    )}
-                  </div>
-
-                  {selectedFilter !== "social" && (
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
-                      <Input
-                        type="search"
-                        value={searchQuery}
-                        onChange={(e) => handleVaultSearch(e.target.value)}
-                        placeholder="Search files… (3+ chars for content match)"
-                        className="pl-9 rounded-xl"
-                        aria-label="Search vault"
-                      />
-                    </div>
-                  )}
-
-                  <div
-                    key={selectedSubject}
-                    className="flex gap-1.5 overflow-x-auto pb-1 -mb-1 scrollbar-none relative"
-                  >
-                    {RESOURCE_FILTERS.map(({ value, label, Icon }) => {
-                      const count = filterCounts[value] ?? 0;
-                      const active =
-                        value === "writeup"
-                          ? selectedFilter === "writeup" ||
-                            selectedFilter === "codes"
-                          : selectedFilter === value;
-                      if (value !== "all" && value !== "social" && count === 0) return null;
-                      return (
-                        <Button
-                          key={value}
-                          variant={active ? "primary" : "secondary"}
-                          size="sm"
-                          onClick={() => {
-                            setSelectedFilter(value);
-                            setActiveFolderId(null);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium whitespace-nowrap flex-shrink-0 relative min-h-0 ${
-                            active ? "border-transparent shadow-sm" : ""
-                          }`}
-                        >
-                          {active && (
-                            <motion.div
-                              layoutId="activeFilter"
-                              className="absolute inset-0 bg-foreground rounded-lg -z-10"
-                              transition={MOTION.spring}
-                            />
-                          )}
-                          <Icon
-                            className={`w-3 h-3 z-10 ${active ? "text-background" : "text-muted"}`}
-                          />
-                          <span className="z-10">{label}</span>
-                          {value !== "social" ? (
-                            <Badge
-                              variant={active ? "active" : "default"}
-                              className={`text-[9px] z-10 ${active ? "bg-background/20 text-background/70 border-transparent" : ""}`}
-                            >
-                              {count}
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant={active ? "active" : "default"}
-                              className={`text-[9px] z-10 ${active ? "bg-background/20 text-background/70 border-transparent" : ""}`}
-                            >
-                              Q&A
-                            </Badge>
-                          )}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {selectedFilter === "social" ? (
+                {effectiveSelectedFilter === "social" ? (
                   <QASubjectTab subjectName={selectedSubject} />
                 ) : filteredResources.length === 0 ? (
                   <Card
@@ -1255,87 +1008,12 @@ export default function ResourcesClient() {
                   </Card>
                 ) : (
                   <div className="space-y-8 [overflow-anchor:none]">
-                    {(visibleContentResults.length > 0 || visibleSearchingContent) && (
-                      <div className="space-y-4 bg-surface/40 border border-border rounded-xl p-5 shadow-sm overflow-hidden">
-                        <div className="flex items-center gap-2.5 border-b border-border pb-3">
-                          <div className="w-7 h-7 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground">
-                            {visibleSearchingContent ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Brain className="w-3.5 h-3.5" />
-                            )}
-                          </div>
-                          <div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                              Content Matches
-                            </h3>
-                            <p className="text-[10px] font-medium text-muted">
-                              AI Semantic Search
-                              {visibleContentResults.length > 0
-                                ? ` · ${visibleContentResults.length} snippets`
-                                : ""}
-                              {visibleSearchingContent ? " · searching…" : ""}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {visibleContentResults.map((result, idx) => (
-                            <Card
-                              key={`${result.resource_id}-${idx}`}
-                              hover
-                              padding="sm"
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => {
-                                const resource = resources.find(
-                                  (r) => r.id === result.resource_id,
-                                );
-                                if (resource) {
-                                  const page = pageFromSectionLabel(
-                                    result.section_label,
-                                  );
-                                  openResource(resource, page);
-                                }
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  const resource = resources.find(
-                                    (r) => r.id === result.resource_id,
-                                  );
-                                  if (resource) {
-                                    const page = pageFromSectionLabel(
-                                      result.section_label,
-                                    );
-                                    openResource(resource, page);
-                                  }
-                                }
-                              }}
-                              className="group text-left cursor-pointer flex flex-col justify-between h-full shadow-xs"
-                            >
-                              <div>
-                                <Badge className="text-[10px]">
-                                  {result.subject_name}
-                                </Badge>
-                                <h4
-                                  className="text-sm font-medium text-foreground mt-2 mb-2 line-clamp-1 group-hover:text-primary transition-colors"
-                                  title={result.title}
-                                >
-                                  {cleanResourceTitle(result.title)}
-                                </h4>
-                                <div className="border-l-2 border-border-strong pl-3 text-xs text-muted leading-relaxed font-mono line-clamp-3">
-                                  &ldquo;...{result.snippet}...&rdquo;
-                                </div>
-                              </div>
-                              <div className="mt-3 pt-2 border-t border-border flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-muted group-hover:text-foreground transition-colors">
-                                <span>Open document</span>
-                                <span>→</span>
-                              </div>
-                            </Card>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    <ContentMatchGrid
+                      results={visibleContentResults}
+                      searching={visibleSearchingContent}
+                      resourceById={resourceById}
+                      onOpenResource={openResource}
+                    />
 
                     {showNotes && (
                       <ResourceSection
@@ -1348,6 +1026,7 @@ export default function ResourcesClient() {
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
+                        offlineDriveIds={offlineDriveIds}
                         activeFolderId={activeFolderId}
                         scrollToFolderId={scrollToFolderId}
                         onFolderChange={handleFolderChange}
@@ -1364,7 +1043,6 @@ export default function ResourcesClient() {
                           (r) => r.category === "question-bank",
                         )}
                         onOpenResource={openResource}
-                        onSummarize={setSummarizingResource}
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
@@ -1383,7 +1061,6 @@ export default function ResourcesClient() {
                             (r) => r.category === "solved-question-bank",
                           )}
                           onOpenResource={openResource}
-                          onSummarize={setSummarizingResource}
                           onShare={shareResource}
                           onFavorite={handleFavorite}
                           favoriteIds={favoriteIds}
@@ -1401,6 +1078,7 @@ export default function ResourcesClient() {
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
+                        offlineDriveIds={offlineDriveIds}
                         activeFolderId={activeFolderId}
                         scrollToFolderId={scrollToFolderId}
                         onFolderChange={handleFolderChange}
@@ -1419,6 +1097,7 @@ export default function ResourcesClient() {
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
+                        offlineDriveIds={offlineDriveIds}
                         activeFolderId={activeFolderId}
                         scrollToFolderId={scrollToFolderId}
                         onFolderChange={handleFolderChange}
@@ -1437,6 +1116,7 @@ export default function ResourcesClient() {
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
+                        offlineDriveIds={offlineDriveIds}
                         activeFolderId={activeFolderId}
                         scrollToFolderId={scrollToFolderId}
                         onFolderChange={handleFolderChange}
@@ -1451,7 +1131,6 @@ export default function ResourcesClient() {
                         accentColor="var(--accent-other)"
                         items={otherItems}
                         onOpenResource={openResource}
-                        onSummarize={setSummarizingResource}
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
@@ -1459,7 +1138,7 @@ export default function ResourcesClient() {
                     )}
                   </div>
                 )}
-              </motion.div>
+              </div>
             ) : (
               <Card
                 padding="lg"

@@ -1,20 +1,17 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useDeferredValue, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase/auth";
-import { onAuthStateChanged } from "firebase/auth";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { useAcademicStore } from "@/store/academicStore";
 import { useSRSStore } from "@/store/srsStore";
 import {
   Search,
   ThumbsUp,
-  Layers,
-  User,
   BookOpen,
   ArrowRight,
-  Check,
-  Trash2,
   Clock,
   ExternalLink,
   Megaphone,
@@ -24,11 +21,26 @@ import {
 } from "lucide-react";
 import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/toast";
-import { Button, Badge, Card, Modal, Segmented, PageHeader, PageShell } from "@/components/ui";
+import { Button, Card, Modal, Segmented, PageHeader, PageShell } from "@/components/ui";
 import { NeedsConnection, useOnline } from "@/components/NeedsConnection";
 import { homeOrVercelJson } from "@/lib/homeApi";
-
 import { WHATSAPP_COMMUNITY_URL, WHATSAPP_GROUPS } from "@/lib/communityLinks";
+import {
+  normalizeCommunityCards,
+  type CommunityDeck,
+  type CommunityFlashcard,
+} from "@/lib/community/types";
+import { CommunityDeckCard } from "@/components/community/CommunityDeckCard";
+
+const CommunityStudyModal = dynamic(
+  () =>
+    import("@/components/community/CommunityStudyModal").then(
+      (m) => m.CommunityStudyModal,
+    ),
+  { ssr: false },
+);
+
+export type { CommunityDeck, CommunityFlashcard };
 
 const WHATSAPP_GROUP_ICONS = {
   Announcements: Megaphone,
@@ -36,24 +48,6 @@ const WHATSAPP_GROUP_ICONS = {
   "Academic Help": BookOpen,
   "Feedback & Bugs": Bug,
 } as const;
-
-export interface CommunityFlashcard {
-  question: string;
-  answer: string;
-}
-
-export interface CommunityDeck {
-  id: string;
-  title: string;
-  branch: string;
-  semester: number;
-  author_name: string;
-  author_uid?: string;
-  upvotes: number;
-  cardCount?: number;
-  flashcards: CommunityFlashcard[];
-  created_at: string;
-}
 
 interface CommunityClientProps {
   initialDecks: CommunityDeck[];
@@ -63,18 +57,22 @@ export default function CommunityClient({
   initialDecks,
 }: CommunityClientProps) {
   const router = useRouter();
-  const { searchQuery } = useAcademicStore();
-  const { createDeck, addMultipleCards, initStore } = useSRSStore();
+  const { user } = useNavUserSession();
+  const currentUserUid = user?.uid ?? null;
+  const searchQuery = useAcademicStore((s) => s.searchQuery);
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const createDeck = useSRSStore((s) => s.createDeck);
+  const addMultipleCards = useSRSStore((s) => s.addMultipleCards);
+  const initStore = useSRSStore((s) => s.initStore);
+
   const [decks, setDecks] = useState<CommunityDeck[]>(initialDecks);
   const [selectedBranch, setSelectedBranch] = useState<string>("ALL");
   const [upvotedDecks, setUpvotedDecks] = useState<Record<string, boolean>>({});
   const [activeDeck, setActiveDeck] = useState<CommunityDeck | null>(null);
-  const [currentCardIdx, setCurrentCardIdx] = useState<number>(0);
-  const [showAnswer, setShowAnswer] = useState<boolean>(false);
   const [copiedDeckId, setCopiedDeckId] = useState<string | null>(null);
-  const [currentUserUid, setCurrentUserUid] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<"top" | "newest">("top");
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const online = useOnline();
 
@@ -109,69 +107,59 @@ export default function CommunityClient({
     };
   }, []);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCurrentUserUid(user?.uid ?? null);
-    });
-    return () => unsubscribe();
-  }, []);
+  const handleUpvote = useCallback(
+    async (deckId: string, currentUpvotes: number) => {
+      if (upvotedDecks[deckId]) return;
 
-  const handleUpvote = async (deckId: string, currentUpvotes: number) => {
-    if (upvotedDecks[deckId]) return;
-
-    const user = auth.currentUser;
-    if (!user) {
-      notify.error("Sign in to upvote decks.");
-      return;
-    }
-
-    const newUpvotes = currentUpvotes + 1;
-    setUpvotedDecks((prev) => ({ ...prev, [deckId]: true }));
-    setDecks((prev) =>
-      prev.map((d) => (d.id === deckId ? { ...d, upvotes: newUpvotes } : d)),
-    );
-
-    try {
-      const res = await homeOrVercelJson(`/api/community-decks/${deckId}`, {
-        method: "POST",
-        body: { action: "upvote" },
-      });
-      if (!res.ok) {
-        throw new Error("Failed to upvote");
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser) {
+        notify.error("Sign in to upvote decks.");
+        return;
       }
-      const data = await res.json();
-      if (typeof data.upvotes === "number") {
+
+      const newUpvotes = currentUpvotes + 1;
+      setUpvotedDecks((prev) => ({ ...prev, [deckId]: true }));
+      setDecks((prev) =>
+        prev.map((d) => (d.id === deckId ? { ...d, upvotes: newUpvotes } : d)),
+      );
+
+      try {
+        const res = await homeOrVercelJson(`/api/community-decks/${deckId}`, {
+          method: "POST",
+          body: { action: "upvote" },
+        });
+        if (!res.ok) {
+          throw new Error("Failed to upvote");
+        }
+        const data = await res.json();
+        if (typeof data.upvotes === "number") {
+          setDecks((prev) =>
+            prev.map((d) =>
+              d.id === deckId ? { ...d, upvotes: data.upvotes } : d,
+            ),
+          );
+        }
+        logActivity("community_deck_upvoted", 1);
+      } catch (err) {
+        console.warn("Upvote error:", err);
+        setUpvotedDecks((prev) => {
+          const next = { ...prev };
+          delete next[deckId];
+          return next;
+        });
         setDecks((prev) =>
           prev.map((d) =>
-            d.id === deckId ? { ...d, upvotes: data.upvotes } : d,
+            d.id === deckId ? { ...d, upvotes: currentUpvotes } : d,
           ),
         );
+        notify.error("Could not upvote deck.");
       }
-      logActivity("community_deck_upvoted", 1);
-    } catch (err) {
-      console.warn("Upvote error:", err);
-      setUpvotedDecks((prev) => {
-        const next = { ...prev };
-        delete next[deckId];
-        return next;
-      });
-      setDecks((prev) =>
-        prev.map((d) =>
-          d.id === deckId ? { ...d, upvotes: currentUpvotes } : d,
-        ),
-      );
-      notify.error("Could not upvote deck.");
-    }
-  };
+    },
+    [upvotedDecks],
+  );
 
-  const handleDeleteDeck = async (deckId: string) => {
-    if (
-      !window.confirm(
-        "Are you sure you want to delete this deck? This action cannot be undone.",
-      )
-    )
-      return;
-
+  const performDeleteDeck = useCallback(async (deckId: string) => {
+    setConfirmDeleteId(null);
     setIsDeleting(deckId);
     try {
       await notify.promise(
@@ -190,99 +178,102 @@ export default function CommunityClient({
           success: "Deck deleted",
           error: "Could not delete deck",
           id: "community-delete-deck",
-        }
+        },
       );
     } catch {
       // notify.promise already surfaced the error
     } finally {
       setIsDeleting(null);
     }
-  };
+  }, []);
 
-  const ensureDeckCards = async (deck: CommunityDeck): Promise<CommunityDeck> => {
-    if (Array.isArray(deck.flashcards) && deck.flashcards.length > 0) {
-      return deck;
-    }
-    const res = await homeOrVercelJson(`/api/community-decks/${deck.id}`);
-    if (!res.ok) {
-      throw new Error("Failed to load deck cards");
-    }
-    const data = await res.json();
-    const flashcards = Array.isArray(data.flashcards) ? data.flashcards : [];
-    const hydrated = {
-      ...deck,
-      flashcards,
-      cardCount: data.cardCount ?? flashcards.length,
-    };
-    setDecks((prev) =>
-      prev.map((d) => (d.id === deck.id ? hydrated : d)),
-    );
-    return hydrated;
-  };
+  const ensureDeckCards = useCallback(
+    async (deck: CommunityDeck): Promise<CommunityDeck> => {
+      if (Array.isArray(deck.flashcards) && deck.flashcards.length > 0) {
+        return {
+          ...deck,
+          flashcards: normalizeCommunityCards(deck.flashcards),
+        };
+      }
+      const res = await homeOrVercelJson(`/api/community-decks/${deck.id}`);
+      if (!res.ok) {
+        throw new Error("Failed to load deck cards");
+      }
+      const data = await res.json();
+      const flashcards = normalizeCommunityCards(data.flashcards);
+      const hydrated: CommunityDeck = {
+        ...deck,
+        flashcards,
+        cardCount: data.cardCount ?? flashcards.length,
+      };
+      setDecks((prev) => prev.map((d) => (d.id === deck.id ? hydrated : d)));
+      return hydrated;
+    },
+    [],
+  );
 
-  const handleCopyDeck = async (deck: CommunityDeck) => {
-    let full: CommunityDeck;
-    try {
-      full = await ensureDeckCards(deck);
-    } catch {
-      notify.error("Could not save deck.");
-      return;
-    }
+  const handleCopyDeck = useCallback(
+    async (deck: CommunityDeck) => {
+      let full: CommunityDeck;
+      try {
+        full = await ensureDeckCards(deck);
+      } catch {
+        notify.error("Could not save deck.");
+        return;
+      }
 
-    initStore();
-    const newDeck = createDeck(full.title || "Community Deck");
-    const cards = (Array.isArray(full.flashcards) ? full.flashcards : [])
-      .map((card: { question?: string; answer?: string }) => ({
-        question: String(card?.question || "").trim(),
-        answer: String(card?.answer || "").trim(),
-      }))
-      .filter((card) => card.question.length > 0);
+      const newDeck = createDeck(full.title || "Community Deck");
+      const cards = normalizeCommunityCards(full.flashcards);
 
-    if (cards.length === 0) {
-      notify.error("This deck has no cards to save.");
-      return;
-    }
+      if (cards.length === 0) {
+        notify.error("This deck has no cards to save.");
+        return;
+      }
 
-    try {
-      await notify.promise(
-        Promise.resolve().then(() => {
-          addMultipleCards(newDeck.id, cards);
-          setCopiedDeckId(deck.id);
-          logActivity("community_deck_copied", 1);
-        }),
-        {
-          loading: "Saving deck…",
-          success: `Saved “${newDeck.name}” to SRS (${cards.length} cards)`,
-          error: "Could not save deck",
-          id: "community-save-deck",
-        }
-      );
-      router.push("/srs");
-      setTimeout(() => setCopiedDeckId(null), 2000);
-    } catch {
-      // notify.promise already surfaced the error
-    }
-  };
+      try {
+        await notify.promise(
+          Promise.resolve().then(() => {
+            addMultipleCards(newDeck.id, cards);
+            setCopiedDeckId(deck.id);
+            logActivity("community_deck_copied", 1);
+          }),
+          {
+            loading: "Saving deck…",
+            success: `Saved “${newDeck.name}” to SRS (${cards.length} cards)`,
+            error: "Could not save deck",
+            id: "community-save-deck",
+          },
+        );
+        router.push("/srs");
+        setTimeout(() => setCopiedDeckId(null), 2000);
+      } catch {
+        // notify.promise already surfaced the error
+      }
+    },
+    [addMultipleCards, createDeck, ensureDeckCards, router],
+  );
 
-  const handleStudyDeck = async (deck: CommunityDeck) => {
-    try {
-      const full = await ensureDeckCards(deck);
-      setActiveDeck(full);
-      setCurrentCardIdx(0);
-      setShowAnswer(false);
-    } catch {
-      notify.error("Could not load deck.");
-    }
-  };
+  const handleStudyDeck = useCallback(
+    async (deck: CommunityDeck) => {
+      try {
+        const full = await ensureDeckCards(deck);
+        setActiveDeck(full);
+      } catch {
+        notify.error("Could not load deck.");
+      }
+    },
+    [ensureDeckCards],
+  );
 
   const filteredDecks = useMemo(() => {
+    const queryLower = deferredSearchQuery.trim().toLowerCase();
     const result = decks.filter((deck) => {
       const matchBranch =
         selectedBranch === "ALL" || deck.branch === selectedBranch;
       const matchSearch =
-        !searchQuery.trim() ||
-        deck.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        deck.author_name.toLowerCase().includes(searchQuery.toLowerCase());
+        !queryLower ||
+        deck.title.toLowerCase().includes(queryLower) ||
+        deck.author_name.toLowerCase().includes(queryLower);
       return matchBranch && matchSearch;
     });
 
@@ -296,7 +287,7 @@ export default function CommunityClient({
     }
 
     return result;
-  }, [decks, selectedBranch, searchQuery, sortBy]);
+  }, [decks, selectedBranch, deferredSearchQuery, sortBy]);
 
   return (
     <PageShell>
@@ -413,106 +404,20 @@ export default function CommunityClient({
 
       {/* Decks Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
-        {filteredDecks.map((deck) => {
-          const cardCount =
-            typeof deck.cardCount === "number"
-              ? deck.cardCount
-              : Array.isArray(deck.flashcards)
-                ? deck.flashcards.length
-                : 0;
-          const isUpvoted = upvotedDecks[deck.id];
-
-          return (
-            <div
-              key={deck.id}
-              className="bg-card p-6 flex flex-col justify-between transition-all group"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-4 mb-3">
-                  <Badge uppercase className="font-bold tracking-wider shrink-0">
-                    {deck.branch} · Sem {deck.semester}
-                  </Badge>
-                  <div className="flex items-center gap-2">
-                    {currentUserUid &&
-                      deck.author_uid === currentUserUid && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteDeck(deck.id)}
-                          disabled={isDeleting === deck.id}
-                          className="tap-target hover:text-destructive hover:bg-destructive/10"
-                          title="Delete Deck"
-                        >
-                          <Trash2
-                            className={`w-4 h-4 ${isDeleting === deck.id ? "opacity-50" : ""}`}
-                          />
-                        </Button>
-                      )}
-                    <button
-                      onClick={() => handleUpvote(deck.id, deck.upvotes)}
-                      disabled={isUpvoted}
-                      className={`inline-flex items-center gap-1.5 px-3 min-h-11 rounded-xl text-xs font-bold transition-all ${
-                        isUpvoted
-                          ? "bg-primary/10 border border-primary/30 text-primary"
-                          : "bg-surface border border-border text-muted hover:text-foreground hover:bg-surface-hover group-hover:border-border-strong"
-                      }`}
-                    >
-                      <ThumbsUp
-                        className={`w-3.5 h-3.5 ${isUpvoted ? "fill-current" : ""}`}
-                      />
-                      {deck.upvotes}
-                    </button>
-                  </div>
-                </div>
-
-                <h3 className="text-lg font-bold text-foreground leading-snug group-hover:text-primary transition-colors">
-                  {deck.title}
-                </h3>
-
-                <div className="flex items-center gap-4 text-xs text-muted mt-3 pt-3 border-t border-border">
-                  <div className="flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5" />
-                    <span className="truncate max-w-[120px]">
-                      {deck.author_name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>{cardCount} Cards</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="grid grid-cols-2 gap-3 mt-6 pt-4 border-t border-border">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => handleStudyDeck(deck)}
-                  className="rounded-xl shadow-xs"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  Study Deck
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleCopyDeck(deck)}
-                  className="rounded-xl"
-                >
-                  {copiedDeckId === deck.id ? (
-                    <>
-                      <Check className="w-4 h-4 text-foreground" />
-                      Copied!
-                    </>
-                  ) : (
-                    "Save Deck"
-                  )}
-                </Button>
-              </div>
-            </div>
-          );
-        })}
+        {filteredDecks.map((deck) => (
+          <CommunityDeckCard
+            key={deck.id}
+            deck={deck}
+            isOwner={Boolean(currentUserUid && deck.author_uid === currentUserUid)}
+            isUpvoted={Boolean(upvotedDecks[deck.id])}
+            isDeleting={isDeleting === deck.id}
+            isCopied={copiedDeckId === deck.id}
+            onStudy={handleStudyDeck}
+            onCopy={handleCopyDeck}
+            onUpvote={handleUpvote}
+            onRequestDelete={setConfirmDeleteId}
+          />
+        ))}
       </div>
 
       {/* Empty States */}
@@ -543,91 +448,41 @@ export default function CommunityClient({
         </Card>
         ))}
 
-      <Modal
-        open={!!activeDeck}
+      <CommunityStudyModal
+        key={activeDeck?.id ?? "closed"}
+        deck={activeDeck}
         onClose={() => setActiveDeck(null)}
-        size="lg"
-        title={
-          activeDeck ? (
-            <div>
-              <Badge variant="outline" className="font-bold uppercase tracking-wider text-primary mb-1">
-                Interactive Study Room
-              </Badge>
-              <div className="text-lg font-bold text-foreground">{activeDeck.title}</div>
-            </div>
-          ) : undefined
-        }
-        className="min-h-[400px]"
-      >
-        {activeDeck && (
-          <>
-            <div className="flex-1 flex flex-col items-center justify-center py-8 px-4 text-center -mt-2">
-              {activeDeck.flashcards &&
-              activeDeck.flashcards[currentCardIdx] ? (
-                <Card
-                  padding="lg"
-                  hover
-                  onClick={() => setShowAnswer(!showAnswer)}
-                  className="w-full max-w-lg min-h-[220px] cursor-pointer shadow-sm select-none group relative hover:-translate-y-0.5 flex flex-col items-center justify-center"
-                >
-                  <Badge className="absolute top-4 right-4 font-mono uppercase">
-                    {showAnswer ? "Answer" : "Question"}
-                  </Badge>
-                  <p className="text-sm sm:text-base font-semibold text-foreground leading-relaxed px-4">
-                    {showAnswer
-                      ? activeDeck.flashcards[currentCardIdx].answer
-                      : activeDeck.flashcards[currentCardIdx].question}
-                  </p>
-                  <span className="text-xs text-muted mt-6 italic group-hover:text-foreground transition-colors">
-                    Click card to flip
-                  </span>
-                </Card>
-              ) : (
-                <p className="text-sm text-muted">Invalid flashcard format.</p>
-              )}
-            </div>
+      />
 
-            <div className="flex items-center justify-between border-t border-border pt-6 mt-auto">
-              <span className="text-xs font-bold text-muted">
-                Card {currentCardIdx + 1} of{" "}
-                {activeDeck.flashcards?.length || 0}
-              </span>
-              <div className="flex items-center gap-3">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setCurrentCardIdx((prev) => Math.max(0, prev - 1));
-                    setShowAnswer(false);
-                  }}
-                  disabled={currentCardIdx === 0}
-                  className="rounded-xl"
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setCurrentCardIdx((prev) =>
-                      Math.min(
-                        (activeDeck.flashcards?.length || 1) - 1,
-                        prev + 1,
-                      ),
-                    );
-                    setShowAnswer(false);
-                  }}
-                  disabled={
-                    currentCardIdx === (activeDeck.flashcards?.length || 1) - 1
-                  }
-                  className="rounded-xl"
-                >
-                  Next Card
-                </Button>
-              </div>
-            </div>
-          </>
-        )}
+      <Modal
+        open={confirmDeleteId !== null}
+        onClose={() => setConfirmDeleteId(null)}
+        size="sm"
+        title="Delete community deck?"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted leading-relaxed">
+            This will permanently remove the deck from the Community page. Copies
+            other students saved to their personal SRS remain on their accounts.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setConfirmDeleteId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={!confirmDeleteId || isDeleting === confirmDeleteId}
+              onClick={() => confirmDeleteId && void performDeleteDeck(confirmDeleteId)}
+            >
+              Delete Deck
+            </Button>
+          </div>
+        </div>
       </Modal>
     </PageShell>
   );

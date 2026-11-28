@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState, useSyncExternalStore } from "react";
+import { FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -27,6 +27,7 @@ import { localDateKey } from "@/lib/dateLocal";
 import { startFocusMinutes } from "@/lib/focusTimer";
 import { readStudyScope } from "@/lib/studyScope";
 import { utilityFetch } from "@/lib/utilityServer";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { EmptyState } from "@/components/ui";
 
 const EMPTY_SNAP = JSON.stringify({
@@ -73,15 +74,19 @@ export function HomeCockpit() {
   const qs = workspaceQuery(academicYear, branch, semester);
   const [prompt, setPrompt] = useState("");
   const [code, setCode] = useState("");
-  const snap = JSON.parse(
-    useSyncExternalStore(subscribeCockpit, cockpitSnapshot, () => EMPTY_SNAP),
-  ) as {
-    recentTitle: string;
-    recentId: string;
-    recentPage: number;
-    scope: string;
-    todayKey: string;
-  };
+  const { user, authResolved } = useNavUserSession();
+  const snapRaw = useSyncExternalStore(subscribeCockpit, cockpitSnapshot, () => EMPTY_SNAP);
+  const snap = useMemo(
+    () =>
+      JSON.parse(snapRaw) as {
+        recentTitle: string;
+        recentId: string;
+        recentPage: number;
+        scope: string;
+        todayKey: string;
+      },
+    [snapRaw],
+  );
   const scopeLabel = snap.scope;
   const todayKey = snap.todayKey;
   const [year, month] = (todayKey || "2026-01-01").split("-").map(Number);
@@ -91,48 +96,7 @@ export function HomeCockpit() {
   const [savingId, setSavingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!todayKey) return;
     let cancelled = false;
-    let unsub = () => {};
-    void import("@/lib/firebase/auth").then(({ auth }) => {
-      if (cancelled) return;
-      unsub = auth.onAuthStateChanged((user) => {
-        if (!user) {
-          const local = readPlannerMonth(year, month);
-          if (!cancelled) {
-            setPlan(
-              local
-                ? {
-                    id: local.meta.id,
-                    title: local.meta.title,
-                    isPublic: Boolean(local.meta.is_public),
-                    data: local.data,
-                    source: "local",
-                  }
-                : {
-                    title: "Study Plan",
-                    isPublic: false,
-                    data: {},
-                    source: "local",
-                  },
-            );
-            setExam(getSoonestUpcomingExam());
-          }
-          return;
-        }
-        void (async () => {
-          const now = new Date();
-          const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-          const [current] = await Promise.all([
-            loadPlannerMonth(year, month),
-            loadPlannerMonth(next.getFullYear(), next.getMonth() + 1),
-          ]);
-          if (cancelled) return;
-          setPlan(current);
-          setExam(getSoonestUpcomingExam());
-        })();
-      });
-    });
     void utilityFetch("/health/ready", { public: true, timeoutMs: 4_000 }).then(
       async (res) => {
         if (cancelled || !res) return;
@@ -144,11 +108,61 @@ export function HomeCockpit() {
     );
     return () => {
       cancelled = true;
-      unsub();
     };
-  }, [month, todayKey, year]);
+  }, []);
 
-  const openTasks = (plan?.data[todayKey] || []).filter((task) => !task.done).slice(0, 5);
+  useEffect(() => {
+    if (!todayKey || !authResolved) return;
+    let cancelled = false;
+
+    if (!user) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        const local = readPlannerMonth(year, month);
+        setPlan(
+          local
+            ? {
+                id: local.meta.id,
+                title: local.meta.title,
+                isPublic: Boolean(local.meta.is_public),
+                data: local.data,
+                source: "local",
+              }
+            : {
+                title: "Study Plan",
+                isPublic: false,
+                data: {},
+                source: "local",
+              },
+        );
+        setExam(getSoonestUpcomingExam());
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void (async () => {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      const [current] = await Promise.all([
+        loadPlannerMonth(year, month),
+        loadPlannerMonth(next.getFullYear(), next.getMonth() + 1),
+      ]);
+      if (cancelled) return;
+      setPlan(current);
+      setExam(getSoonestUpcomingExam());
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authResolved, month, todayKey, user, year]);
+
+  const openTasks = useMemo(
+    () => (plan?.data[todayKey] || []).filter((task) => !task.done).slice(0, 5),
+    [plan, todayKey],
+  );
 
   const completeTask = async (task: PlannerTask) => {
     if (!plan || savingId) return;

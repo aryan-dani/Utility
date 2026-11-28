@@ -1,13 +1,6 @@
-import type { PlanData } from "./recurrence";
+import type { PlanData, PlanMeta } from "./types";
 
-export type PlanMeta = {
-  id?: string;
-  title: string;
-  month: number;
-  year: number;
-  is_public: boolean;
-  updated_at?: string;
-};
+export type { PlanMeta };
 
 export type NormalizedImport = {
   data: PlanData;

@@ -31,7 +31,7 @@ export default function QASearchBar({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Search questions…"
-          className="w-full pl-9 pr-8 py-2 rounded-xl border border-border bg-surface text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all"
+          className="w-full pl-9 pr-8 py-2 rounded-xl border border-border bg-surface text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-colors"
         />
         {query && (
           <button

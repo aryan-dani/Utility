@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { CheckCircle2, Trash2, User, Clock, Eye, Sparkles } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { timeAgo, type QAAnswer } from "@/lib/qa/types";
@@ -18,7 +18,7 @@ interface AnswerCardProps {
   onDelete?: () => void;
 }
 
-export default function AnswerCard({
+function AnswerCardInner({
   answer,
   userVote,
   isQuestionAuthor,
@@ -35,7 +35,7 @@ export default function AnswerCard({
     <>
       <div
         className={cn(
-          "p-4 sm:p-5 rounded-2xl border transition-all",
+          "p-4 sm:p-5 rounded-2xl border transition-colors content-visibility-auto",
           answer.is_accepted
             ? "bg-emerald-500/[0.04] border-emerald-500/30 dark:border-emerald-500/20 shadow-xs"
             : "bg-card hover:bg-surface/30 border-border/75 shadow-2xs",
@@ -108,7 +108,7 @@ export default function AnswerCard({
                   alt={`Answer attachment ${i + 1}`}
                   className="w-full h-full object-cover transition-transform group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1 text-white text-xs font-semibold backdrop-blur-xs">
+                <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1 text-white text-xs font-semibold">
                   <Eye className="w-4 h-4" />
                   <span>View</span>
                 </div>
@@ -117,7 +117,7 @@ export default function AnswerCard({
           </div>
         )}
 
-        {/* Comment Bottom Bar (Reddit Vote Pill) */}
+        {/* Comment Bottom Bar */}
         <div className="flex items-center justify-between gap-3 mt-3.5 pt-2.5 border-t border-border/40">
           <VoteButton
             upvotes={answer.upvotes}
@@ -130,13 +130,17 @@ export default function AnswerCard({
         </div>
       </div>
 
-      {/* Lightbox for answer attachments */}
-      <QAImageViewer
-        open={previewIndex !== null}
-        images={answer.attachments}
-        initialIndex={previewIndex ?? 0}
-        onClose={() => setPreviewIndex(null)}
-      />
+      {previewIndex !== null && (
+        <QAImageViewer
+          open={true}
+          images={answer.attachments}
+          initialIndex={previewIndex}
+          onClose={() => setPreviewIndex(null)}
+        />
+      )}
     </>
   );
 }
+
+const AnswerCard = memo(AnswerCardInner);
+export default AnswerCard;

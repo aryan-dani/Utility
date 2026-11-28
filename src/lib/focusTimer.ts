@@ -46,6 +46,17 @@ export function markFocusLogged(): void {
   writeFocusRun({ ...run, logged: true });
 }
 
+/**
+ * Atomically claim completion for an active work focus run so
+ * FocusTimerPill and TimerClient never double-log the same completed session.
+ */
+export function tryClaimFocusCompletion(): FocusRun | null {
+  const run = readFocusRun();
+  if (!run || run.logged) return null;
+  writeFocusRun({ ...run, logged: true });
+  return run;
+}
+
 export function subscribeFocusRun(onChange: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const handler = () => onChange();

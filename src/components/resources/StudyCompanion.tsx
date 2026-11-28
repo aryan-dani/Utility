@@ -1,80 +1,20 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { groundedChatFetch } from "@/lib/utilityServer";
 import { notify } from "@/lib/toast";
 import { useSRSStore } from "@/store/srsStore";
 import { readLocalClipboardPad, writeLocalClipboardPad } from "@/lib/clipboardLocal";
 import { useAcademicStore } from "@/store/academicStore";
-import { pageFromSectionLabel } from "@/lib/resourceUrl";
 import { renderWithCitations } from "@/components/ask/SourceCard";
-import type { RetrievalSource } from "@/lib/rag/types";
 import type { ResourceItem } from "@/lib/dataFetcher";
+import {
+  pageOf,
+  readGroundedReply,
+  type CompanionTurn,
+} from "@/lib/resources/studyCompanionStream";
 
 type Tab = "ask" | "cards" | "pad";
-
-type Turn = {
-  role: "user" | "assistant";
-  text: string;
-  sources?: RetrievalSource[];
-};
-
-function pageOf(source: RetrievalSource): number | null {
-  return (
-    pageFromSectionLabel(source.section_label) ??
-    pageFromSectionLabel(source.heading) ??
-    slideNumber(source.section_label) ??
-    slideNumber(source.heading)
-  );
-}
-
-function slideNumber(label: string | undefined): number | null {
-  if (!label) return null;
-  const match = label.match(/slide\s*(\d+)/i);
-  if (!match) return null;
-  const page = Number(match[1]);
-  return Number.isFinite(page) && page > 0 ? page : null;
-}
-
-async function readGroundedReply(res: Response): Promise<Turn> {
-  const reader = res.body?.getReader();
-  if (!reader) return { role: "assistant", text: "" };
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let text = "";
-  let sources: RetrievalSource[] = [];
-  const applyLine = (line: string) => {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith("data:")) return;
-    const payload = trimmed.slice(5).trim();
-    if (!payload || payload === "[DONE]") return;
-    try {
-      const event = JSON.parse(payload) as {
-        type?: string;
-        delta?: string;
-        data?: RetrievalSource[];
-      };
-      if (event.type === "text-delta" && event.delta) text += event.delta;
-      if (event.type === "data-sources" && Array.isArray(event.data)) {
-        sources = event.data;
-      }
-    } catch {
-      /* partial frame */
-    }
-  };
-
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() || "";
-    for (const line of lines) applyLine(line);
-  }
-  // Flush a final frame that arrived without a trailing newline.
-  if (buffer.trim()) applyLine(buffer);
-  return { role: "assistant", text, sources };
-}
 
 export function StudyCompanion({
   resource,
@@ -90,12 +30,29 @@ export function StudyCompanion({
   const semester = useAcademicStore((s) => s.semester);
   const [tab, setTab] = useState<Tab>("ask");
   const [prompt, setPrompt] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<CompanionTurn[]>([]);
   const [asking, setAsking] = useState(false);
   const [term, setTerm] = useState("");
   const [definition, setDefinition] = useState("");
   const [pad, setPad] = useState("");
   const [padReady, setPadReady] = useState(false);
+  const padSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestPadRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (padSaveTimerRef.current) {
+        clearTimeout(padSaveTimerRef.current);
+        if (latestPadRef.current !== null) {
+          writeLocalClipboardPad({
+            text: latestPadRef.current,
+            drive_file_id: null,
+            drive_file_name: null,
+          });
+        }
+      }
+    };
+  }, []);
 
   const openAsk = async (event: FormEvent) => {
     event.preventDefault();
@@ -168,6 +125,21 @@ export function StudyCompanion({
     setTab("pad");
   };
 
+  const handlePadChange = (nextText: string) => {
+    setPad(nextText);
+    latestPadRef.current = nextText;
+    if (padSaveTimerRef.current) clearTimeout(padSaveTimerRef.current);
+    padSaveTimerRef.current = setTimeout(() => {
+      padSaveTimerRef.current = null;
+      latestPadRef.current = null;
+      writeLocalClipboardPad({
+        text: nextText,
+        drive_file_id: null,
+        drive_file_name: null,
+      });
+    }, 300);
+  };
+
   return (
     <aside className="hidden lg:flex w-80 shrink-0 flex-col border-l border-border bg-background h-full min-h-0 self-stretch">
       <div className="flex border-b border-border shrink-0">
@@ -209,16 +181,24 @@ export function StudyCompanion({
                     <p className="font-medium">{turn.text}</p>
                   ) : (
                     <div>
-                      {renderWithCitations(turn.text, (marker) => {
-                        const source = turn.sources?.find((item) => item.marker === marker);
-                        const page = source ? pageOf(source) : null;
-                        if (page) onJump?.(page);
-                      }, turn.sources)}
+                      {renderWithCitations(
+                        turn.text,
+                        (marker) => {
+                          const source = turn.sources?.find(
+                            (item) => item.marker === marker,
+                          );
+                          const page = source ? pageOf(source) : null;
+                          if (page) onJump?.(page);
+                        },
+                        turn.sources,
+                      )}
                     </div>
                   )}
                 </div>
               ))}
-              {asking && <p className="text-xs text-muted">Looking through this file…</p>}
+              {asking && (
+                <p className="text-xs text-muted">Looking through this file…</p>
+              )}
             </div>
             <form onSubmit={openAsk} className="space-y-2">
               <textarea
@@ -251,7 +231,10 @@ export function StudyCompanion({
               placeholder="Definition"
               className="w-full min-h-24 rounded-lg border border-border bg-card p-2 text-sm"
             />
-            <button type="submit" className="h-9 px-3 rounded-lg border border-border text-xs font-medium">
+            <button
+              type="submit"
+              className="h-9 px-3 rounded-lg border border-border text-xs font-medium"
+            >
               Save card
             </button>
           </form>
@@ -259,14 +242,7 @@ export function StudyCompanion({
         {tab === "pad" && (
           <textarea
             value={pad}
-            onChange={(event) => {
-              setPad(event.target.value);
-              writeLocalClipboardPad({
-                text: event.target.value,
-                drive_file_id: null,
-                drive_file_name: null,
-              });
-            }}
+            onChange={(event) => handlePadChange(event.target.value)}
             className="w-full min-h-48 rounded-lg border border-border bg-card p-2 text-sm font-mono"
             aria-label="Scratchpad"
           />

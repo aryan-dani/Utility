@@ -184,7 +184,11 @@ export async function loadWorkspaceResources(
   branch: string,
   semester: number,
 ): Promise<CacheEntry> {
-  // Prefer a fresh network read so command palette / one-shots see uploads.
+  const cached = getCachedEntry(cacheKey(academicYear, branch, semester));
+  if (cached && isFresh(cached, 60_000)) {
+    void fetchWorkspaceFromNetwork(academicYear, branch, semester).catch(() => {});
+    return cached;
+  }
   return fetchWorkspaceFromNetwork(academicYear, branch, semester);
 }
 

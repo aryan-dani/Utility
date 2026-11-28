@@ -6,16 +6,15 @@ import { Timer } from "lucide-react";
 import {
   clearFocusRun,
   formatFocusClock,
-  markFocusLogged,
   readFocusRun,
   subscribeFocusRun,
+  tryClaimFocusCompletion,
   type FocusRun,
 } from "@/lib/focusTimer";
 
 export function FocusTimerPill() {
   const [run, setRun] = useState<FocusRun | null>(null);
   const [clock, setClock] = useState("");
-  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
     const sync = () => setRun(readFocusRun());
@@ -29,9 +28,8 @@ export function FocusTimerPill() {
       const remaining = run.endsAt - Date.now();
       setClock(formatFocusClock(run.endsAt));
       if (remaining > 0) return;
-      setFinished(true);
-      if (run.mode === "work" && !run.logged) {
-        markFocusLogged();
+      const claimed = tryClaimFocusCompletion();
+      if (claimed && claimed.mode === "work") {
         void import("@/lib/activity").then(({ logActivity }) => {
           logActivity("focus_timer_completed", 1);
         });
@@ -44,7 +42,7 @@ export function FocusTimerPill() {
     return () => window.clearInterval(id);
   }, [run]);
 
-  if (!run || finished) return null;
+  if (!run) return null;
 
   return (
     <AppLink

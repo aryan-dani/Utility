@@ -1,26 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
-import { FileText, GraduationCap, Hash, Link2, Link2Off, X } from "lucide-react";
-import { auth } from "@/lib/firebase/auth";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileText, X } from "lucide-react";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { homeOrVercelJson } from "@/lib/homeApi";
 import { notify } from "@/lib/toast";
 import { getDriveEmbedUrl, getDriveFileId } from "@/lib/fileUtils";
-import {
-  CLIPBOARD_MAX_CHARS,
-  formatShareCode,
-  isValidShareCode,
-  normalizeShareCode,
-  sharePath,
-  shareUrls,
-} from "@/lib/clipboard";
+import { CLIPBOARD_MAX_CHARS, shareUrls, formatShareCode } from "@/lib/clipboard";
 import {
   readLocalClipboardPad,
   writeLocalClipboardPad,
 } from "@/lib/clipboardLocal";
 import { NeedsConnection, useOnline } from "@/components/NeedsConnection";
+import { JoinCodeForm } from "@/components/clipboard/JoinCodeForm";
+import { ShareCodeCard } from "@/components/clipboard/ShareCodeCard";
 import {
   Button,
   ButtonLink,
@@ -53,61 +46,11 @@ function formatSaved(iso: string | null): string {
   return new Date(ms).toLocaleString();
 }
 
-async function copyText(value: string, ok: string, fail: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-    notify.success(ok);
-  } catch {
-    notify.error(fail);
-  }
-}
-
-function JoinCodeForm() {
-  const router = useRouter();
-  const [code, setCode] = useState("");
-
-  const open = (e: FormEvent) => {
-    e.preventDefault();
-    const id = normalizeShareCode(code);
-    if (!isValidShareCode(id)) {
-      notify.error("Enter the 6-character code from the owner.");
-      return;
-    }
-    router.push(sharePath(id));
-  };
-
-  return (
-    <form
-      onSubmit={open}
-      className="rounded-xl border border-border bg-card p-3 sm:p-4"
-    >
-      <p className="text-xs font-semibold text-foreground">Have a code?</p>
-      <p className="mt-1 text-[11px] leading-relaxed text-muted">
-        Open a 24-hour share on this site or the campus host — no account needed.
-      </p>
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <Input
-          inputSize="sm"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="ab3k-m2"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          aria-label="Share code"
-          className="font-mono sm:max-w-xs"
-        />
-        <Button type="submit" size="sm" variant="secondary" className="shrink-0">
-          Open share
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 export default function ClipboardClient() {
   const online = useOnline();
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const { user, authResolved } = useNavUserSession();
+  const signedIn = authResolved ? !!user : null;
+  const userUid = user?.uid ?? null;
   const [loading, setLoading] = useState(true);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -191,9 +134,11 @@ export default function ClipboardClient() {
   }, []);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (user) => {
-      setSignedIn(!!user);
-      if (!user) {
+    if (!authResolved) return;
+    let cancelled = false;
+    if (!userUid) {
+      queueMicrotask(() => {
+        if (cancelled) return;
         setText("");
         setUpdatedAt(null);
         setShareId(null);
@@ -207,11 +152,18 @@ export default function ClipboardClient() {
         dirtyRef.current = false;
         setSaveState("idle");
         setLoading(false);
-        return;
-      }
-      await load();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    queueMicrotask(() => {
+      if (!cancelled) void load();
     });
-  }, [load]);
+    return () => {
+      cancelled = true;
+    };
+  }, [authResolved, userUid, load]);
 
   const save = useCallback(async (): Promise<boolean> => {
     if (savePromiseRef.current) return savePromiseRef.current;
@@ -532,78 +484,14 @@ export default function ClipboardClient() {
           </p>
 
           {shareId && links ? (
-            <div className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-                  Join code
-                </p>
-                <p className="mt-1 font-mono text-2xl font-semibold tracking-wide text-foreground">
-                  {formatShareCode(shareId)}
-                </p>
-                {shareExpiresAt && (
-                  <p className="mt-1 text-[11px] text-muted">
-                    Live until {formatSaved(shareExpiresAt)}. The share is a
-                    snapshot of the last save.
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void copyText(
-                      formatShareCode(shareId),
-                      "Code copied",
-                      "Could not copy the code.",
-                    )
-                  }
-                  disabled={sharing}
-                >
-                  <Hash className="w-3.5 h-3.5" />
-                  Copy code
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void copyText(
-                      links.canonical,
-                      "Link copied",
-                      "Could not copy the link.",
-                    )
-                  }
-                  disabled={sharing}
-                >
-                  <Link2 className="w-3.5 h-3.5" />
-                  Copy link
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() =>
-                    void copyText(
-                      links.campus,
-                      "Campus link copied",
-                      "Could not copy the campus link.",
-                    )
-                  }
-                  disabled={sharing}
-                >
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  Campus link
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void revokeShare()}
-                  disabled={sharing}
-                >
-                  <Link2Off className="w-3.5 h-3.5" />
-                  Revoke
-                </Button>
-              </div>
-            </div>
+            <ShareCodeCard
+              shareId={shareId}
+              shareExpiresAt={shareExpiresAt}
+              links={links}
+              sharing={sharing}
+              formatSaved={formatSaved}
+              onRevoke={() => void revokeShare()}
+            />
           ) : (
             <Button
               size="sm"

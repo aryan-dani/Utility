@@ -84,7 +84,12 @@ export async function retrieve(
     LIMIT ${BM25_CANDIDATE_LIMIT}
   `;
   const lexVals = [...scopeVals, q];
-  const lexRes = await pool.query(lexSql, lexVals);
+
+  // Fetch FTS candidates and query embedding in parallel — zero dependency between them.
+  const [lexRes, embedding] = await Promise.all([
+    pool.query(lexSql, lexVals),
+    embedQuery(q),
+  ]);
 
   // Vector
   let vecRows: Array<{
@@ -96,7 +101,6 @@ export async function retrieve(
     title: string;
     score: number;
   }> = [];
-  const embedding = await embedQuery(q);
   if (embedding) {
     const vecLiteral = `[${embedding.join(",")}]`;
     const vecSql = `

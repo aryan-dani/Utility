@@ -18,14 +18,13 @@ export function FadeIn({
   return (
     <motion.div
       suppressHydrationWarning
-      initial={{ opacity: 0, y: reduce ? 0 : y }}
+      initial={reduce ? false : { opacity: 0, y }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
         ...springSoft,
         delay: reduce ? 0 : delay,
       }}
       className={className}
-      style={{ willChange: reduce ? "auto" : "transform, opacity" }}
     >
       {children}
     </motion.div>
@@ -43,12 +42,11 @@ export function ScaleButton({
   return (
     <motion.button
       suppressHydrationWarning
-      whileHover={reduce ? {} : { ...hoverLift, scale: 1.01 }}
-      whileTap={reduce ? {} : press}
+      whileHover={reduce ? undefined : { ...hoverLift, scale: 1.01 }}
+      whileTap={reduce ? undefined : press}
       transition={spring}
       className={className}
       {...(props as object)}
-      style={{ willChange: reduce ? "auto" : "transform" }}
     >
       {children}
     </motion.button>

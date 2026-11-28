@@ -102,7 +102,7 @@ export function DockTooltip({
                   zIndex: 9999,
                   pointerEvents: "none",
                 }}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-foreground text-background text-xs font-semibold shadow-2xl border border-background/20 backdrop-blur-md whitespace-nowrap"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-foreground text-background text-xs font-semibold shadow-2xl border border-background/20 whitespace-nowrap"
               >
                 <span>{label}</span>
                 {badge && (

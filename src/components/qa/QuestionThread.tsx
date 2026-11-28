@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { qaFetch as authFetch } from "@/lib/homeApi";
 import { notify } from "@/lib/toast";
-import { auth } from "@/lib/firebase/auth";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { useAdminStatus } from "@/lib/adminStatus";
 import {
   isSafeResourceUrl,
@@ -29,6 +29,7 @@ import {
   type QAQuestionWithAnswers,
   type VoteValue,
 } from "@/lib/qa/types";
+import { QAConfirmModal } from "./QAConfirmModal";
 import VoteButton from "./VoteButton";
 import AnswerCard from "./AnswerCard";
 import AnswerComposer from "./AnswerComposer";
@@ -75,8 +76,10 @@ export default function QuestionThread({
   const [copiedLink, setCopiedLink] = useState(false);
   const [previewImageIndex, setPreviewImageIndex] = useState<number | null>(null);
   const [answerSort, setAnswerSort] = useState<"top" | "newest">("top");
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<"question" | string | null>(null);
 
-  const currentUid = auth.currentUser?.uid;
+  const { user } = useNavUserSession();
+  const currentUid = user?.uid;
   const { isAdmin } = useAdminStatus();
   const canModerate = Boolean(isAdmin);
 
@@ -288,28 +291,33 @@ export default function QuestionThread({
   };
 
   const handleDeleteAnswer = async (answerId: string) => {
-    if (!window.confirm("Delete this answer?")) return;
-    try {
-      const res = await authFetch(`/api/qa/answers/${answerId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
-      await fetchThread();
-      onQuestionUpdated?.();
-      notify.success("Answer deleted.");
-    } catch {
-      notify.error("Could not delete answer.");
-    }
+    setConfirmDeleteTarget(answerId);
   };
 
   const handleDeleteQuestion = async () => {
-    if (!window.confirm("Delete this question and all its answers? This cannot be undone.")) return;
+    setConfirmDeleteTarget("question");
+  };
+
+  const performDelete = async () => {
+    if (!confirmDeleteTarget) return;
+    const isQuestion = confirmDeleteTarget === "question";
+    setConfirmDeleteTarget(null);
     try {
-      const res = await authFetch(`/api/qa/questions/${questionId}`, { method: "DELETE" });
+      const res = isQuestion
+        ? await authFetch(`/api/qa/questions/${questionId}`, { method: "DELETE" })
+        : await authFetch(`/api/qa/answers/${confirmDeleteTarget}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      onQuestionUpdated?.();
-      onClose();
-      notify.success("Question deleted.");
+      if (isQuestion) {
+        onQuestionUpdated?.();
+        onClose();
+        notify.success("Question deleted.");
+      } else {
+        await fetchThread();
+        onQuestionUpdated?.();
+        notify.success("Answer deleted.");
+      }
     } catch {
-      notify.error("Could not delete question.");
+      notify.error(isQuestion ? "Could not delete question." : "Could not delete answer.");
     }
   };
 
@@ -325,31 +333,44 @@ export default function QuestionThread({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose, previewImageIndex]);
 
+  const sortedAnswers = useMemo(() =>
+    [...(data?.answers || [])].sort((a, b) => {
+      if (a.is_accepted && !b.is_accepted) return -1;
+      if (!a.is_accepted && b.is_accepted) return 1;
+      if (answerSort === "top") {
+        return (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes);
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    }),
+  [data?.answers, answerSort]);
+
   if (open === false) return null;
 
   const isAuthor = Boolean(currentUid && data?.author_uid === currentUid);
   const canDeleteQuestion = isAuthor || canModerate;
   const isResolved = data?.status === "resolved";
 
-  const sortedAnswers = [...(data?.answers || [])].sort((a, b) => {
-    // 1. Accepted always on top
-    if (a.is_accepted && !b.is_accepted) return -1;
-    if (!a.is_accepted && b.is_accepted) return 1;
-    if (answerSort === "top") {
-      return (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes);
-    }
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-  });
-
   return (
-    <div className="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl mx-auto space-y-6 pb-20 animate-in fade-in duration-150">
+    <>
+      <QAConfirmModal
+        open={confirmDeleteTarget !== null}
+        title={confirmDeleteTarget === "question" ? "Delete question?" : "Delete answer?"}
+        description={
+          confirmDeleteTarget === "question"
+            ? "Delete this question and all its answers? This cannot be undone."
+            : "Delete this answer? This cannot be undone."
+        }
+        onCancel={() => setConfirmDeleteTarget(null)}
+        onConfirm={() => void performDelete()}
+      />
+      <div className="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl mx-auto space-y-6 pb-20 animate-fade-in">
       {/* 1. Top Navigation Bar */}
       <div className="flex items-center justify-between gap-4 pb-2 border-b border-border/70">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-muted hover:text-foreground bg-surface/60 hover:bg-surface border border-border/70 hover:border-border transition-all active:scale-95 shrink-0 shadow-2xs"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-muted hover:text-foreground bg-surface/60 hover:bg-surface border border-border/70 hover:border-border transition-colors active:scale-95 shrink-0 shadow-2xs"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Doubt Board</span>
@@ -376,7 +397,7 @@ export default function QuestionThread({
           <button
             type="button"
             onClick={handleSaveToggle}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all active:scale-95 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors active:scale-95 ${
               data?.is_saved
                 ? "bg-foreground text-background border-foreground shadow-xs"
                 : "bg-surface/60 hover:bg-surface border-border/70 text-muted hover:text-foreground"
@@ -390,7 +411,7 @@ export default function QuestionThread({
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface/60 hover:bg-surface border border-border/70 text-muted hover:text-foreground transition-all active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface/60 hover:bg-surface border border-border/70 text-muted hover:text-foreground transition-colors active:scale-95"
             title="Share question"
           >
             {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4" />}
@@ -401,7 +422,7 @@ export default function QuestionThread({
             <button
               type="button"
               onClick={handleDeleteQuestion}
-              className="p-2 rounded-xl bg-destructive/10 hover:bg-destructive/20 text-destructive transition-all active:scale-95"
+              className="p-2 rounded-xl bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors active:scale-95"
               title={canModerate && !isAuthor ? "Delete as admin" : "Delete question"}
             >
               <Trash2 className="w-4 h-4" />
@@ -459,7 +480,7 @@ export default function QuestionThread({
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 shadow-2xs">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
                     Open Doubt
                   </span>
                 )}
@@ -494,7 +515,7 @@ export default function QuestionThread({
                     href={data.resource_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-primary bg-primary/10 hover:bg-primary/15 border border-primary/25 hover:border-primary/40 transition-all group shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-primary bg-primary/10 hover:bg-primary/15 border border-primary/25 hover:border-primary/40 transition-colors group shadow-2xs"
                     title="Open referenced notes/PPT in new tab"
                   >
                     <FileText className="w-3.5 h-3.5" />
@@ -534,7 +555,7 @@ export default function QuestionThread({
                         alt={`Question attachment ${i + 1}`}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-semibold backdrop-blur-xs">
+                      <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-semibold">
                         <Eye className="w-4 h-4" />
                         <span>Expand View</span>
                       </div>
@@ -557,7 +578,7 @@ export default function QuestionThread({
                   <button
                     type="button"
                     onClick={handleResolveToggle}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors active:scale-95 ${
                       isResolved
                         ? "bg-surface hover:bg-surface-hover text-muted border border-border"
                         : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs"
@@ -614,7 +635,7 @@ export default function QuestionThread({
                   <button
                     type="button"
                     onClick={() => setAnswerSort("top")}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
+                    className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
                       answerSort === "top"
                         ? "bg-card text-foreground shadow-xs font-bold"
                         : "text-muted hover:text-foreground"
@@ -625,7 +646,7 @@ export default function QuestionThread({
                   <button
                     type="button"
                     onClick={() => setAnswerSort("newest")}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
+                    className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
                       answerSort === "newest"
                         ? "bg-card text-foreground shadow-xs font-bold"
                         : "text-muted hover:text-foreground"
@@ -676,5 +697,6 @@ export default function QuestionThread({
         onClose={() => setPreviewImageIndex(null)}
       />
     </div>
+    </>
   );
 }

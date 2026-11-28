@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AppLink from "@/components/ui/AppLink";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase/auth";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import {
   AlgorithmProgress,
   SavedGrid,
@@ -24,12 +23,13 @@ import {
   Skeleton,
   PageShell,
 } from "@/components/ui";
-import { Map } from "lucide-react";
+import { Map as MapIcon } from "lucide-react";
 
 export function ProgressClient() {
   const { fadeUp, stagger } = useVizMotion();
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, authResolved } = useNavUserSession();
+  const signedIn = Boolean(user);
+  const [loading, setLoading] = useState(false);
   const [grids, setGrids] = useState<SavedGrid[]>([]);
   const [progress, setProgress] = useState<AlgorithmProgress[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -52,21 +52,23 @@ export function ProgressClient() {
   }, []);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (user) => {
-      setSignedIn(!!user);
-      if (!user) {
-        setGrids([]);
-        setProgress([]);
-        setError(null);
-        setLoading(false);
-        return;
-      }
-      await loadForUser();
+    if (!authResolved || !user) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void loadForUser();
     });
-  }, [loadForUser]);
+    return () => {
+      cancelled = true;
+    };
+  }, [authResolved, user, loadForUser]);
 
-  const completedIds = new Set(
-    progress.filter((p) => p.completed).map((p) => p.algorithmId),
+  const progressById = useMemo(
+    () => new Map(progress.map((p) => [p.algorithmId, p])),
+    [progress],
+  );
+  const doneCount = useMemo(
+    () => progress.filter((p) => p.completed).length,
+    [progress],
   );
 
   const handleDelete = async (id: string) => {
@@ -74,8 +76,8 @@ export function ProgressClient() {
     setGrids((prev) => prev.filter((g) => g.id !== id));
   };
 
-  const doneCount = completedIds.size;
-  const showLoading = signedIn === null || loading;
+  const showLoading = !authResolved || loading;
+  const visibleGrids = signedIn ? grids : [];
 
   return (
     <PageShell>
@@ -110,14 +112,12 @@ export function ProgressClient() {
         </div>
       )}
 
-      {!showLoading && signedIn === false && (
+      {!showLoading && !signedIn && (
         <EmptyState
           className="max-w-xl"
           title="Sign in to keep your runs"
           description="Completions and saved mazes stay on your account across devices."
-          action={
-            <ButtonLink href="/login">Sign in</ButtonLink>
-          }
+          action={<ButtonLink href="/login">Sign in</ButtonLink>}
         />
       )}
 
@@ -142,16 +142,16 @@ export function ProgressClient() {
             />
             <div className="h-1 bg-border rounded-full overflow-hidden mb-4">
               <div
-                className="h-full bg-foreground transition-[width] duration-500"
+                className="h-full w-full bg-foreground origin-left transition-transform duration-500"
                 style={{
-                  width: `${(doneCount / ALGORITHMS.length) * 100}%`,
+                  transform: `scaleX(${doneCount / ALGORITHMS.length})`,
                 }}
               />
             </div>
             <ul className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card">
               {ALGORITHMS.map((algo) => {
-                const done = completedIds.has(algo.id);
-                const record = progress.find((p) => p.algorithmId === algo.id);
+                const record = progressById.get(algo.id);
+                const done = Boolean(record?.completed);
                 return (
                   <li key={algo.id}>
                     <AppLink
@@ -180,9 +180,9 @@ export function ProgressClient() {
 
           <section>
             <SectionHeader className="mb-3" title="Saved mazes" />
-            {grids.length === 0 ? (
+            {visibleGrids.length === 0 ? (
               <EmptyState
-                icon={<Map className="w-6 h-6" />}
+                icon={<MapIcon className="w-6 h-6" />}
                 title="No mazes yet"
                 description="On any pathfinding page, press Save maze after you like the walls."
                 action={
@@ -193,7 +193,7 @@ export function ProgressClient() {
               />
             ) : (
               <ul className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card">
-                {grids.map((grid) => (
+                {visibleGrids.map((grid) => (
                   <li
                     key={grid.id}
                     className="flex flex-wrap items-center justify-between gap-3 py-3.5 px-4"
@@ -214,7 +214,7 @@ export function ProgressClient() {
                       >
                         Open in A*
                       </ButtonLink>
-                      <GhostAction onClick={() => handleDelete(grid.id)}>
+                      <GhostAction onClick={() => void handleDelete(grid.id)}>
                         Delete
                       </GhostAction>
                     </div>

@@ -1,30 +1,18 @@
-export type PlannerSubTask = {
-  id: string;
-  text: string;
-  done: boolean;
+import type {
+  PlanData,
+  SubTask,
+  Task,
+  TaskCategory,
+  TaskStatus,
+} from "./types";
+
+export type {
+  SubTask as PlannerSubTask,
+  TaskCategory as PlannerTaskCategory,
+  TaskStatus as PlannerTaskStatus,
+  Task as PlannerTask,
+  PlanData,
 };
-
-export type PlannerTaskCategory =
-  | "Revision"
-  | "Exam Prep"
-  | "Assignment"
-  | "Project"
-  | "General";
-
-export type PlannerTaskStatus = "todo" | "in-progress" | "done";
-
-export type PlannerTask = {
-  id: string;
-  text: string;
-  done: boolean;
-  subtasks: PlannerSubTask[];
-  category?: PlannerTaskCategory;
-  status?: PlannerTaskStatus;
-  isRecurring?: boolean;
-  recurringDays?: number[];
-};
-
-export type PlanData = Record<string, PlannerTask[]>;
 
 function isoDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -42,8 +30,7 @@ export function toggleTaskRecurring(
 ): { plan: PlanData; propagated: boolean } {
   const updatedDateTasks = (plan[date] || []).map((t) => {
     if (t.id === taskId) {
-      const nextRecurring = !t.isRecurring;
-      return { ...t, isRecurring: nextRecurring };
+      return { ...t, isRecurring: !t.isRecurring };
     }
     return t;
   });

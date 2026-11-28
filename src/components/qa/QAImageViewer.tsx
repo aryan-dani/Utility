@@ -38,31 +38,28 @@ export default function QAImageViewer({
   const containerRef = useRef<HTMLDivElement>(null);
   const motionSafe = useMotionSafe();
 
-  const [prevOpen, setPrevOpen] = useState(open);
-  const [prevInitialIndex, setPrevInitialIndex] = useState(initialIndex);
-
-  if (open !== prevOpen || initialIndex !== prevInitialIndex) {
-    setPrevOpen(open);
-    setPrevInitialIndex(initialIndex);
-    if (open) {
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
       setCurrentIndex(initialIndex);
       setScale(1);
-    }
-  }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, initialIndex]);
 
   const handleNext = useCallback(() => {
-    if (currentIndex < images.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
-      setScale(1);
-    }
-  }, [currentIndex, images.length]);
+    setCurrentIndex((prev) => (prev < images.length - 1 ? prev + 1 : prev));
+    setScale(1);
+  }, [images.length]);
 
   const handlePrev = useCallback(() => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-      setScale(1);
-    }
-  }, [currentIndex]);
+    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : prev));
+    setScale(1);
+  }, []);
 
   const handleZoomIn = () => {
     setScale((prev) => Math.min(prev + 0.3, 3.5));
@@ -97,7 +94,6 @@ export default function QAImageViewer({
         setTimeout(() => setCopied(false), 2000);
         notify.success("Image URL copied!");
       } else {
-        // Data URL - fetch blob and write to clipboard
         const res = await fetch(src);
         const blob = await res.blob();
         await navigator.clipboard.write([
@@ -112,7 +108,6 @@ export default function QAImageViewer({
     }
   };
 
-  // Keyboard navigation
   useEffect(() => {
     if (!open) return;
     function handleKeyDown(e: KeyboardEvent) {
@@ -142,168 +137,172 @@ export default function QAImageViewer({
   return createPortal(
     <AnimatePresence>
       {isVisible && currentImage && (
-      <div
-        key="qa-image-viewer"
-        ref={containerRef}
-        className="fixed inset-0 z-[10000] flex flex-col bg-black/95 backdrop-blur-2xl select-none"
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Top bar controls */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-white/10 bg-black/40 backdrop-blur-md z-10 shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-white/70 tracking-wide font-mono">
-              {currentIndex + 1} / {images.length}
-            </span>
-            {scale !== 1 && (
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/80">
-                {Math.round(scale * 100)}%
-              </span>
-            )}
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={handleZoomOut}
-              className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
-              title="Zoom out (-)"
-              aria-label="Zoom out"
-            >
-              <ZoomOut className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleResetZoom}
-              className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
-              title="Reset zoom (0)"
-              aria-label="Reset zoom"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleZoomIn}
-              className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
-              title="Zoom in (+)"
-              aria-label="Zoom in"
-            >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-
-            <div className="w-px h-5 bg-white/15 mx-1" />
-
-            <button
-              onClick={handleCopy}
-              className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
-              title="Copy image or URL"
-              aria-label="Copy image"
-            >
-              {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={handleDownload}
-              className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
-              title="Download image"
-              aria-label="Download image"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-
-            <div className="w-px h-5 bg-white/15 mx-1" />
-
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all"
-              title="Close (Esc)"
-              aria-label="Close image viewer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Center viewport */}
         <div
-          className="flex-1 relative flex items-center justify-center overflow-hidden p-4 sm:p-8 cursor-grab active:cursor-grabbing"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
-          }}
+          key="qa-image-viewer"
+          ref={containerRef}
+          className="fixed inset-0 z-[10000] flex flex-col bg-black/95 select-none"
+          role="dialog"
+          aria-modal="true"
         >
-          {/* Previous image arrow */}
-          {images.length > 1 && currentIndex > 0 && (
-            <button
-              onClick={handlePrev}
-              className="absolute left-4 z-20 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-md transition-all shadow-lg hover:scale-105 active:scale-95"
-              title="Previous image (←)"
-              aria-label="Previous image"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          )}
+          {/* Top bar controls */}
+          <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-white/10 bg-black/60 z-10 shrink-0">
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-semibold text-white/70 tracking-wide font-mono">
+                {currentIndex + 1} / {images.length}
+              </span>
+              {scale !== 1 && (
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/80">
+                  {Math.round(scale * 100)}%
+                </span>
+              )}
+            </div>
 
-          {/* Next image arrow */}
-          {images.length > 1 && currentIndex < images.length - 1 && (
-            <button
-              onClick={handleNext}
-              className="absolute right-4 z-20 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white backdrop-blur-md transition-all shadow-lg hover:scale-105 active:scale-95"
-              title="Next image (→)"
-              aria-label="Next image"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          )}
-
-          {/* Main draggable / zoomable image */}
-          <motion.div
-            key={currentIndex}
-            drag={scale > 1}
-            dragConstraints={containerRef}
-            dragElastic={0.1}
-            initial={{ opacity: 0, scale: motionSafe.reduce ? 1 : 0.96 }}
-            animate={{ opacity: 1, scale }}
-            exit={{ opacity: 0, scale: motionSafe.reduce ? 1 : 0.96 }}
-            transition={{
-              duration: motionSafe.duration,
-              ease: motionSafe.ease,
-            }}
-            className="flex items-center justify-center max-w-full max-h-full"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={currentImage}
-              alt={`Attachment ${currentIndex + 1}`}
-              className="max-h-[82vh] max-w-[90vw] object-contain rounded-xl shadow-2xl pointer-events-none select-none"
-              draggable={false}
-            />
-          </motion.div>
-        </div>
-
-        {/* Bottom thumbnail strip if multi-image */}
-        {images.length > 1 && (
-          <div className="flex items-center justify-center gap-2 p-3 bg-black/40 border-t border-white/10 backdrop-blur-md shrink-0">
-            {images.map((src, idx) => (
+            <div className="flex items-center gap-1.5">
               <button
-                key={idx}
-                onClick={() => {
-                  setCurrentIndex(idx);
-                  setScale(1);
-                }}
-                className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 transition-all ${
-                  idx === currentIndex
-                    ? "border-white scale-105 shadow-md"
-                    : "border-white/20 opacity-50 hover:opacity-100"
-                }`}
+                type="button"
+                onClick={handleZoomOut}
+                className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-colors"
+                title="Zoom out (-)"
+                aria-label="Zoom out"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={src}
-                  alt={`Thumbnail ${idx + 1}`}
-                  className="w-full h-full object-cover"
-                />
+                <ZoomOut className="w-4 h-4" />
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={handleResetZoom}
+                className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-colors"
+                title="Reset zoom (0)"
+                aria-label="Reset zoom"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleZoomIn}
+                className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-colors"
+                title="Zoom in (+)"
+                aria-label="Zoom in"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+
+              <div className="w-px h-5 bg-white/15 mx-1" />
+
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-colors"
+                title="Copy image or URL"
+                aria-label="Copy image"
+              >
+                {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="p-2 rounded-xl text-white/70 hover:text-white hover:bg-white/10 active:scale-95 transition-colors"
+                title="Download image"
+                aria-label="Download image"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+
+              <div className="w-px h-5 bg-white/15 mx-1" />
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-colors"
+                title="Close (Esc)"
+                aria-label="Close image viewer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        )}
-      </div>
+
+          {/* Center viewport */}
+          <div
+            className="flex-1 relative flex items-center justify-center overflow-hidden p-4 sm:p-8 cursor-grab active:cursor-grabbing"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
+          >
+            {images.length > 1 && currentIndex > 0 && (
+              <button
+                type="button"
+                onClick={handlePrev}
+                className="absolute left-4 z-20 p-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors shadow-lg hover:scale-105 active:scale-95"
+                title="Previous image (←)"
+                aria-label="Previous image"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+
+            {images.length > 1 && currentIndex < images.length - 1 && (
+              <button
+                type="button"
+                onClick={handleNext}
+                className="absolute right-4 z-20 p-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors shadow-lg hover:scale-105 active:scale-95"
+                title="Next image (→)"
+                aria-label="Next image"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+
+            <motion.div
+              key={currentIndex}
+              drag={scale > 1}
+              dragConstraints={containerRef}
+              dragElastic={0.1}
+              initial={{ opacity: 0, scale: motionSafe.reduce ? 1 : 0.96 }}
+              animate={{ opacity: 1, scale }}
+              exit={{ opacity: 0, scale: motionSafe.reduce ? 1 : 0.96 }}
+              transition={{
+                duration: motionSafe.duration,
+                ease: motionSafe.ease,
+              }}
+              className="flex items-center justify-center max-w-full max-h-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={currentImage}
+                alt={`Attachment ${currentIndex + 1}`}
+                className="max-h-[82vh] max-w-[90vw] object-contain rounded-xl shadow-2xl pointer-events-none select-none"
+                draggable={false}
+              />
+            </motion.div>
+          </div>
+
+          {images.length > 1 && (
+            <div className="flex items-center justify-center gap-2 p-3 bg-black/60 border-t border-white/10 shrink-0">
+              {images.map((src, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setCurrentIndex(idx);
+                    setScale(1);
+                  }}
+                  className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 transition-opacity ${
+                    idx === currentIndex
+                      ? "border-white scale-105 shadow-md"
+                      : "border-white/20 opacity-50 hover:opacity-100"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={src}
+                    alt={`Thumbnail ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </AnimatePresence>,
     document.body,

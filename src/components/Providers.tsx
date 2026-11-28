@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LazyMotion, domMax } from "framer-motion";
 import { ThemeProvider, useTheme } from "next-themes";
 import dynamic from "next/dynamic";
@@ -18,9 +18,18 @@ const PwaUpdater = dynamic(() => import("./pwa/PwaUpdater"), { ssr: false });
 function CommandPaletteHost() {
   const open = useAcademicStore((s) => s.isCommandPaletteOpen);
   const [ready, setReady] = useState(false);
-  if (open && !ready) {
-    setReady(true);
-  }
+
+  useEffect(() => {
+    if (!open || ready) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, ready]);
+
   if (!ready) return null;
   return <CommandPalette />;
 }

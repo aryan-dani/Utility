@@ -26,7 +26,7 @@ import {
   BRANCH_OPTIONS,
   SEMESTER_OPTIONS,
 } from "@/lib/academic/scope";
-import { Button, Card, Input, Select } from "@/components/ui";
+import { Button, Card, Input, Modal, Select } from "@/components/ui";
 import { notify } from "@/lib/toast";
 
 type DriveItem = {
@@ -103,6 +103,7 @@ export function AdminDriveUploader({
   const [listError, setListError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [confirmOverwriteName, setConfirmOverwriteName] = useState<string | null>(null);
 
   const subjectKey = `${branch}:${semester}`;
   const subjectOptions = useMemo<SubjectOption[]>(() => {
@@ -257,15 +258,9 @@ export function AdminDriveUploader({
       });
       const sessionJson = await sessionRes.json();
       if (sessionRes.status === 409 && sessionJson.code === "exists") {
-        const ok = window.confirm(
-          `${sessionJson.remoteName} already exists in Drive. Replace it?`,
-        );
-        if (ok) {
-          setUploading(false);
-          await startUpload(true);
-          return;
-        }
-        throw new Error("Upload cancelled — file already exists.");
+        setConfirmOverwriteName(String(sessionJson.remoteName || file.name));
+        setUploading(false);
+        return;
       }
       if (!sessionRes.ok) {
         throw new Error(sessionJson.error || "Could not start upload");
@@ -311,6 +306,43 @@ export function AdminDriveUploader({
 
   return (
     <div className="flex flex-col gap-6">
+      <Modal
+        open={confirmOverwriteName !== null}
+        onClose={() => {
+          setConfirmOverwriteName(null);
+          setStatus("Upload cancelled — file already exists.");
+        }}
+        size="sm"
+        title="Replace existing file?"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted leading-relaxed">
+            <strong>{confirmOverwriteName}</strong> already exists in Drive. Replace it?
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setConfirmOverwriteName(null);
+                setStatus("Upload cancelled — file already exists.");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                setConfirmOverwriteName(null);
+                void startUpload(true);
+              }}
+            >
+              Replace
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <Card className="rounded-2xl" padding="lg">
         <div className="flex items-center gap-3 mb-2">
           <div className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center">

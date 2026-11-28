@@ -321,7 +321,6 @@ a, button {
     color var(--dur-fast) var(--ease-out-premium),
     background-color var(--dur-fast) var(--ease-out-premium),
     border-color var(--dur-fast) var(--ease-out-premium),
-    box-shadow var(--dur-fast) var(--ease-out-premium),
     opacity var(--dur-fast) var(--ease-out-premium),
     transform var(--dur-instant) var(--ease-out-premium);
 }
@@ -419,13 +418,13 @@ body.focus-mode-active [data-app-tabbar] {
   }
 }
 
-/* Shimmer loading skeleton — visible sweep so loaders never look frozen */
-@keyframes shimmer {
+/* Shimmer loading skeleton — GPU-composited translate3d sweep (zero repaint) */
+@keyframes shimmerSweep {
   0% {
-    background-position: 200% 0;
+    transform: translate3d(-100%, 0, 0);
   }
   100% {
-    background-position: -200% 0;
+    transform: translate3d(100%, 0, 0);
   }
 }
 
@@ -444,41 +443,43 @@ body.focus-mode-active [data-app-tabbar] {
   overflow: hidden;
   isolation: isolate;
   background-color: rgb(var(--surface));
-  background-image: linear-gradient(
-    105deg,
-    transparent 0%,
-    transparent 35%,
-    rgb(var(--foreground) / 0.08) 50%,
-    transparent 65%,
-    transparent 100%
-  );
-  background-size: 220% 100%;
-  background-repeat: no-repeat;
-  animation: shimmer 1.35s ease-in-out infinite;
-  will-change: background-position;
 }
 
-.dark .skeleton {
-  background-image: linear-gradient(
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
     105deg,
-    transparent 0%,
-    transparent 35%,
+    transparent 15%,
+    rgb(var(--foreground) / 0.08) 50%,
+    transparent 85%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: shimmerSweep 1.35s ease-in-out infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.dark .skeleton::after {
+  background: linear-gradient(
+    105deg,
+    transparent 15%,
     rgb(var(--foreground) / 0.14) 50%,
-    transparent 65%,
-    transparent 100%
+    transparent 85%
   );
 }
 
 /* Staggered rows feel alive without looking chaotic */
-.skeleton-stack > .skeleton:nth-child(1) { animation-delay: 0ms; }
-.skeleton-stack > .skeleton:nth-child(2) { animation-delay: 80ms; }
-.skeleton-stack > .skeleton:nth-child(3) { animation-delay: 160ms; }
-.skeleton-stack > .skeleton:nth-child(4) { animation-delay: 240ms; }
-.skeleton-stack > .skeleton:nth-child(5) { animation-delay: 320ms; }
-.skeleton-stack > .skeleton:nth-child(6) { animation-delay: 400ms; }
-.skeleton-stack > .skeleton:nth-child(7) { animation-delay: 480ms; }
-.skeleton-stack > .skeleton:nth-child(8) { animation-delay: 560ms; }
-.skeleton-stack > .skeleton:nth-child(n + 9) { animation-delay: 640ms; }
+.skeleton-stack > .skeleton:nth-child(1)::after { animation-delay: 0ms; }
+.skeleton-stack > .skeleton:nth-child(2)::after { animation-delay: 80ms; }
+.skeleton-stack > .skeleton:nth-child(3)::after { animation-delay: 160ms; }
+.skeleton-stack > .skeleton:nth-child(4)::after { animation-delay: 240ms; }
+.skeleton-stack > .skeleton:nth-child(5)::after { animation-delay: 320ms; }
+.skeleton-stack > .skeleton:nth-child(6)::after { animation-delay: 400ms; }
+.skeleton-stack > .skeleton:nth-child(7)::after { animation-delay: 480ms; }
+.skeleton-stack > .skeleton:nth-child(8)::after { animation-delay: 560ms; }
+.skeleton-stack > .skeleton:nth-child(n + 9)::after { animation-delay: 640ms; }
 
 /* Compact spinner used in overlays / suspense */
 .loading-orb {
@@ -538,6 +539,26 @@ body.focus-mode-active [data-app-tabbar] {
   contain-intrinsic-size: 1px 150px;
 }
 
+/* Smooth collapsible accordion using CSS grid tracks (no JS height measurement) */
+.accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-base) var(--ease-out-premium),
+    opacity var(--dur-base) var(--ease-out-premium);
+}
+
+.accordion-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.accordion-grid > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
 /* Reduced Motion media queries */
 @media (prefers-reduced-motion: reduce) {
   *:not(.animate-spin):not(.animate-pulse):not(.skeleton):not(.loading-orb) {
@@ -553,10 +574,13 @@ body.focus-mode-active [data-app-tabbar] {
 
   /* Keep a gentle opacity pulse so loaders still feel alive */
   .skeleton {
-    background-image: none !important;
     animation: skeletonPulse 1.4s ease-in-out infinite !important;
     animation-duration: 1.4s !important;
     animation-iteration-count: infinite !important;
+  }
+
+  .skeleton::after {
+    display: none !important;
   }
 
   .loading-orb {

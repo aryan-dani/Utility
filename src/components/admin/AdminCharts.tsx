@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { HighlightText as UiHighlightText } from "@/components/ui/HighlightText";
 import { cn } from "@/lib/cn";
 
 export function formatCompact(n: number): string {
@@ -64,8 +65,8 @@ export function RankBars({
                 ) : null}
                 <div className="mt-2 h-1.5 rounded-full bg-surface overflow-hidden border border-border/60">
                   <div
-                    className="h-full rounded-full bg-foreground/80 transition-[width] duration-500 ease-out"
-                    style={{ width: `${width}%` }}
+                    className="h-full w-full rounded-full bg-foreground/80 origin-left transition-transform duration-500 ease-out"
+                    style={{ transform: `scaleX(${Math.max(0, Math.min(1, width / 100))})` }}
                   />
                 </div>
               </div>
@@ -103,8 +104,8 @@ export function ShareBars({
             </div>
             <div className="h-2 rounded-full bg-surface overflow-hidden border border-border/50">
               <div
-                className="h-full rounded-full bg-foreground transition-[width] duration-500 ease-out"
-                style={{ width: `${share}%` }}
+                className="h-full w-full rounded-full bg-foreground origin-left transition-transform duration-500 ease-out"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, share / 100))})` }}
               />
             </div>
           </li>
@@ -287,24 +288,12 @@ export function HighlightText({
   query: string;
   className?: string;
 }) {
-  const q = query.trim();
-  if (!q || !text) {
-    return <span className={className}>{text}</span>;
-  }
-  const escaped = q.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
-  const parts = text.split(new RegExp(`(${escaped})`, "i"));
-  const qLower = q.toLowerCase();
   return (
-    <span className={className}>
-      {parts.map((part, i) =>
-        part.toLowerCase() === qLower ? (
-          <mark key={i} className="search-hit">
-            {part}
-          </mark>
-        ) : (
-          <span key={i}>{part}</span>
-        ),
-      )}
-    </span>
+    <UiHighlightText
+      text={text}
+      query={query}
+      className={className}
+      markClassName="search-hit"
+    />
   );
 }

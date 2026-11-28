@@ -97,51 +97,67 @@ async function writeResourceOpens(
 ) {
   const db = adminDb();
   const nowIso = new Date().toISOString();
-  let totalOpenIncrements = 0;
-
+  const aggregated = new Map<
+    string,
+    { id: string; count: number; title: string; subject: string }
+  >();
   for (const open of opens) {
     const resourceId = truncate(open.id, 128);
     if (!resourceId) continue;
     const count = Math.floor(open.count);
     const title = truncate(open.title || "", 200);
     const subject = truncate(open.subject || "", 120);
-    const usageId = `${userId}_${resourceId}`;
-    const usageRef = db.collection("resource_usage").doc(usageId);
-    const totalsRef = db.collection("resource_totals").doc(resourceId);
-
-    await db.runTransaction(async (tx) => {
-      const usageSnap = await tx.get(usageRef);
-      const isNew = !usageSnap.exists;
-
-      tx.set(
-        usageRef,
-        {
-          user_id: userId,
-          resource_id: resourceId,
-          count: FieldValue.increment(count),
-          lastOpenedAt: nowIso,
-          ...(title ? { title } : {}),
-          ...(subject ? { subject } : {}),
-        },
-        { merge: true },
-      );
-
-      tx.set(
-        totalsRef,
-        {
-          resource_id: resourceId,
-          opens: FieldValue.increment(count),
-          lastOpenedAt: nowIso,
-          ...(title ? { title } : {}),
-          ...(subject ? { subject } : {}),
-          ...(isNew ? { uniqueOpeners: FieldValue.increment(1) } : {}),
-        },
-        { merge: true },
-      );
-    });
-
-    totalOpenIncrements += count;
+    const prev = aggregated.get(resourceId);
+    if (prev) {
+      prev.count += count;
+      if (title) prev.title = title;
+      if (subject) prev.subject = subject;
+    } else {
+      aggregated.set(resourceId, { id: resourceId, count, title, subject });
+    }
   }
+
+  let totalOpenIncrements = 0;
+  await Promise.all(
+    Array.from(aggregated.values()).map(async ({ id: resourceId, count, title, subject }) => {
+      const usageId = `${userId}_${resourceId}`;
+      const usageRef = db.collection("resource_usage").doc(usageId);
+      const totalsRef = db.collection("resource_totals").doc(resourceId);
+
+      await db.runTransaction(async (tx) => {
+        const usageSnap = await tx.get(usageRef);
+        const isNew = !usageSnap.exists;
+
+        tx.set(
+          usageRef,
+          {
+            user_id: userId,
+            resource_id: resourceId,
+            count: FieldValue.increment(count),
+            lastOpenedAt: nowIso,
+            ...(title ? { title } : {}),
+            ...(subject ? { subject } : {}),
+          },
+          { merge: true },
+        );
+
+        tx.set(
+          totalsRef,
+          {
+            resource_id: resourceId,
+            opens: FieldValue.increment(count),
+            lastOpenedAt: nowIso,
+            ...(title ? { title } : {}),
+            ...(subject ? { subject } : {}),
+            ...(isNew ? { uniqueOpeners: FieldValue.increment(1) } : {}),
+          },
+          { merge: true },
+        );
+      });
+
+      totalOpenIncrements += count;
+    }),
+  );
 
   if (totalOpenIncrements <= 0) return;
 

@@ -5,7 +5,6 @@ import { z } from "zod";
 import { getDb } from "../../db/client.js";
 import { qaAnswers, qaQuestions, qaSaved, qaVotes } from "../../db/schema.js";
 import { isAdminAccount } from "../../lib/env.js";
-import { checkRateLimit } from "../../lib/rateLimit.js";
 import {
   ANSWER_BODY_MAX,
   ATTACHMENT_MAX,
@@ -18,7 +17,8 @@ import {
   voteTransition,
   type VoteValue,
 } from "../../lib/qa.js";
-import { clientIp, requireUser, type AppVars } from "../middleware/auth.js";
+import { requireUser, type AppVars } from "../middleware/auth.js";
+import { rateOr429 } from "../middleware/rateLimit.js";
 
 /**
  * Doubt board on the home server. Mounted at /v1/qa. Response shapes match the
@@ -26,13 +26,6 @@ import { clientIp, requireUser, type AppVars } from "../middleware/auth.js";
  */
 export const qaRoutes = new Hono<AppVars>();
 qaRoutes.use("*", requireUser);
-
-function limitOr429(c: Context<AppVars>, bucket: string, limit: number) {
-  const uid = c.get("user").uid;
-  const r = checkRateLimit(`${bucket}:${uid}:${clientIp(c)}`, limit, 60_000);
-  if (r.ok) return null;
-  return c.json({ error: "Rate limit exceeded" }, 429, { "Retry-After": String(r.retryAfterSec) });
-}
 
 const SAFE_RASTER_DATA_IMAGE_RE =
   /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i;
@@ -156,7 +149,7 @@ qaRoutes.get("/questions", async (c) => {
 });
 
 qaRoutes.post("/questions", async (c) => {
-  const limited = limitOr429(c, "qa-question-create", 10);
+  const limited = rateOr429(c, "qa-question-create", 10);
   if (limited) return limited;
   const user = c.get("user");
   const parsed = createSchema.safeParse(await readJson(c));
@@ -252,20 +245,29 @@ qaRoutes.patch("/questions/:id", async (c) => {
     if (!answer || answer.questionId !== id) {
       return c.json({ error: "Invalid answer ID" }, 400);
     }
-    if (row.acceptedAnswerId && row.acceptedAnswerId !== acceptedId) {
-      await db.update(qaAnswers).set({ isAccepted: false }).where(eq(qaAnswers.id, row.acceptedAnswerId));
-    }
-    await db.update(qaAnswers).set({ isAccepted: true }).where(eq(qaAnswers.id, acceptedId));
     updates.acceptedAnswerId = acceptedId;
     updates.status = "resolved";
+    const ops: Array<Promise<unknown>> = [
+      db.update(qaAnswers).set({ isAccepted: true }).where(eq(qaAnswers.id, acceptedId)),
+      db.update(qaQuestions).set(updates).where(eq(qaQuestions.id, id)),
+    ];
+    if (row.acceptedAnswerId && row.acceptedAnswerId !== acceptedId) {
+      ops.push(
+        db
+          .update(qaAnswers)
+          .set({ isAccepted: false })
+          .where(eq(qaAnswers.id, row.acceptedAnswerId)),
+      );
+    }
+    await Promise.all(ops);
+  } else {
+    await db.update(qaQuestions).set(updates).where(eq(qaQuestions.id, id));
   }
-
-  await db.update(qaQuestions).set(updates).where(eq(qaQuestions.id, id));
   return c.json({ success: true });
 });
 
 qaRoutes.delete("/questions/:id", async (c) => {
-  const limited = limitOr429(c, "qa-question-delete", 10);
+  const limited = rateOr429(c, "qa-question-delete", 10);
   if (limited) return limited;
   const user = c.get("user");
   const id = c.req.param("id");
@@ -299,7 +301,7 @@ qaRoutes.delete("/questions/:id", async (c) => {
 // ─── Answers ─────────────────────────────────────────────────────────────────
 
 qaRoutes.post("/questions/:id/answers", async (c) => {
-  const limited = limitOr429(c, "qa-answer-create", 20);
+  const limited = rateOr429(c, "qa-answer-create", 20);
   if (limited) return limited;
   const user = c.get("user");
   const questionId = c.req.param("id");
@@ -307,37 +309,42 @@ qaRoutes.post("/questions/:id/answers", async (c) => {
   if (!parsed.success) return c.json({ error: "Invalid answer payload" }, 400);
   const db = getDb();
 
-  const [question] = await db
-    .select({ id: qaQuestions.id })
-    .from(qaQuestions)
-    .where(eq(qaQuestions.id, questionId))
-    .limit(1);
+  const [[question], author] = await Promise.all([
+    db
+      .select({ id: qaQuestions.id })
+      .from(qaQuestions)
+      .where(eq(qaQuestions.id, questionId))
+      .limit(1),
+    resolveAuthor(db, user.uid, user.email),
+  ]);
   if (!question) return c.json({ error: "Question not found" }, 404);
 
-  const author = await resolveAuthor(db, user.uid, user.email);
   const id = randomUUID();
-  await db.insert(qaAnswers).values({
-    id,
-    questionId,
-    userId: user.uid,
-    authorName: author.name,
-    authorPhotoUrl: author.photoUrl,
-    body: parsed.data.body.slice(0, ANSWER_BODY_MAX),
-    attachments: parsed.data.attachments ?? [],
-  });
-  await db
-    .update(qaQuestions)
-    .set({
-      answerCount: sql`${qaQuestions.answerCount} + 1`,
-      lastActivityAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(qaQuestions.id, questionId));
+  const now = new Date();
+  await Promise.all([
+    db.insert(qaAnswers).values({
+      id,
+      questionId,
+      userId: user.uid,
+      authorName: author.name,
+      authorPhotoUrl: author.photoUrl,
+      body: parsed.data.body.slice(0, ANSWER_BODY_MAX),
+      attachments: parsed.data.attachments ?? [],
+    }),
+    db
+      .update(qaQuestions)
+      .set({
+        answerCount: sql`${qaQuestions.answerCount} + 1`,
+        lastActivityAt: now,
+        updatedAt: now,
+      })
+      .where(eq(qaQuestions.id, questionId)),
+  ]);
   return c.json({ success: true, id });
 });
 
 qaRoutes.delete("/answers/:id", async (c) => {
-  const limited = limitOr429(c, "qa-answer-delete", 10);
+  const limited = rateOr429(c, "qa-answer-delete", 10);
   if (limited) return limited;
   const user = c.get("user");
   const id = c.req.param("id");
@@ -376,7 +383,7 @@ qaRoutes.delete("/answers/:id", async (c) => {
 // ─── Votes and bookmarks ─────────────────────────────────────────────────────
 
 qaRoutes.post("/vote", async (c) => {
-  const limited = limitOr429(c, "qa-vote", 60);
+  const limited = rateOr429(c, "qa-vote", 60);
   if (limited) return limited;
   const uid = c.get("user").uid;
   const parsed = voteSchema.safeParse(await readJson(c));
@@ -428,7 +435,7 @@ qaRoutes.post("/vote", async (c) => {
 });
 
 qaRoutes.post("/save", async (c) => {
-  const limited = limitOr429(c, "qa-save", 30);
+  const limited = rateOr429(c, "qa-save", 30);
   if (limited) return limited;
   const uid = c.get("user").uid;
   const parsed = saveSchema.safeParse(await readJson(c));

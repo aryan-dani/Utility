@@ -10,7 +10,7 @@ import {
 } from "firebase/auth";
 import { m as motion } from "framer-motion";
 import { sanitizeRedirectTo } from "@/lib/workspace";
-import { MOTION, useMotionSafe } from "@/lib/motion";
+import { MOTION } from "@/lib/motion";
 import {
   signInWithPopupOrRedirect,
   rememberRedirectTo,
@@ -27,7 +27,6 @@ import { describeError } from "@/lib/errors";
 import { PageHeader } from "@/components/ui";
 
 function SignupContent() {
-  const motionSafe = useMotionSafe();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -146,26 +145,13 @@ function SignupContent() {
 
   return (
     <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 overflow-hidden">
-      {/* Ambient background animations */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none -z-20">
-        <motion.div
-          animate={
-            !motionSafe.reduce
-              ? { x: [0, 40, -20, 0], y: [0, -30, 40, 0] }
-              : undefined
-          }
-          transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
-          className="absolute top-[20%] left-[10%] w-[35vw] h-[35vw] rounded-full bg-accent/5 blur-[80px]"
-        />
-        <motion.div
-          animate={
-            !motionSafe.reduce
-              ? { x: [0, -40, 20, 0], y: [0, 30, -40, 0] }
-              : undefined
-          }
-          transition={{ duration: 18, repeat: Infinity, ease: "linear", delay: 1 }}
-          className="absolute bottom-[20%] right-[10%] w-[30vw] h-[30vw] rounded-full bg-foreground/[0.03] blur-[80px]"
-        />
+      {/* Pre-softened radial ambient backdrop — zero runtime 80px filter blur */}
+      <div
+        className="absolute inset-0 overflow-hidden pointer-events-none -z-20"
+        aria-hidden
+      >
+        <div className="absolute top-[12%] left-[5%] w-[42vw] h-[42vw] rounded-full bg-[radial-gradient(circle,rgb(var(--accent)/0.08)_0%,transparent_70%)]" />
+        <div className="absolute bottom-[12%] right-[5%] w-[36vw] h-[36vw] rounded-full bg-[radial-gradient(circle,rgb(var(--foreground)/0.04)_0%,transparent_70%)]" />
       </div>
       <div className="noise-overlay opacity-30" />
 
@@ -272,7 +258,7 @@ function SignupContent() {
               type="submit"
               id="signup-create-account-btn"
               disabled={loading || googleLoading || githubLoading}
-              className="w-full bg-foreground text-background py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 mt-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
+              className="w-full bg-foreground text-background py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-[opacity,transform] flex items-center justify-center gap-2 mt-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
             >
               {loading ? (
                 <>
@@ -301,7 +287,7 @@ function SignupContent() {
               type="button"
               onClick={handleGoogleSignup}
               disabled={googleLoading || githubLoading || loading}
-              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-all flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
+              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-[background-color,opacity,transform] flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
             >
               {googleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
@@ -316,7 +302,7 @@ function SignupContent() {
               type="button"
               onClick={handleGithubSignup}
               disabled={googleLoading || githubLoading || loading}
-              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-all flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
+              className="bg-background border border-border text-foreground py-2.5 rounded-xl text-sm font-semibold hover:bg-surface disabled:opacity-50 transition-[background-color,opacity,transform] flex items-center justify-center gap-2 active:scale-[0.97] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:active:scale-100"
             >
               {githubLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />

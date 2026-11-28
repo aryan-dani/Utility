@@ -25,17 +25,18 @@ export async function GET(request: Request) {
 
     // Firestore 'in' supports up to 30 items
     const chunkSize = 30;
-    const questions: QAQuestion[] = [];
+    const chunks: string[][] = [];
     for (let i = 0; i < questionIds.length; i += chunkSize) {
-      const chunk = questionIds.slice(i, i + chunkSize);
-      const qSnap = await db
-        .collection("qa_questions")
-        .where("__name__", "in", chunk)
-        .get();
-      qSnap.docs.forEach((doc) => {
-        questions.push({ id: doc.id, ...doc.data() } as QAQuestion);
-      });
+      chunks.push(questionIds.slice(i, i + chunkSize));
     }
+    const snaps = await Promise.all(
+      chunks.map((chunk) =>
+        db.collection("qa_questions").where("__name__", "in", chunk).get(),
+      ),
+    );
+    const questions: QAQuestion[] = snaps.flatMap((qSnap) =>
+      qSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as QAQuestion),
+    );
 
     return NextResponse.json({ questions });
   } catch (error) {

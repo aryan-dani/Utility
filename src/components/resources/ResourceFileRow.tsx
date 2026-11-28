@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { memo, useEffect, useRef, type MouseEvent } from "react";
 import {
   Code2,
   ExternalLink,
@@ -13,10 +13,10 @@ import {
   Star,
   Table2,
 } from "lucide-react";
-import { ResourceItem } from "@/lib/dataFetcher";
+import type { ResourceItem } from "@/lib/dataFetcher";
 import {
-  getFileExtension,
   getDriveFileId,
+  getFileExtension,
   isCodeExtension,
   isCsvExtension,
   isImageExtension,
@@ -24,8 +24,8 @@ import {
 } from "@/lib/fileUtils";
 import { getResourceFileRole } from "@/lib/resourceGroups";
 import { cleanResourceTitle } from "@/lib/titleUtils";
-import { getDirectDownloadUrl } from "@/lib/driveFileCache";
-import { Button, IconButton } from "@/components/ui";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 
 interface ResourceFileRowProps {
   item: ResourceItem;
@@ -34,6 +34,7 @@ interface ResourceFileRowProps {
   onShare?: (item: ResourceItem) => void;
   onFavorite?: (item: ResourceItem) => void;
   isFavorite?: boolean;
+  offlineDriveIds?: Set<string>;
   depth?: number;
   highlight?: boolean;
   scrollTarget?: boolean;
@@ -63,19 +64,19 @@ function roleLabel(item: ResourceItem): string {
   }
 }
 
-export default function ResourceFileRow({
+const ResourceFileRow = memo(function ResourceFileRow({
   item,
   onOpenResource,
   onSummarize,
   onShare,
   onFavorite,
   isFavorite = false,
+  offlineDriveIds,
   depth = 0,
   highlight = false,
   scrollTarget = false,
 }: ResourceFileRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const [offline, setOffline] = useState(false);
   const extension = getFileExtension(item.title, item.file_url);
   const isDrivePreview = item.file_url.includes("drive.google.com/file/d/");
   const isPdf = extension === "pdf" || (isDrivePreview && !extension);
@@ -88,18 +89,14 @@ export default function ResourceFileRow({
     !isCsv &&
     !isImage &&
     (isCodeExtension(extension) || item.category === "codes");
-  const opensInViewer = isPdf || isPpt || isDrivePreview || isCode || isCsv || isImage;
+  const opensInViewer =
+    isPdf || isPpt || isDrivePreview || isCode || isCsv || isImage;
   const isSummarizable =
     (isPdf || isPpt || isDoc || (isDrivePreview && !isCode && !isCsv && !isImage)) &&
     !!onSummarize;
   const role = getResourceFileRole(item);
   const driveId = getDriveFileId(item.file_url);
-  const driveItemKey = `${driveId}:${item.id}`;
-  const [prevDriveItem, setPrevDriveItem] = useState(driveItemKey);
-  if (prevDriveItem !== driveItemKey) {
-    setPrevDriveItem(driveItemKey);
-    setOffline(false);
-  }
+  const offline = Boolean(driveId && offlineDriveIds?.has(driveId));
 
   const FileIcon =
     role === "dataset" || isCsv
@@ -132,23 +129,6 @@ export default function ResourceFileRow({
     }
   }, [scrollTarget]);
 
-  useEffect(() => {
-    if (!driveId || typeof caches === "undefined") return;
-    let cancelled = false;
-    const url = getDirectDownloadUrl(driveId);
-    caches
-      .match(url)
-      .then((hit) => {
-        if (!cancelled) setOffline(!!hit);
-      })
-      .catch(() => {
-        if (!cancelled) setOffline(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [driveId, item.id]);
-
   const stop = (e: MouseEvent, fn: () => void) => {
     e.preventDefault();
     e.stopPropagation();
@@ -158,7 +138,7 @@ export default function ResourceFileRow({
   return (
     <div
       ref={rowRef}
-      className={`group flex items-center gap-3 py-2.5 pr-3 border-b border-border/50 last:border-b-0 hover:bg-surface/60 transition-colors cursor-pointer ${
+      className={`group flex items-center gap-3 py-2.5 pr-3 border-b border-border/50 last:border-b-0 hover:bg-surface/60 transition-colors cursor-pointer content-visibility-auto ${
         highlight ? "bg-surface/80" : "bg-card"
       }`}
       style={{ paddingLeft }}
@@ -208,7 +188,9 @@ export default function ResourceFileRow({
             variant={isFavorite ? "primary" : "secondary"}
             onClick={(e) => stop(e, () => onFavorite(item))}
           >
-            <Star className={`w-3.5 h-3.5 ${isFavorite ? "fill-current" : ""}`} />
+            <Star
+              className={`w-3.5 h-3.5 ${isFavorite ? "fill-current" : ""}`}
+            />
           </IconButton>
         )}
         {onShare && (
@@ -245,4 +227,6 @@ export default function ResourceFileRow({
       </div>
     </div>
   );
-}
+});
+
+export default ResourceFileRow;

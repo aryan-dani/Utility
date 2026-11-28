@@ -1,9 +1,9 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { auth } from '@/lib/firebase/auth';
 import { Flame, Trophy, Calendar, Zap, Info } from 'lucide-react';
 import { ACTIVITY_STORAGE_KEY, localDateKey } from '@/lib/activity';
+import { useNavUserSession } from '@/lib/firebase/useNavUserSession';
 import { homeOrVercelActivityCounts } from '@/lib/homeApi';
 
 const STORAGE_KEY = ACTIVITY_STORAGE_KEY;
@@ -37,7 +37,17 @@ type HeatCell = {
   label: string;
 };
 
+function getCellColor(count: number, inRange: boolean): string {
+  if (!inRange) return 'bg-transparent border-transparent pointer-events-none';
+  if (count === 0) return 'bg-muted/15 border-border hover:border-border-strong';
+  if (count <= 2) return 'bg-foreground/25 border-border';
+  if (count <= 5) return 'bg-foreground/45 border-border';
+  if (count <= 8) return 'bg-foreground/70 border-border';
+  return 'bg-foreground border-foreground';
+}
+
 export default function ActivityHeatmap() {
+  const { user: navUser, authResolved } = useNavUserSession();
   const [activityMap, setActivityMap] = useState<Record<string, number>>(() => {
     try {
       const local = localStorage.getItem(STORAGE_KEY);
@@ -49,41 +59,37 @@ export default function ActivityHeatmap() {
   const [selected, setSelected] = useState<{ key: string; label: string; count: number } | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  const fetchActivity = async () => {
-    const user = auth.currentUser;
-    if (user) {
-      try {
-        const idToken = await user.getIdToken();
-        const cloudMap = await homeOrVercelActivityCounts(idToken);
-
-        setActivityMap((prev) => {
-          const merged = { ...prev };
-          Object.keys(cloudMap).forEach((date) => {
-            const n = Number(cloudMap[date]) || 0;
-            if (n > 0) merged[date] = Math.max(merged[date] || 0, n);
-          });
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-          return merged;
-        });
-      } catch (err) {
-        console.error('API fetchActivity error:', err);
-      }
-    }
-  };
-
   useEffect(() => {
+    if (!authResolved) return;
     let cancelled = false;
+
     const sync = async () => {
-      await fetchActivity();
+      if (navUser) {
+        try {
+          const { auth } = await import('@/lib/firebase/auth');
+          const token = await auth.currentUser?.getIdToken();
+          if (token) {
+            const cloudMap = await homeOrVercelActivityCounts(token);
+            if (!cancelled) {
+              setActivityMap((prev) => {
+                const merged = { ...prev };
+                for (const date of Object.keys(cloudMap)) {
+                  const n = Number(cloudMap[date]) || 0;
+                  if (n > 0) merged[date] = Math.max(merged[date] || 0, n);
+                }
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+                return merged;
+              });
+            }
+          }
+        } catch (err) {
+          console.error('API fetchActivity error:', err);
+        }
+      }
       if (!cancelled) setLoading(false);
     };
 
-    const unsub = auth.onAuthStateChanged(() => {
-      if (!cancelled) void sync();
-    });
-    if (auth.currentUser) {
-      void sync();
-    }
+    void sync();
 
     const handleLocalLog = () => {
       try {
@@ -97,10 +103,9 @@ export default function ActivityHeatmap() {
     window.addEventListener('activity_logged', handleLocalLog);
     return () => {
       cancelled = true;
-      unsub();
       window.removeEventListener('activity_logged', handleLocalLog);
     };
-  }, []);
+  }, [authResolved, navUser]);
 
   const todayKey = useMemo(() => localDateKey(), []);
 
@@ -135,50 +140,57 @@ export default function ActivityHeatmap() {
     return cols;
   }, [activityMap]);
 
-  const daysInRange = weeks.flat().filter((d) => d.inRange);
-  const totalContributions = Object.values(activityMap).reduce((a, b) => a + b, 0);
+  const { daysInRange, totalContributions, currentStreak, bestStreak, monthLabels } = useMemo(() => {
+    const flatDays = weeks.flat().filter((d) => d.inRange);
+    const total = Object.values(activityMap).reduce((a, b) => a + b, 0);
 
-  let currentStreak = 0;
-  let tempDate = startOfDay(new Date());
-  while (true) {
-    const dStr = localDateKey(tempDate);
-    if (activityMap[dStr] && activityMap[dStr] > 0) {
-      currentStreak++;
-      tempDate = addDays(tempDate, -1);
-    } else {
-      if (currentStreak === 0 && localDateKey(tempDate) === todayKey) {
+    let currStreak = 0;
+    let tempDate = startOfDay(new Date());
+    while (true) {
+      const dStr = localDateKey(tempDate);
+      if (activityMap[dStr] && activityMap[dStr] > 0) {
+        currStreak++;
         tempDate = addDays(tempDate, -1);
-        const yStr = localDateKey(tempDate);
-        if (activityMap[yStr] && activityMap[yStr] > 0) {
-          currentStreak++;
+      } else {
+        if (currStreak === 0 && localDateKey(tempDate) === todayKey) {
           tempDate = addDays(tempDate, -1);
-          continue;
+          const yStr = localDateKey(tempDate);
+          if (activityMap[yStr] && activityMap[yStr] > 0) {
+            currStreak++;
+            tempDate = addDays(tempDate, -1);
+            continue;
+          }
         }
+        break;
       }
-      break;
     }
-  }
 
-  let bestStreak = 0;
-  let tempStreak = 0;
-  daysInRange.forEach((d) => {
-    if (d.count > 0) {
-      tempStreak++;
-      if (tempStreak > bestStreak) bestStreak = tempStreak;
-    } else {
-      tempStreak = 0;
+    let maxStreak = 0;
+    let run = 0;
+    for (const d of flatDays) {
+      if (d.count > 0) {
+        run++;
+        if (run > maxStreak) maxStreak = run;
+      } else {
+        run = 0;
+      }
     }
-  });
 
-  const getCellColor = (count: number, inRange: boolean) => {
-    if (!inRange) return 'bg-transparent border-transparent pointer-events-none';
-    // Empty cells need a hard edge in dark mode or the grid reads as a black void.
-    if (count === 0) return 'bg-muted/15 border-border hover:border-border-strong';
-    if (count <= 2) return 'bg-foreground/25 border-border';
-    if (count <= 5) return 'bg-foreground/45 border-border';
-    if (count <= 8) return 'bg-foreground/70 border-border';
-    return 'bg-foreground border-foreground';
-  };
+    const months = weeks.map((week, idx) => {
+      const monthStart = week.find((d) => d.date.getDate() === 1);
+      if (monthStart) return monthStart.date.toLocaleDateString('en-US', { month: 'short' });
+      if (idx === 0) return week[0].date.toLocaleDateString('en-US', { month: 'short' });
+      return '';
+    });
+
+    return {
+      daysInRange: flatDays,
+      totalContributions: total,
+      currentStreak: currStreak,
+      bestStreak: maxStreak,
+      monthLabels: months,
+    };
+  }, [weeks, activityMap, todayKey]);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -189,21 +201,10 @@ export default function ActivityHeatmap() {
     return () => cancelAnimationFrame(frame);
   }, [loading, weeks.length]);
 
-  const monthLabels = weeks.map((week, idx) => {
-    const monthStart = week.find((d) => d.date.getDate() === 1);
-    if (monthStart) {
-      return monthStart.date.toLocaleDateString('en-US', { month: 'short' });
-    }
-    if (idx === 0) {
-      return week[0].date.toLocaleDateString('en-US', { month: 'short' });
-    }
-    return '';
-  });
-
   const active = selected ?? daysInRange.find((d) => d.key === todayKey) ?? null;
 
   if (!loading && totalContributions === 0) {
-    const signedIn = Boolean(auth.currentUser);
+    const signedIn = Boolean(navUser);
     return (
       <div className="w-full min-w-0 bg-card border border-border p-4 sm:p-5 rounded-xl">
         <p className="text-sm font-medium text-foreground">

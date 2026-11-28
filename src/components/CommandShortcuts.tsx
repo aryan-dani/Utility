@@ -9,11 +9,6 @@ import { startNavigationProgress } from "@/components/NavigationProgress";
 /** Always-on shortcuts. The palette chunk loads only after ⌘K / Ctrl+K. */
 export function CommandShortcuts() {
   const router = useRouter();
-  const academicYear = useAcademicStore((s) => s.academicYear);
-  const branch = useAcademicStore((s) => s.branch);
-  const semester = useAcademicStore((s) => s.semester);
-  const isCommandPaletteOpen = useAcademicStore((s) => s.isCommandPaletteOpen);
-  const setCommandPaletteOpen = useAcademicStore((s) => s.setCommandPaletteOpen);
 
   useEffect(() => {
     const navigate = (href: string) => {
@@ -22,6 +17,14 @@ export function CommandShortcuts() {
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const {
+        academicYear,
+        branch,
+        semester,
+        isCommandPaletteOpen,
+        setCommandPaletteOpen,
+      } = useAcademicStore.getState();
+
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         setCommandPaletteOpen(!isCommandPaletteOpen);
@@ -66,14 +69,7 @@ export function CommandShortcuts() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    academicYear,
-    branch,
-    semester,
-    isCommandPaletteOpen,
-    setCommandPaletteOpen,
-    router,
-  ]);
+  }, [router]);
 
   return null;
 }

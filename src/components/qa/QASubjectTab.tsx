@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useDeferredValue } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Plus, Loader2, MessageCircle, LogIn } from "lucide-react";
-import { auth } from "@/lib/firebase/auth";
-import { onAuthStateChanged } from "firebase/auth";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { qaFetch as authFetch } from "@/lib/homeApi";
 import { notify } from "@/lib/toast";
 import { useAcademicStore } from "@/store/academicStore";
@@ -14,10 +13,11 @@ import type {
   QAQuestion,
   QuestionCategory,
   QuestionStatus,
-  VoteValue,
 } from "@/lib/qa/types";
 import { rankQuestions } from "@/lib/qa/types";
 import { useAdminStatus } from "@/lib/adminStatus";
+import { useQAInteractions } from "@/lib/qa/useQAInteractions";
+import { QAConfirmModal } from "./QAConfirmModal";
 import QuestionCard from "./QuestionCard";
 import QuestionComposer from "./QuestionComposer";
 import QuestionThread from "./QuestionThread";
@@ -34,79 +34,79 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
   const academicYear = useAcademicStore((s) => s.academicYear);
   const branch = useAcademicStore((s) => s.branch);
   const semester = useAcademicStore((s) => s.semester);
+  const { user } = useNavUserSession();
+  const signedIn = Boolean(user);
+  const currentUid = user?.uid ?? null;
 
-  const [questions, setQuestions] = useState<QAQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
-  const [signedIn, setSignedIn] = useState(() => Boolean(auth.currentUser));
-  const [currentUid, setCurrentUid] = useState<string | null>(
-    () => auth.currentUser?.uid ?? null,
-  );
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return new URLSearchParams(window.location.search).get("thread");
   });
 
-  // Filters
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearch = useDeferredValue(searchQuery);
   const [categoryFilter, setCategoryFilter] = useState<QuestionCategory | "all">("all");
   const [statusFilter, setStatusFilter] = useState<QuestionStatus | "all">("all");
 
-  // Track user votes and saves for optimistic UI
-  const [userVotes, setUserVotes] = useState<Record<string, VoteValue | null>>({});
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const { isAdmin } = useAdminStatus();
 
-  useEffect(() => {
-    return onAuthStateChanged(auth, (user) => {
-      setSignedIn(Boolean(user));
-      setCurrentUid(user?.uid ?? null);
-      if (!user) {
-        setQuestions([]);
+  const {
+    questions,
+    setQuestions,
+    userVotes,
+    savedIds,
+    confirmDeleteId,
+    setConfirmDeleteId,
+    deletingId,
+    applyViewerState,
+    handleVote,
+    handleSave,
+    performDeleteQuestion,
+  } = useQAInteractions({
+    notifyOnVoteError: true,
+    onQuestionDeleted: (id) => {
+      if (activeThreadId === id) setActiveThreadId(null);
+    },
+  });
+
+  const fetchQuestions = useCallback(
+    async (showLoading = false) => {
+      if (!currentUid) return;
+      if (showLoading) setLoading(true);
+      try {
+        const params = new URLSearchParams({
+          academic_year: academicYear,
+          branch,
+          semester: String(semester),
+          subject_name: subjectName,
+        });
+        if (resourceId) params.set("resource_id", resourceId);
+
+        const res = await authFetch(`/api/qa/questions?${params}`);
+        if (!res.ok) throw new Error();
+        const json = await res.json();
+        const next = (json.questions || []) as QAQuestion[];
+        setQuestions(next);
+        applyViewerState(next);
+      } catch {
+        notify.error("Could not load questions.");
+      } finally {
         setLoading(false);
       }
-    });
-  }, []);
-
-  const applyViewerState = (next: QAQuestion[]) => {
-    const votes: Record<string, VoteValue | null> = {};
-    const saved = new Set<string>();
-    for (const q of next) {
-      if (q.user_vote === 1 || q.user_vote === -1) votes[q.id] = q.user_vote;
-      if (q.is_saved) saved.add(q.id);
-    }
-    setUserVotes(votes);
-    setSavedIds(saved);
-  };
-
-  const fetchQuestions = useCallback(async (showLoading = false) => {
-    if (!auth.currentUser) {
-      setQuestions([]);
-      setLoading(false);
-      return;
-    }
-    if (showLoading) setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        academic_year: academicYear,
-        branch,
-        semester: String(semester),
-        subject_name: subjectName,
-      });
-      if (resourceId) params.set("resource_id", resourceId);
-
-      const res = await authFetch(`/api/qa/questions?${params}`);
-      if (!res.ok) throw new Error();
-      const json = await res.json();
-      const next = (json.questions || []) as QAQuestion[];
-      setQuestions(next);
-      applyViewerState(next);
-    } catch {
-      notify.error("Could not load questions.");
-    } finally {
-      setLoading(false);
-    }
-  }, [academicYear, branch, semester, subjectName, resourceId]);
+    },
+    [
+      academicYear,
+      applyViewerState,
+      branch,
+      currentUid,
+      resourceId,
+      semester,
+      setQuestions,
+      subjectName,
+    ],
+  );
 
   useEffect(() => {
     if (!signedIn) return;
@@ -123,24 +123,31 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
     void authFetch(`/api/qa/questions?${params}`)
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((json) => {
-        if (active) {
-          const next = (json.questions || []) as QAQuestion[];
-          setQuestions(next);
-          applyViewerState(next);
-          setLoading(false);
-        }
+        if (!active) return;
+        const next = (json.questions || []) as QAQuestion[];
+        setQuestions(next);
+        applyViewerState(next);
+        setLoading(false);
       })
       .catch(() => {
-        if (active) {
-          notify.error("Could not load questions.");
-          setLoading(false);
-        }
+        if (!active) return;
+        notify.error("Could not load questions.");
+        setLoading(false);
       });
 
     return () => {
       active = false;
     };
-  }, [signedIn, academicYear, branch, semester, subjectName, resourceId]);
+  }, [
+    signedIn,
+    academicYear,
+    applyViewerState,
+    branch,
+    semester,
+    setQuestions,
+    subjectName,
+    resourceId,
+  ]);
 
   const handleCreateQuestion = async (data: {
     subject_name: string;
@@ -169,87 +176,7 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
       return;
     }
     notify.success("Question posted!");
-    fetchQuestions(true);
-  };
-
-  const handleVote = async (questionId: string, value: VoteValue) => {
-    const old = userVotes[questionId] ?? null;
-    const isToggle = old === value;
-    const delta = isToggle ? -1 : old ? 0 : 1;
-    setUserVotes((prev) => ({ ...prev, [questionId]: isToggle ? null : value }));
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === questionId ? { ...q, upvotes: q.upvotes + delta } : q,
-      ),
-    );
-    try {
-      const res = await authFetch("/api/qa/vote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target_type: "question", target_id: questionId, value }),
-      });
-      if (!res.ok) throw new Error(`vote ${res.status}`);
-    } catch {
-      setUserVotes((prev) => ({ ...prev, [questionId]: old }));
-      setQuestions((prev) =>
-        prev.map((q) =>
-          q.id === questionId ? { ...q, upvotes: q.upvotes - delta } : q,
-        ),
-      );
-      notify.error("Vote failed.");
-    }
-  };
-
-  const handleSave = async (questionId: string) => {
-    const wasSaved = savedIds.has(questionId);
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      if (wasSaved) {
-        next.delete(questionId);
-      } else {
-        next.add(questionId);
-      }
-      return next;
-    });
-    try {
-      const res = await authFetch("/api/qa/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question_id: questionId }),
-      });
-      if (!res.ok) throw new Error(`save ${res.status}`);
-    } catch {
-      setSavedIds((prev) => {
-        const next = new Set(prev);
-        if (wasSaved) {
-          next.add(questionId);
-        } else {
-          next.delete(questionId);
-        }
-        return next;
-      });
-    }
-  };
-
-  const handleDeleteQuestion = async (questionId: string) => {
-    if (
-      !window.confirm(
-        "Delete this question and all its answers? This cannot be undone.",
-      )
-    ) {
-      return;
-    }
-    try {
-      const res = await authFetch(`/api/qa/questions/${questionId}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error();
-      setQuestions((prev) => prev.filter((q) => q.id !== questionId));
-      if (activeThreadId === questionId) setActiveThreadId(null);
-      notify.success("Question deleted.");
-    } catch {
-      notify.error("Could not delete question.");
-    }
+    void fetchQuestions(true);
   };
 
   const filtered = useMemo(() => {
@@ -260,8 +187,8 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
     if (statusFilter !== "all") {
       result = result.filter((q) => q.status === statusFilter);
     }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+    if (deferredSearch.trim()) {
+      const q = deferredSearch.toLowerCase();
       result = result.filter(
         (item) =>
           item.body.toLowerCase().includes(q) ||
@@ -270,7 +197,7 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
       );
     }
     return rankQuestions(result);
-  }, [questions, categoryFilter, statusFilter, searchQuery]);
+  }, [questions, categoryFilter, statusFilter, deferredSearch]);
 
   if (!signedIn) {
     return (
@@ -318,7 +245,17 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
 
   return (
     <div className="space-y-4">
-      {/* Header */}
+      <QAConfirmModal
+        open={confirmDeleteId !== null}
+        title="Delete question?"
+        description="Delete this question and all its answers? This cannot be undone."
+        busy={deletingId !== null}
+        onCancel={() => setConfirmDeleteId(null)}
+        onConfirm={() => {
+          if (confirmDeleteId) void performDeleteQuestion(confirmDeleteId);
+        }}
+      />
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-foreground">
@@ -339,7 +276,6 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
         </Button>
       </div>
 
-      {/* Search & filters */}
       <QASearchBar
         query={searchQuery}
         onQueryChange={setSearchQuery}
@@ -349,7 +285,6 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
         onStatusChange={setStatusFilter}
       />
 
-      {/* Question list */}
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="w-5 h-5 animate-spin text-muted" />
@@ -375,9 +310,9 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
               canDelete={Boolean(
                 isAdmin || (currentUid && q.author_uid === currentUid),
               )}
-              onVote={(v) => handleVote(q.id, v)}
-              onSave={() => handleSave(q.id)}
-              onDelete={() => void handleDeleteQuestion(q.id)}
+              onVote={(v) => void handleVote(q.id, v)}
+              onSave={() => void handleSave(q.id)}
+              onDelete={() => setConfirmDeleteId(q.id)}
               onClick={() => {
                 setActiveThreadId(q.id);
                 if (typeof window !== "undefined") {
@@ -391,14 +326,12 @@ export default function QASubjectTab({ subjectName, resourceId }: QASubjectTabPr
         </div>
       )}
 
-      {/* Composer modal */}
       <QuestionComposer
         open={composerOpen}
         onClose={() => setComposerOpen(false)}
         onSubmit={handleCreateQuestion}
         subjectName={subjectName}
       />
-
     </div>
   );
 }

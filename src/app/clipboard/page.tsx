@@ -1,4 +1,9 @@
-import ClipboardClient from "./ClipboardClient";
+import dynamic from "next/dynamic";
+import PageSkeleton from "@/components/PageSkeleton";
+
+const ClipboardClient = dynamic(() => import("./ClipboardClient"), {
+  loading: () => <PageSkeleton variant="simple" />,
+});
 
 export const metadata = {
   title: "Clipboard",

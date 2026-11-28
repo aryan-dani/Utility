@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ChevronDown, Folder, FolderOpen } from "lucide-react";
-import { m as motion, AnimatePresence } from "framer-motion";
-import { ResourceItem } from "@/lib/dataFetcher";
+import type { ResourceItem } from "@/lib/dataFetcher";
 import {
-  ResourceFolderNode,
   countFolderFiles,
   isSingletonFolder,
   singletonFile,
+  type ResourceFolderNode,
 } from "@/lib/resourceGroups";
 import ResourceFileRow from "./ResourceFileRow";
-import { MOTION } from "@/lib/motion";
 
 interface ResourceFolderProps {
   folder: ResourceFolderNode;
@@ -23,13 +21,14 @@ interface ResourceFolderProps {
   onShare?: (item: ResourceItem) => void;
   onFavorite?: (item: ResourceItem) => void;
   favoriteIds?: Set<string>;
+  offlineDriveIds?: Set<string>;
   depth?: number;
   highlightFileId?: string | null;
   activeFolderId?: string | null;
   scrollToId?: string | null;
 }
 
-export default function ResourceFolder({
+const ResourceFolder = memo(function ResourceFolder({
   folder,
   expanded,
   onToggle,
@@ -39,14 +38,22 @@ export default function ResourceFolder({
   onShare,
   onFavorite,
   favoriteIds,
+  offlineDriveIds,
   depth = 0,
   highlightFileId = null,
   activeFolderId = null,
   scrollToId = null,
 }: ResourceFolderProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const [hasOpened, setHasOpened] = useState(expanded);
   const fileCount = countFolderFiles(folder);
   const paddingLeft = 8 + depth * 12;
+
+  useEffect(() => {
+    if (expanded && !hasOpened) {
+      queueMicrotask(() => setHasOpened(true));
+    }
+  }, [expanded, hasOpened]);
 
   useEffect(() => {
     if (scrollToId === folder.id && ref.current) {
@@ -62,7 +69,10 @@ export default function ResourceFolder({
     >
       <button
         type="button"
-        onClick={() => onToggle(folder.id)}
+        onClick={() => {
+          setHasOpened(true);
+          onToggle(folder.id);
+        }}
         className="w-full flex items-center gap-2.5 py-3 pr-3 hover:bg-surface/50 transition-colors text-left group"
         style={{ paddingLeft }}
         aria-expanded={expanded}
@@ -87,15 +97,9 @@ export default function ResourceFolder({
         </span>
       </button>
 
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
-            className="overflow-hidden"
-          >
+      <div className="accordion-grid" data-open={expanded}>
+        <div>
+          {(expanded || hasOpened) && (
             <div className="border-t border-border/40 bg-card/50">
               {folder.files.map((item) => (
                 <ResourceFileRow
@@ -106,6 +110,7 @@ export default function ResourceFolder({
                   onShare={onShare}
                   onFavorite={onFavorite}
                   isFavorite={favoriteIds?.has(item.id)}
+                  offlineDriveIds={offlineDriveIds}
                   depth={depth + 1}
                   highlight={highlightFileId === item.id}
                 />
@@ -123,6 +128,7 @@ export default function ResourceFolder({
                       onShare={onShare}
                       onFavorite={onFavorite}
                       isFavorite={favoriteIds?.has(item.id)}
+                      offlineDriveIds={offlineDriveIds}
                       depth={depth + 1}
                       highlight={
                         highlightFileId === item.id ||
@@ -146,6 +152,7 @@ export default function ResourceFolder({
                     onShare={onShare}
                     onFavorite={onFavorite}
                     favoriteIds={favoriteIds}
+                    offlineDriveIds={offlineDriveIds}
                     depth={depth + 1}
                     highlightFileId={highlightFileId}
                     activeFolderId={activeFolderId}
@@ -154,14 +161,19 @@ export default function ResourceFolder({
                 );
               })}
               {folder.files.length === 0 && folder.children.length === 0 && (
-                <p className="px-4 py-3 text-xs text-muted" style={{ paddingLeft: paddingLeft + 40 }}>
+                <p
+                  className="px-4 py-3 text-xs text-muted"
+                  style={{ paddingLeft: paddingLeft + 40 }}
+                >
                   Empty folder
                 </p>
               )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </div>
+      </div>
     </div>
   );
-}
+});
+
+export default ResourceFolder;

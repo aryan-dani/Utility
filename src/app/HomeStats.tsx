@@ -1,45 +1,56 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useInView } from "framer-motion";
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 function StatsCounter({ value }: { value: number }) {
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(value);
+  const [hasAnimated, setHasAnimated] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-50px" });
-
-  const end = value;
-  const skipAnimation =
-    !Number.isFinite(end) || end <= 0 || prefersReducedMotion();
-  const displayCount =
-    !isInView ? 0 : skipAnimation ? Math.max(0, end || 0) : count;
 
   useEffect(() => {
-    if (!isInView || skipAnimation) return;
+    const el = ref.current;
+    if (!el || hasAnimated || !Number.isFinite(value) || value <= 0) return;
 
-    let start = 0;
-    const totalDuration = 1000;
-    const increment = Math.max(1, Math.ceil(end / (totalDuration / 30)));
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
 
-    const timer = setInterval(() => {
-      start += increment;
-      if (start >= end) {
-        setCount(end);
-        clearInterval(timer);
-      } else {
-        setCount(start);
-      }
-    }, 30);
+    let rafId = 0;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        setHasAnimated(true);
 
-    return () => clearInterval(timer);
-  }, [value, isInView, skipAnimation, end]);
+        const duration = 700;
+        const startTime = performance.now();
+        const step = (now: number) => {
+          const t = Math.min(1, (now - startTime) / duration);
+          // Cubic ease-out
+          const eased = 1 - (1 - t) ** 3;
+          setCount(Math.round(eased * value));
+          if (t < 1) {
+            rafId = requestAnimationFrame(step);
+          }
+        };
+        rafId = requestAnimationFrame(step);
+      },
+      { rootMargin: "-40px" },
+    );
 
-  return <span ref={ref}>{displayCount}</span>;
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [value, hasAnimated]);
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {count}
+    </span>
+  );
 }
 
 export type HomeStatsProps = {

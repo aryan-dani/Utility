@@ -2,6 +2,7 @@
 
 import {
   memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -99,37 +100,40 @@ function SelectInner<T extends string | number>({
     });
   }, [options, query]);
 
-  const closeMenu = () => {
+  const closeMenu = useCallback(() => {
     setIsOpen(false);
     setQuery("");
     setHighlighted(0);
-  };
+  }, []);
 
-  const openMenu = () => {
+  const openMenu = useCallback(() => {
     const selectedIdx = options.findIndex((o) => o.value === value);
     setHighlighted(selectedIdx >= 0 ? selectedIdx : 0);
     setQuery("");
     setIsOpen(true);
-  };
+  }, [options, value]);
 
   useEffect(() => {
+    if (!isOpen) return;
     function handleClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         closeMenu();
       }
     }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
     function handleKey(e: globalThis.KeyboardEvent) {
       if (e.key === "Escape") closeMenu();
     }
+    document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [isOpen]);
+    const raf = requestAnimationFrame(() => {
+      searchRef.current?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [isOpen, closeMenu]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -195,8 +199,8 @@ function SelectInner<T extends string | number>({
         title={selected?.label}
         className={cn(
           "w-full flex items-center justify-between gap-1.5",
-          "bg-card/75 backdrop-blur-sm border border-border text-foreground shadow-xs",
-          "hover:border-border-strong hover:bg-surface/80 transition-all",
+          "bg-card border border-border text-foreground shadow-xs",
+          "hover:border-border-strong hover:bg-surface/80 transition-[border-color,background-color,box-shadow]",
           isOpen && "border-border-strong ring-2 ring-primary/20 bg-surface/80",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20",
           "disabled:opacity-40 disabled:cursor-not-allowed",
@@ -225,7 +229,7 @@ function SelectInner<T extends string | number>({
             }}
             className={cn(
               "absolute top-full mt-1.5 z-dropdown",
-              "bg-card/95 backdrop-blur-md border border-border rounded-xl shadow-popover overflow-hidden",
+              "bg-card/98 border border-border rounded-xl shadow-popover overflow-hidden",
               align === "right"
                 ? "right-0 flex flex-col min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))]"
                 : "left-0 flex flex-col min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))]",
@@ -250,7 +254,6 @@ function SelectInner<T extends string | number>({
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
-                    autoFocus
                     className="flex-1 min-w-0 bg-transparent text-xs font-medium text-foreground placeholder:text-muted/70 outline-none focus:outline-none focus-visible:outline-none focus:shadow-none focus-visible:shadow-none"
                     aria-label={searchPlaceholder}
                   />

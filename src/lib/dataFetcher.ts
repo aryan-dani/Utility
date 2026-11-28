@@ -7,12 +7,21 @@ import { apiOrigins } from "@/lib/utilityServer";
 /** Home-server catalog read. Keeps the vault responsive; Firestore is only the fallback. */
 const HOME_CATALOG_TIMEOUT_MS = 4000;
 
+const TITLE_COLLATOR = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+
 type HomeCatalogPayload = {
   resources: (Omit<ResourceItem, "category"> & { category: ResourceCategory | null })[];
   subjects: SubjectItem[];
   syllabusUrl: string | null;
   updatedAt: string | null;
 };
+
+// Coalesce concurrent requests for the exact same semester catalog (e.g.
+// Promise.all([getSubjectsFromDB, getWorkspaceList]) on cold cache misses).
+const inFlightCatalogFetches = new Map<string, Promise<HomeCatalogPayload | null>>();
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -155,18 +164,12 @@ function normalizeResources(resources: ResourceItem[], branch: string): Resource
 
       return true;
     })
-    .sort((a, b) =>
-      a.title.localeCompare(b.title, undefined, {
-        numeric: true,
-        sensitivity: "base",
-      }),
-    );
+    .sort((a, b) => TITLE_COLLATOR.compare(a.title, b.title));
 }
 
 // ─── Fetchers ─────────────────────────────────────────────────────────────────
 
-/** Vault catalog from the home server (Postgres). Null when no origin answers. */
-async function fetchCatalogFromHome(
+async function requestCatalogFromHome(
   academicYear: AcademicYear,
   branch: string,
   semester: number,
@@ -197,6 +200,25 @@ async function fetchCatalogFromHome(
   return null;
 }
 
+/** Vault catalog from the home server (Postgres). Null when no origin answers. */
+async function fetchCatalogFromHome(
+  academicYear: AcademicYear,
+  branch: string,
+  semester: number,
+): Promise<HomeCatalogPayload | null> {
+  const key = `${academicYear}:${branch}:${semester}`;
+  const existing = inFlightCatalogFetches.get(key);
+  if (existing) return existing;
+
+  const promise = requestCatalogFromHome(academicYear, branch, semester).finally(
+    () => {
+      inFlightCatalogFetches.delete(key);
+    },
+  );
+  inFlightCatalogFetches.set(key, promise);
+  return promise;
+}
+
 function fromHomeResources(
   resources: HomeCatalogPayload["resources"],
   branch: string,
@@ -225,7 +247,7 @@ async function fetchSubjectsFromDB(
     .map((s) => ({ id: s.id, name: s.name, branch: s.branch, semester: s.semester }))
     .filter((item) => !excluded.includes(item.name.toUpperCase()))
     .filter((item) => item.name.toUpperCase() !== "SYLLABUS")
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => TITLE_COLLATOR.compare(a.name, b.name));
 }
 
 /** Firestore fallback for subjects, used only when the home server is unreachable. */
@@ -259,7 +281,7 @@ async function fetchSubjectsFromFirestore(
         };
       });
 
-    subjects.sort((a, b) => a.name.localeCompare(b.name));
+    subjects.sort((a, b) => TITLE_COLLATOR.compare(a.name, b.name));
 
     const excluded = (BRANCH_SUBJECT_EXCLUSIONS[branch] ?? []).map((s) =>
       s.toUpperCase(),

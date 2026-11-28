@@ -74,6 +74,23 @@ export async function clearDriveFileCache(): Promise<void> {
   await caches.delete(CACHE_NAME);
 }
 
+/** Return cached Google Drive file IDs from the local Cache API without network traffic. */
+export async function listCachedDriveFileIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
+  const cache = await openCache();
+  if (!cache) return ids;
+  const requests = await cache.keys();
+  for (const req of requests) {
+    try {
+      const id = new URL(req.url).searchParams.get("id");
+      if (id) ids.add(id);
+    } catch {
+      /* ignore */
+    }
+  }
+  return ids;
+}
+
 /** Read a previously cached Drive file. Never hits the network (avoids CORS 403). */
 export async function matchCachedDriveFile(
   driveId: string,
@@ -189,6 +206,7 @@ export async function fetchCachedDriveFile(
         headers: {
           "Content-Type": contentType || "application/octet-stream",
           [CACHED_AT_HEADER]: String(Date.now()),
+          [CACHED_BYTES_HEADER]: String(blob.size),
         },
       }),
     );

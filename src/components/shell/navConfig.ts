@@ -92,3 +92,12 @@ export const PHONE_TABS: Array<Pick<NavLinkItem, "href" | "label" | "Icon">> = [
   { href: "/ask", label: "Ask", Icon: Brain },
   { href: "/planner", label: "Planner", Icon: CalendarCheck },
 ];
+
+export function branchMonogram(branch: string): string {
+  const code = branch.trim().toUpperCase();
+  if (code === "AIDS") return "AI";
+  if (code === "CSE") return "CS";
+  if (code === "ECE") return "EC";
+  if (code.length <= 2) return code;
+  return code.slice(0, 2);
+}

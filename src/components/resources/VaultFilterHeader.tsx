@@ -1,0 +1,128 @@
+"use client";
+
+import { memo } from "react";
+import { Search } from "lucide-react";
+import { m as motion } from "framer-motion";
+import type { ResourceFilter } from "@/lib/resourceUrl";
+import { RESOURCE_FILTERS } from "@/lib/resources/filters";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { useMotionSafe } from "@/lib/motion";
+
+export const VaultFilterHeader = memo(function VaultFilterHeader({
+  selectedSubject,
+  summaryHint,
+  searchQuery,
+  selectedFilter,
+  filteredCount,
+  filterCounts,
+  onSearchChange,
+  onSelectFilter,
+  onClearFilters,
+}: {
+  selectedSubject: string;
+  summaryHint: string;
+  searchQuery: string;
+  selectedFilter: ResourceFilter;
+  filteredCount: number;
+  filterCounts: Record<ResourceFilter, number>;
+  onSearchChange: (val: string) => void;
+  onSelectFilter: (filter: ResourceFilter) => void;
+  onClearFilters: () => void;
+}) {
+  const { reduce, spring } = useMotionSafe();
+
+  return (
+    <div className="flex flex-col gap-4 border-b border-border pb-5">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-3 flex-wrap">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
+            {selectedSubject}
+          </h2>
+          {(searchQuery ||
+            (selectedFilter !== "all" && selectedFilter !== "social")) && (
+            <div className="flex items-center gap-2">
+              <Badge>
+                {filteredCount} {filteredCount !== 1 ? "results" : "result"}
+              </Badge>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClearFilters}
+                className="underline underline-offset-4"
+              >
+                Clear filters
+              </Button>
+            </div>
+          )}
+        </div>
+        {summaryHint && (
+          <p className="text-xs text-muted font-medium">{summaryHint}</p>
+        )}
+      </div>
+
+      {selectedFilter !== "social" && (
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search files… (3+ chars for content match)"
+            className="pl-9 rounded-xl"
+            aria-label="Search vault"
+          />
+        </div>
+      )}
+
+      <div className="flex gap-1.5 overflow-x-auto pb-1 -mb-1 scrollbar-none relative">
+        {RESOURCE_FILTERS.map(({ value, label, Icon }) => {
+          const count = filterCounts[value] ?? 0;
+          const active =
+            value === "writeup"
+              ? selectedFilter === "writeup" || selectedFilter === "codes"
+              : selectedFilter === value;
+          if (value !== "all" && value !== "social" && count === 0) {
+            return null;
+          }
+          return (
+            <Button
+              key={value}
+              variant={active ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => onSelectFilter(value)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium whitespace-nowrap flex-shrink-0 relative min-h-0 ${
+                active ? "border-transparent shadow-sm" : ""
+              }`}
+            >
+              {active && (
+                <motion.div
+                  layoutId={reduce ? undefined : "activeFilter"}
+                  className="absolute inset-0 bg-foreground rounded-lg -z-10"
+                  transition={reduce ? { duration: 0 } : spring}
+                />
+              )}
+              <Icon
+                className={`w-3 h-3 z-10 ${
+                  active ? "text-background" : "text-muted"
+                }`}
+              />
+              <span className="z-10">{label}</span>
+              <Badge
+                variant={active ? "active" : "default"}
+                className={`text-[9px] z-10 ${
+                  active
+                    ? "bg-background/20 text-background/70 border-transparent"
+                    : ""
+                }`}
+              >
+                {value === "social" ? "Q&A" : count}
+              </Badge>
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+});

@@ -99,13 +99,13 @@ function NavigationProgressInner() {
 
   return (
     <div
-      className="pointer-events-none fixed top-0 left-0 right-0 z-[200] h-[2.5px]"
+      className="pointer-events-none fixed top-0 left-0 right-0 z-[200] h-[2.5px] overflow-hidden"
       aria-hidden
     >
       <div
-        className="h-full bg-foreground origin-left transition-[width,opacity] duration-[var(--dur-base)] ease-[var(--ease-out-premium)] shadow-[0_0_8px_rgb(var(--foreground)/0.35)]"
+        className="h-full w-full bg-foreground origin-left transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out-premium)] shadow-[0_0_8px_rgb(var(--foreground)/0.35)]"
         style={{
-          width: `${width}%`,
+          transform: `scaleX(${Math.max(0, Math.min(1, width / 100))})`,
           opacity: active || width > 0 ? 1 : 0,
         }}
       />

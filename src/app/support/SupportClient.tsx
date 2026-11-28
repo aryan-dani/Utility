@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Check, Copy } from "lucide-react";
-import { auth } from "@/lib/firebase/auth";
-import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { notify } from "@/lib/toast";
 import Link from "next/link";
 
@@ -14,7 +13,7 @@ const UPI_NAME = process.env.NEXT_PUBLIC_UPI_NAME || "Aryan Dani";
 const PRESETS = [20, 50, 100, 250] as const;
 
 export default function SupportClient() {
-  const [, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const { user } = useNavUserSession();
   const [amount, setAmount] = useState(50);
   const [customAmount, setCustomAmount] = useState("");
   const [isCopied, setIsCopied] = useState(false);
@@ -28,15 +27,17 @@ export default function SupportClient() {
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
-      if (user) {
-        setFormName(user.displayName || "");
-        setFormEmail(user.email || "");
-      }
+    if (!user) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setFormName((prev) => prev || user.displayName || "");
+      setFormEmail((prev) => prev || user.email || "");
     });
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const selectPreset = (value: number) => {
     setAmount(value);
@@ -79,8 +80,9 @@ export default function SupportClient() {
       return;
     }
 
-    const user = auth.currentUser;
-    if (!user) {
+    const { auth } = await import("@/lib/firebase/auth");
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) {
       notify.error("Sign in to send a support message");
       return;
     }
@@ -89,7 +91,7 @@ export default function SupportClient() {
     try {
       await notify.promise(
         (async () => {
-          const idToken = await user.getIdToken();
+          const idToken = await firebaseUser.getIdToken();
           const res = await fetch("/api/support", {
             method: "POST",
             headers: {

@@ -13,8 +13,7 @@ import { AlgorithmMeta } from "@/lib/visualize/types";
 import { SearchTreeAlgorithmId } from "@/lib/visualize/engines/searchTree";
 import { fetchSavedGrid } from "@/lib/visualize/client";
 import { SavedGridData } from "@/lib/visualize/grid";
-import { auth } from "@/lib/firebase/auth";
-import { onAuthStateChanged } from "firebase/auth";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { ErrorState, PageHeader, PageShell } from "@/components/ui";
 
 const GridWorkspace = dynamic(
@@ -76,49 +75,41 @@ function VisualizerWorkspaceInner({ algorithm }: VisualizerWorkspaceProps) {
   const structure = structureFromParam(
     searchParams.get("structure") ?? undefined,
   );
+  const { user, authResolved } = useNavUserSession();
   const [loadedGrid, setLoadedGrid] = useState<SavedGridData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!gridId || structure === "tree") return;
+    if (!gridId || structure === "tree" || !authResolved) return;
 
     let cancelled = false;
-    const user = auth.currentUser;
+    if (!user) {
+      queueMicrotask(() => {
+        if (!cancelled) setLoadError("Sign in to open a saved maze.");
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
 
-    async function loadGrid() {
-      if (!user) {
-        setLoadError("Sign in to open a saved maze.");
-        return;
-      }
-      try {
-        const grid = await fetchSavedGrid(gridId!);
+    fetchSavedGrid(gridId)
+      .then((grid) => {
         if (cancelled) return;
         if (!grid) {
           setLoadError("That saved maze was not found.");
           return;
         }
+        setLoadError(null);
         setLoadedGrid(grid.gridData);
-      } catch {
+      })
+      .catch(() => {
         if (!cancelled) setLoadError("Could not load the saved maze.");
-      }
-    }
-
-    loadGrid();
-
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      if (nextUser && nextUser.uid !== user?.uid) {
-        cancelled = false;
-        loadGrid();
-      } else if (!nextUser) {
-        setLoadError("Sign in to open a saved maze.");
-      }
-    });
+      });
 
     return () => {
       cancelled = true;
-      unsub();
     };
-  }, [gridId, structure]);
+  }, [authResolved, gridId, structure, user]);
 
   const isPathAlgorithm = PATH_ALGORITHM_IDS.has(algorithm.id);
   const useTree = isPathAlgorithm && structure === "tree";
@@ -180,6 +171,7 @@ function VisualizerWorkspaceInner({ algorithm }: VisualizerWorkspaceProps) {
 
       {!useTree && algorithm.visualizerType === "grid" && (
         <GridWorkspace
+          key={loadedGrid ? gridId ?? "loaded" : "default"}
           algorithmId={algorithm.id}
           initialGridData={loadedGrid}
         />

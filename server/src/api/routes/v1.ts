@@ -13,39 +13,16 @@ import {
   userProfiles,
   visualizeTelemetry,
 } from "../../db/schema.js";
-import { checkRateLimit } from "../../lib/rateLimit.js";
 import { retrieve } from "../../lib/retrieve.js";
 import { sanitizeProfilePatch, upsertProfile } from "../../lib/profiles.js";
 import { buildPlannerSystemPrompt, parsePlannerJson } from "../../lib/plannerParse.js";
 import { CHAT_TEMPERATURE } from "../../lib/ragConfig.js";
-import {
-  requireUser,
-  type AppVars,
-  clientIp,
-} from "../middleware/auth.js";
+import { requireUser, type AppVars } from "../middleware/auth.js";
+import { rateOr429 } from "../middleware/rateLimit.js";
 
 export const v1Routes = new Hono<AppVars>();
 
 v1Routes.use("*", requireUser);
-
-function rateOr429(
-  c: { json: (b: unknown, s: number, h?: Record<string, string>) => Response; get: (k: "user") => { uid: string } },
-  bucket: string,
-  limit: number,
-  windowMs = 60_000,
-) {
-  const uid = c.get("user").uid;
-  const ip = clientIp(c as never);
-  const r = checkRateLimit(`${bucket}:${uid}:${ip}`, limit, windowMs);
-  if (!r.ok) {
-    return c.json(
-      { error: "Rate limit exceeded" },
-      429,
-      { "Retry-After": String(r.retryAfterSec) },
-    );
-  }
-  return null;
-}
 
 v1Routes.get("/search", async (c) => {
   const limited = rateOr429(c, "search", 20);

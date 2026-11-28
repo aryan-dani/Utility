@@ -25,7 +25,7 @@ export function TabBar({
       data-app-tabbar=""
       className={cn(
         "fixed inset-x-0 bottom-0 z-sticky md:hidden",
-        "border-t border-border/80 bg-background/90 backdrop-blur-md",
+        "border-t border-border/80 bg-card/97",
         "pb-[env(safe-area-inset-bottom)]",
         className,
       )}

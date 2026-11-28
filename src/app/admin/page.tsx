@@ -1,4 +1,9 @@
-import AdminClient from "./AdminClient";
+import dynamic from "next/dynamic";
+import PageSkeleton from "@/components/PageSkeleton";
+
+const AdminClient = dynamic(() => import("./AdminClient"), {
+  loading: () => <PageSkeleton variant="list" />,
+});
 
 export const revalidate = 86400;
 
