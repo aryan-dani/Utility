@@ -10,9 +10,13 @@ import {
   type ReactNode,
 } from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import "katex/dist/katex.min.css";
 import { CopyButton } from "@/components/ask/AskActions";
 import { renderWithCitations } from "@/components/ask/SourceCard";
+import { normalizeMathDelimiters } from "@/lib/markdownMath";
 import type { RetrievalSource } from "@/lib/rag/types";
 
 type MarkdownCodeProps = ComponentPropsWithoutRef<"code"> & { inline?: boolean };
@@ -29,9 +33,13 @@ function injectCitationChips(
     }
     if (
       isValidElement(child) &&
-      (child as ReactElement<{ children?: ReactNode }>).props.children != null
+      (child as ReactElement<{ children?: ReactNode; className?: string }>).props.children != null
     ) {
-      const el = child as ReactElement<{ children?: ReactNode }>;
+      const el = child as ReactElement<{ children?: ReactNode; className?: string }>;
+      // Never rewrite text inside KaTeX math trees.
+      if (typeof el.props.className === "string" && el.props.className.includes("katex")) {
+        return child;
+      }
       return cloneElement(el, {
         children: injectCitationChips(el.props.children, onCitationClick, sources),
       });
@@ -115,9 +123,15 @@ export function MarkdownRenderer({
     [onCitationClick, sources],
   );
 
+  const normalized = useMemo(() => normalizeMathDelimiters(markdown), [markdown]);
+
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-      {markdown}
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkMath]}
+      rehypePlugins={[rehypeKatex]}
+      components={markdownComponents}
+    >
+      {normalized}
     </ReactMarkdown>
   );
 }
