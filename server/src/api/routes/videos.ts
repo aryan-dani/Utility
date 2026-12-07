@@ -49,6 +49,7 @@ const scopeShape = {
 const listSchema = z.object({
   ...scopeShape,
   subject: z.string().trim().max(120).optional(),
+  unit: z.string().trim().max(80).optional(),
   kind: kindSchema.optional(),
   language: z.string().trim().max(16).optional(),
   q: z.string().max(200).optional(),
@@ -182,6 +183,7 @@ videoRoutes.get("/", async (c) => {
   ];
   if (!admin) conditions.push(eq(videoResources.status, "visible"));
   if (q.subject) conditions.push(eq(videoResources.subject, q.subject));
+  if (q.unit) conditions.push(eq(videoResources.unit, q.unit));
   if (q.kind) conditions.push(eq(videoResources.kind, q.kind));
   if (q.language) conditions.push(eq(videoResources.language, q.language.toLowerCase()));
 
@@ -220,14 +222,31 @@ videoRoutes.get("/", async (c) => {
         ]
       : [desc(videoResources.upvotes), desc(videoResources.createdAt)];
 
-  const rows = await db
-    .select()
-    .from(videoResources)
-    .where(and(...conditions))
-    .orderBy(...order)
-    .limit(q.limit ?? 50);
+  const unitScope = [
+    eq(videoResources.academicYear, q.academic_year),
+    eq(videoResources.branch, q.branch),
+    eq(videoResources.semester, q.semester),
+  ];
+  if (!admin) unitScope.push(eq(videoResources.status, "visible"));
+
+  const [rows, unitRows] = await Promise.all([
+    db
+      .select()
+      .from(videoResources)
+      .where(and(...conditions))
+      .orderBy(...order)
+      .limit(q.limit ?? 50),
+    db
+      .selectDistinct({ unit: videoResources.unit })
+      .from(videoResources)
+      .where(and(...unitScope)),
+  ]);
 
   const viewer = user ? await viewerFlags(db, user.uid, rows.map((row) => row.id)) : null;
+  const units = unitRows
+    .map((row) => row.unit?.trim())
+    .filter((unit): unit is string => Boolean(unit))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   return c.json(
     {
       videos: rows.map((row) =>
@@ -238,6 +257,7 @@ videoRoutes.get("/", async (c) => {
             : undefined,
         ),
       ),
+      units,
     },
     200,
     { "Cache-Control": "private, no-store" },

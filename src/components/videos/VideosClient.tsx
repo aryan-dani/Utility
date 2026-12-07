@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState, type ReactNode } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Bookmark, Flag, Search, ThumbsUp, Video } from "lucide-react";
 import { useAcademicStore } from "@/store/academicStore";
@@ -10,7 +10,6 @@ import { useAdminStatus } from "@/lib/adminStatus";
 import { videosFetch } from "@/lib/videosApi";
 import { isImeKey } from "@/lib/videosIme";
 import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtubeId";
-import { groupVideosByUnit } from "@/lib/videoGroups";
 import { notify } from "@/lib/toast";
 import { VideoDialog } from "@/components/videos/VideoDialog";
 import { VideoSelect, type VideoOption } from "@/components/videos/VideoSelect";
@@ -99,6 +98,8 @@ export default function VideosClient() {
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [composing, setComposing] = useState(false);
   const [subject, setSubject] = useState(() => searchParams.get("subject") ?? "");
+  const [unit, setUnit] = useState(() => searchParams.get("unit") ?? "");
+  const [unitOptions, setUnitOptions] = useState<string[]>([]);
   const [kind, setKind] = useState(() => searchParams.get("kind") ?? "");
   const [language, setLanguage] = useState(() => searchParams.get("language") ?? "");
   const [openId, setOpenId] = useState<string | null>(() => searchParams.get("v"));
@@ -145,6 +146,7 @@ export default function VideosClient() {
       setDraftQ(nextQ);
       setQuery(nextQ);
       setSubject(params.get("subject") ?? "");
+      setUnit(params.get("unit") ?? "");
       setKind(params.get("kind") ?? "");
       setLanguage(params.get("language") ?? "");
       setOpenId(params.get("v"));
@@ -165,6 +167,7 @@ export default function VideosClient() {
       const trimmed = query.trim();
       if (trimmed.length >= 2) params.set("q", trimmed);
       if (subject) params.set("subject", subject);
+      if (unit) params.set("unit", unit);
       if (kind) params.set("kind", kind);
       if (language.trim()) params.set("language", language.trim());
 
@@ -176,8 +179,9 @@ export default function VideosClient() {
           setLoading(false);
           return;
         }
-        const data = (await res.json()) as { videos?: VideoRow[] };
+        const data = (await res.json()) as { videos?: VideoRow[]; units?: string[] };
         setVideos(data.videos ?? []);
+        if (Array.isArray(data.units)) setUnitOptions(data.units);
         setFailed(false);
         setLoading(false);
       });
@@ -186,7 +190,7 @@ export default function VideosClient() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [academicYear, branch, semester, query, subject, kind, language, reload]);
+  }, [academicYear, branch, semester, query, subject, unit, kind, language, reload]);
 
   useEffect(() => {
     if (!canPublish) return;
@@ -365,7 +369,7 @@ export default function VideosClient() {
                 setDraftQ("");
               }
             }}
-            placeholder="Search topics"
+            placeholder="Search title, topic, unit, subject, or channel"
             aria-label="Search videos"
             className="pl-9"
             autoComplete="off"
@@ -373,7 +377,23 @@ export default function VideosClient() {
             spellCheck={false}
           />
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <VideoSelect
+            id="video-filter-unit"
+            value={unit}
+            placeholder="All units"
+            options={withCurrent(
+              [
+                { value: "", label: "All units" },
+                ...unitOptions.map((name) => ({ value: name, label: name })),
+              ],
+              unit,
+            )}
+            onChange={(value) => {
+              setUnit(value);
+              writeParam("unit", value);
+            }}
+          />
           <VideoSelect
             id="video-filter-subject"
             value={subject}
@@ -494,34 +514,29 @@ export default function VideosClient() {
             }
           />
         ) : (
-          <VideoGroups
-            videos={videos}
-            card={(video) => (
-              <li key={video.id} className="overflow-hidden rounded-2xl border border-border bg-card">
+          <ul className="grid grid-cols-1 gap-x-4 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
+            {videos.map((video) => (
+              <li key={video.id} className="min-w-0">
                 <button
                   type="button"
                   onClick={() => openVideo(video.youtube_id)}
-                  className="block w-full text-left"
+                  className="group block w-full text-left"
                 >
-                  {/* Thumbnails are loaded from i.ytimg.com by the browser, not via next/image. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={video.thumbnail_url}
-                    alt=""
-                    className="aspect-video w-full bg-surface object-cover"
-                  />
-                  <div className="space-y-1 px-4 pt-3">
-                    <h2 className="text-base font-semibold text-foreground">{video.title}</h2>
-                    <p className="text-sm text-muted">{video.channel}</p>
-                    <p className="text-xs text-muted">
-                      {[video.subject, video.topic, kindLabel(video.kind), video.language]
+                  <VideoThumb youtubeId={video.youtube_id} fallback={video.thumbnail_url} />
+                  <div className="mt-2 space-y-0.5">
+                    <h2 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground group-hover:underline">
+                      {video.title}
+                    </h2>
+                    <p className="truncate text-xs text-muted">{video.channel}</p>
+                    <p className="truncate text-xs text-muted">
+                      {[video.subject, video.unit, video.topic || kindLabel(video.kind)]
                         .filter(Boolean)
                         .join(" · ")}
                       {video.status === "hidden" ? " · Hidden" : ""}
                     </p>
                   </div>
                 </button>
-                <div className="flex flex-wrap gap-1 px-2 py-2">
+                <div className="mt-1 flex flex-wrap">
                   {user ? (
                     <>
                       <Button type="button" size="sm" variant="ghost" onClick={() => void vote(video)}>
@@ -562,8 +577,8 @@ export default function VideosClient() {
                   ) : null}
                 </div>
               </li>
-            )}
-          />
+            ))}
+          </ul>
         )}
       </div>
 
@@ -988,28 +1003,30 @@ function NamedSelect({
   );
 }
 
-function VideoGroups({
-  videos,
-  card,
-}: {
-  videos: VideoRow[];
-  card: (video: VideoRow) => ReactNode;
-}) {
-  const { groups, ungrouped } = groupVideosByUnit(videos);
+const THUMB_SIZES = ["maxresdefault", "sddefault", "hqdefault", "mqdefault"] as const;
+
+function VideoThumb({ youtubeId, fallback }: { youtubeId: string; fallback: string }) {
+  const [step, setStep] = useState(0);
+  const src =
+    step < THUMB_SIZES.length
+      ? `https://i.ytimg.com/vi/${youtubeId}/${THUMB_SIZES[step]}.jpg`
+      : fallback;
   return (
-    <div className="space-y-6">
-      {groups.map((group) => (
-        <section key={group.unit} className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">{group.unit}</h2>
-          <ul className="grid grid-cols-1 gap-3">{group.videos.map(card)}</ul>
-        </section>
-      ))}
-      {ungrouped.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">No unit</h2>
-          <ul className="grid grid-cols-1 gap-3">{ungrouped.map(card)}</ul>
-        </section>
-      ) : null}
+    <div className="overflow-hidden rounded-xl bg-surface">
+      {/* Browser loads i.ytimg.com directly. maxresdefault is sharp; smaller sizes are the fallback. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        className="aspect-video w-full object-cover"
+        onLoad={(event) => {
+          const img = event.currentTarget;
+          if (step < THUMB_SIZES.length - 1 && img.naturalWidth > 0 && img.naturalWidth < 320) {
+            setStep((current) => current + 1);
+          }
+        }}
+        onError={() => setStep((current) => current + 1)}
+      />
     </div>
   );
 }
