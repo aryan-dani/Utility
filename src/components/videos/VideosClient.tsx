@@ -550,27 +550,38 @@ export default function VideosClient() {
             className={`grid grid-cols-1 gap-x-4 gap-y-7 transition-opacity duration-150 sm:grid-cols-2 xl:grid-cols-3 ${refreshing ? "opacity-70" : ""}`}
           >
             {videos.map((video) => (
-              <li key={video.id} className="min-w-0">
+              <li key={video.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
                 <button
                   type="button"
                   onClick={() => openVideo(video.youtube_id)}
                   className="group block w-full text-left"
                 >
                   <VideoThumb youtubeId={video.youtube_id} fallback={video.thumbnail_url} />
-                  <div className="mt-2 space-y-0.5">
-                    <h2 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground group-hover:underline">
+                  <div className="space-y-1 px-3 pt-2.5">
+                    <h2 className="line-clamp-2 text-sm font-semibold leading-5 text-foreground group-hover:underline">
                       {video.title}
                     </h2>
-                    <p className="truncate text-xs text-muted">{video.channel}</p>
-                    <p className="truncate text-xs text-muted">
+                    <p className="truncate text-xs leading-4 text-muted">{video.channel}</p>
+                    <div className="flex flex-wrap gap-1 pt-0.5">
                       {[video.subject, video.unit, video.topic || kindLabel(video.kind)]
                         .filter(Boolean)
-                        .join(" · ")}
-                      {video.status === "hidden" ? " · Hidden" : ""}
-                    </p>
+                        .map((chip, index) => (
+                          <span
+                            key={`${chip}-${index}`}
+                            className="max-w-full truncate rounded-md bg-surface px-1.5 py-0.5 text-[11px] leading-4 text-muted"
+                          >
+                            {chip}
+                          </span>
+                        ))}
+                      {video.status === "hidden" ? (
+                        <span className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] leading-4 text-muted">
+                          Hidden
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </button>
-                <div className="mt-1 flex flex-wrap">
+                <div className="mt-1.5 flex flex-wrap gap-0.5 px-1.5 pb-2">
                   {user ? (
                     <>
                       <Button
