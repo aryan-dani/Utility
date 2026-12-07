@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Bookmark, Flag, Search, ThumbsUp, Video } from "lucide-react";
 import { useAcademicStore } from "@/store/academicStore";
@@ -10,7 +10,10 @@ import { useAdminStatus } from "@/lib/adminStatus";
 import { videosFetch } from "@/lib/videosApi";
 import { isImeKey } from "@/lib/videosIme";
 import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtubeId";
+import { groupVideosByUnit } from "@/lib/videoGroups";
 import { notify } from "@/lib/toast";
+import { VideoDialog } from "@/components/videos/VideoDialog";
+import { VideoSelect, type VideoOption } from "@/components/videos/VideoSelect";
 import {
   Button,
   ButtonLink,
@@ -18,7 +21,6 @@ import {
   ErrorState,
   Field,
   Input,
-  Modal,
   PageHeader,
   PageShell,
   Textarea,
@@ -46,6 +48,8 @@ type VideoRow = {
   thumbnail_url: string;
   subject: string;
   topic_unit: string | null;
+  unit: string | null;
+  topic: string | null;
   kind: string;
   language: string;
   upvotes: number;
@@ -63,8 +67,10 @@ type RequestRow = {
   status: string;
 };
 
-const fieldClass =
-  "h-9 w-full rounded-lg border border-border bg-card px-2.5 text-sm text-foreground";
+function withCurrent(options: VideoOption[], current: string): VideoOption[] {
+  if (!current || options.some((option) => option.value === current)) return options;
+  return [...options, { value: current, label: current }];
+}
 
 function kindLabel(value: string): string {
   return KINDS.find((item) => item.value === value)?.label ?? value;
@@ -102,6 +108,7 @@ export default function VideosClient() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [editing, setEditing] = useState<VideoRow | null>(null);
   const [postSeed, setPostSeed] = useState<{ url: string; subject: string; requestId: string | null }>({
     url: "",
     subject: "",
@@ -365,56 +372,39 @@ export default function VideosClient() {
           />
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <select
-            aria-label="Subject"
-            className={fieldClass}
+          <VideoSelect
+            id="video-filter-subject"
             value={subject}
-            onChange={(event) => {
-              setSubject(event.target.value);
-              writeParam("subject", event.target.value);
-            }}
-          >
-            <option value="">All subjects</option>
-            {subjects.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Kind"
-            className={fieldClass}
-            value={kind}
-            onChange={(event) => {
-              setKind(event.target.value);
-              writeParam("kind", event.target.value);
-            }}
-          >
-            <option value="">All kinds</option>
-            {KINDS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <Input
-            type="text"
-            value={language}
-            list="video-languages"
-            aria-label="Language"
-            placeholder="Language"
-            onChange={(event) => {
-              setLanguage(event.target.value);
-              writeParam("language", event.target.value.trim());
+            placeholder="All subjects"
+            options={[
+              { value: "", label: "All subjects" },
+              ...subjects.map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={(value) => {
+              setSubject(value);
+              writeParam("subject", value);
             }}
           />
-          <datalist id="video-languages">
-            {LANGUAGES.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </datalist>
+          <VideoSelect
+            id="video-filter-kind"
+            value={kind}
+            placeholder="All kinds"
+            options={[{ value: "", label: "All kinds" }, ...KINDS]}
+            onChange={(value) => {
+              setKind(value);
+              writeParam("kind", value);
+            }}
+          />
+          <VideoSelect
+            id="video-filter-language"
+            value={language}
+            placeholder="All languages"
+            options={[{ value: "", label: "All languages" }, ...LANGUAGES]}
+            onChange={(value) => {
+              setLanguage(value);
+              writeParam("language", value);
+            }}
+          />
         </div>
       </div>
 
@@ -492,8 +482,9 @@ export default function VideosClient() {
             }
           />
         ) : (
-          <ul className="grid grid-cols-1 gap-3">
-            {videos.map((video) => (
+          <VideoGroups
+            videos={videos}
+            card={(video) => (
               <li key={video.id} className="overflow-hidden rounded-2xl border border-border bg-card">
                 <button
                   type="button"
@@ -511,7 +502,7 @@ export default function VideosClient() {
                     <h2 className="text-base font-semibold text-foreground">{video.title}</h2>
                     <p className="text-sm text-muted">{video.channel}</p>
                     <p className="text-xs text-muted">
-                      {[video.subject, video.topic_unit, kindLabel(video.kind), video.language]
+                      {[video.subject, video.topic, kindLabel(video.kind), video.language]
                         .filter(Boolean)
                         .join(" · ")}
                       {video.status === "hidden" ? " · Hidden" : ""}
@@ -543,25 +534,30 @@ export default function VideosClient() {
                     </>
                   )}
                   {isAdmin ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void setHidden(video, video.status !== "hidden")}
-                    >
-                      {video.status === "hidden" ? "Unhide" : "Hide"}
-                    </Button>
+                    <>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(video)}>
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void setHidden(video, video.status !== "hidden")}
+                      >
+                        {video.status === "hidden" ? "Unhide" : "Hide"}
+                      </Button>
+                    </>
                   ) : null}
                 </div>
               </li>
-            ))}
-          </ul>
+            )}
+          />
         )}
       </div>
 
-      <Modal open={Boolean(openId)} onClose={closeVideo} title={playing?.title ?? "Video"} size="lg">
+      <VideoDialog open={Boolean(openId)} onClose={closeVideo} title={playing?.title ?? "Video"} wide>
         {openId ? (
-          <div className="space-y-3 p-4">
+          <div className="space-y-3">
             <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
               <iframe
                 src={nocookieEmbedUrl(openId)}
@@ -581,11 +577,11 @@ export default function VideosClient() {
             </a>
           </div>
         ) : null}
-      </Modal>
+      </VideoDialog>
 
-      <Modal open={requestOpen} onClose={() => setRequestOpen(false)} title="Request a video">
+      <VideoDialog open={requestOpen} onClose={() => setRequestOpen(false)} title="Request a video">
         <form
-          className="space-y-3 p-4"
+          className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (requestComposing.current) return;
@@ -615,12 +611,7 @@ export default function VideosClient() {
             />
           </Field>
           <Field label="Subject" htmlFor="video-request-subject">
-            <Input id="video-request-subject" name="subject" list="video-request-subjects" />
-            <datalist id="video-request-subjects">
-              {subjects.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
+            <SubjectPicker id="video-request-subject" name="subject" subjects={subjects} />
           </Field>
           <Field label="Note" htmlFor="video-request-note">
             <Textarea id="video-request-note" name="note" rows={3} maxLength={1000} />
@@ -632,9 +623,9 @@ export default function VideosClient() {
             Send request
           </Button>
         </form>
-      </Modal>
+      </VideoDialog>
 
-      <Modal open={postOpen} onClose={() => setPostOpen(false)} title="Post a link">
+      <VideoDialog open={postOpen} onClose={() => setPostOpen(false)} title="Post a link">
         <PostForm
           key={`${postSeed.requestId ?? "new"}:${postSeed.url}`}
           seed={postSeed}
@@ -647,9 +638,9 @@ export default function VideosClient() {
             setReload((n) => n + 1);
           }}
         />
-      </Modal>
+      </VideoDialog>
 
-      <Modal open={bulkOpen} onClose={() => setBulkOpen(false)} title="Bulk add">
+      <VideoDialog open={bulkOpen} onClose={() => setBulkOpen(false)} title="Bulk add">
         <BulkForm
           subjects={subjects}
           academicYear={academicYear}
@@ -661,7 +652,21 @@ export default function VideosClient() {
             setReload((n) => n + 1);
           }}
         />
-      </Modal>
+      </VideoDialog>
+
+      <VideoDialog open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit video">
+        {editing ? (
+          <EditForm
+            key={editing.id}
+            video={editing}
+            subjects={subjects}
+            onSaved={() => {
+              setEditing(null);
+              setReload((n) => n + 1);
+            }}
+          />
+        ) : null}
+      </VideoDialog>
     </PageShell>
   );
 }
@@ -733,6 +738,14 @@ function PostForm({
       notify.error("That doesn't look like a YouTube link.");
       return;
     }
+    if (!String(form.get("topic") ?? "").trim()) {
+      notify.error("Type a topic name.");
+      return;
+    }
+    if (!String(form.get("subject") ?? "").trim()) {
+      notify.error("Choose a subject.");
+      return;
+    }
     setPending(true);
     const res = await videosFetch("/v1/videos", {
       method: "POST",
@@ -742,7 +755,8 @@ function PostForm({
         branch,
         semester,
         subject: String(form.get("subject") ?? "").trim(),
-        topic_unit: String(form.get("topic_unit") ?? "").trim() || undefined,
+        unit: String(form.get("unit") ?? "").trim() || undefined,
+        topic: String(form.get("topic") ?? "").trim(),
         kind: String(form.get("kind") ?? "concept"),
         language: String(form.get("language") ?? "en").trim() || "en",
       },
@@ -781,7 +795,7 @@ function PostForm({
   }
 
   return (
-    <form className="space-y-3 p-4" onSubmit={(event) => void onSubmit(event)}>
+    <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
       <Field label="YouTube link" htmlFor="video-post-url">
         <Input
           id="video-post-url"
@@ -799,47 +813,33 @@ function PostForm({
         />
       </Field>
       <Field label="Subject" htmlFor="video-post-subject">
-        <Input
+        <NamedSelect
           id="video-post-subject"
           name="subject"
-          required
           defaultValue={seed.subject}
-          list="video-post-subjects"
+          options={subjects.map((name) => ({ value: name, label: name }))}
+          placeholder="Subject"
+          allowCustom
         />
-        <datalist id="video-post-subjects">
-          {subjects.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
       </Field>
-      <Field label="Topic or unit" htmlFor="video-post-topic">
-        <Input id="video-post-topic" name="topic_unit" maxLength={80} />
+      <Field label="Unit" htmlFor="video-post-unit" hint="Groups this video. Leave blank if it has no unit yet.">
+        <Input id="video-post-unit" name="unit" maxLength={80} autoComplete="off" />
+      </Field>
+      <Field label="Topic" htmlFor="video-post-topic" hint="Type the name students will search for.">
+        <Input id="video-post-topic" name="topic" required maxLength={200} autoComplete="off" />
       </Field>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Field label="Kind" htmlFor="video-post-kind">
-          <select id="video-post-kind" name="kind" className={fieldClass} defaultValue="concept">
-            {KINDS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          <NamedSelect id="video-post-kind" name="kind" defaultValue="concept" options={[...KINDS]} />
         </Field>
         <Field label="Language" htmlFor="video-post-language">
-          <Input
+          <NamedSelect
             id="video-post-language"
             name="language"
             defaultValue="en"
-            list="video-post-languages"
-            maxLength={16}
+            options={[...LANGUAGES]}
+            allowCustom
           />
-          <datalist id="video-post-languages">
-            {LANGUAGES.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </datalist>
         </Field>
       </div>
       <Button type="submit" size="sm" disabled={pending}>
@@ -870,6 +870,14 @@ function BulkForm({
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
+    if (!String(form.get("topic") ?? "").trim()) {
+      notify.error("Type a topic name.");
+      return;
+    }
+    if (!String(form.get("subject") ?? "").trim()) {
+      notify.error("Choose a subject.");
+      return;
+    }
     setPending(true);
     const res = await videosFetch("/v1/videos/bulk", {
       method: "POST",
@@ -879,6 +887,8 @@ function BulkForm({
         branch,
         semester,
         subject: String(form.get("subject") ?? "").trim(),
+        unit: String(form.get("unit") ?? "").trim() || undefined,
+        topic: String(form.get("topic") ?? "").trim(),
         kind: String(form.get("kind") ?? "concept"),
         language: String(form.get("language") ?? "en").trim() || "en",
       },
@@ -897,40 +907,245 @@ function BulkForm({
   }
 
   return (
-    <form className="space-y-3 p-4" onSubmit={(event) => void onSubmit(event)}>
+    <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
       <Field label="Links" htmlFor="video-bulk-urls" hint="One YouTube URL per line, up to 50.">
-        <Textarea id="video-bulk-urls" name="urls" required rows={6} />
+        <Textarea id="video-bulk-urls" name="urls" required rows={5} />
       </Field>
       <Field label="Subject" htmlFor="video-bulk-subject">
-        <Input
+        <NamedSelect
           id="video-bulk-subject"
           name="subject"
-          required
           defaultValue={defaultSubject}
-          list="video-bulk-subjects"
+          options={subjects.map((name) => ({ value: name, label: name }))}
+          placeholder="Subject"
+          allowCustom
         />
-        <datalist id="video-bulk-subjects">
-          {subjects.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
+      </Field>
+      <Field label="Unit" htmlFor="video-bulk-unit" hint="Every link in this batch uses this unit.">
+        <Input id="video-bulk-unit" name="unit" maxLength={80} autoComplete="off" />
+      </Field>
+      <Field label="Topic" htmlFor="video-bulk-topic" hint="The name students will search for.">
+        <Input id="video-bulk-topic" name="topic" required maxLength={200} autoComplete="off" />
       </Field>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Field label="Kind" htmlFor="video-bulk-kind">
-          <select id="video-bulk-kind" name="kind" className={fieldClass} defaultValue="concept">
-            {KINDS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          <NamedSelect id="video-bulk-kind" name="kind" defaultValue="concept" options={[...KINDS]} />
         </Field>
         <Field label="Language" htmlFor="video-bulk-language">
-          <Input id="video-bulk-language" name="language" defaultValue="en" maxLength={16} />
+          <NamedSelect
+            id="video-bulk-language"
+            name="language"
+            defaultValue="en"
+            options={[...LANGUAGES]}
+            allowCustom
+          />
         </Field>
       </div>
       <Button type="submit" size="sm" disabled={pending}>
         {pending ? "Posting…" : "Post all"}
+      </Button>
+    </form>
+  );
+}
+
+function NamedSelect({
+  id,
+  name,
+  defaultValue,
+  options,
+  placeholder = "Select",
+  allowCustom = false,
+}: {
+  id: string;
+  name: string;
+  defaultValue: string;
+  options: VideoOption[];
+  placeholder?: string;
+  allowCustom?: boolean;
+}) {
+  const [value, setValue] = useState(defaultValue);
+  return (
+    <>
+      <input type="hidden" name={name} value={value} />
+      <VideoSelect
+        id={id}
+        value={value}
+        options={withCurrent(options, value)}
+        placeholder={placeholder}
+        allowCustom={allowCustom}
+        onChange={setValue}
+      />
+    </>
+  );
+}
+
+function SubjectPicker({
+  id,
+  name,
+  subjects,
+}: {
+  id: string;
+  name: string;
+  subjects: string[];
+}) {
+  return (
+    <NamedSelect
+      id={id}
+      name={name}
+      defaultValue=""
+      placeholder="Subject"
+      allowCustom
+      options={subjects.map((item) => ({ value: item, label: item }))}
+    />
+  );
+}
+
+function VideoGroups({
+  videos,
+  card,
+}: {
+  videos: VideoRow[];
+  card: (video: VideoRow) => ReactNode;
+}) {
+  const { groups, ungrouped } = groupVideosByUnit(videos);
+  return (
+    <div className="space-y-6">
+      {groups.map((group) => (
+        <section key={group.unit} className="space-y-3">
+          <h2 className="text-sm font-semibold text-foreground">{group.unit}</h2>
+          <ul className="grid grid-cols-1 gap-3">{group.videos.map(card)}</ul>
+        </section>
+      ))}
+      {ungrouped.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold text-foreground">No unit</h2>
+          <ul className="grid grid-cols-1 gap-3">{ungrouped.map(card)}</ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function EditForm({
+  video,
+  subjects,
+  onSaved,
+}: {
+  video: VideoRow;
+  subjects: string[];
+  onSaved: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [subject, setSubject] = useState(video.subject);
+  const [kind, setKind] = useState(video.kind);
+  const [language, setLanguage] = useState(video.language);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    const url = String(form.get("url") ?? "").trim();
+    if (url && !parseYouTubeId(url)) {
+      notify.error("That doesn't look like a YouTube link.");
+      return;
+    }
+    if (!subject.trim() || !String(form.get("title") ?? "").trim()) {
+      notify.error("Title and subject are required.");
+      return;
+    }
+    setPending(true);
+    const res = await videosFetch(`/v1/videos/${video.id}`, {
+      method: "PATCH",
+      body: {
+        title: String(form.get("title") ?? "").trim(),
+        channel: String(form.get("channel") ?? "").trim(),
+        subject: subject.trim(),
+        unit: String(form.get("unit") ?? "").trim() || null,
+        topic: String(form.get("topic") ?? "").trim() || null,
+        kind,
+        language: language.trim() || "en",
+        url: url || undefined,
+      },
+    });
+    setPending(false);
+    if (!res) {
+      notify.error("The home server didn't answer.");
+      return;
+    }
+    if (res.status === 409) {
+      notify.error("That subject already has this video.");
+      return;
+    }
+    const data = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    if (!res.ok) {
+      notify.error(
+        data?.error === "different_video"
+          ? "That link is a different video. Post it as a new one."
+          : "Could not save those changes.",
+      );
+      return;
+    }
+    notify.success("Video updated.");
+    onSaved();
+  }
+
+  return (
+    <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
+      <Field label="Title" htmlFor="video-edit-title">
+        <Input id="video-edit-title" name="title" required maxLength={300} defaultValue={video.title} />
+      </Field>
+      <Field label="Channel" htmlFor="video-edit-channel">
+        <Input id="video-edit-channel" name="channel" maxLength={200} defaultValue={video.channel} />
+      </Field>
+      <Field label="YouTube link" htmlFor="video-edit-url" hint="Only if it is the same video. A different link needs a new post.">
+        <Input
+          id="video-edit-url"
+          name="url"
+          defaultValue={youtubeWatchUrl(video.youtube_id)}
+          inputMode="url"
+          autoComplete="off"
+        />
+      </Field>
+      <Field label="Subject" htmlFor="video-edit-subject">
+        <VideoSelect
+          id="video-edit-subject"
+          value={subject}
+          allowCustom
+          placeholder="Subject"
+          options={withCurrent(
+            subjects.map((name) => ({ value: name, label: name })),
+            subject,
+          )}
+          onChange={setSubject}
+        />
+      </Field>
+      <Field label="Unit" htmlFor="video-edit-unit">
+        <Input id="video-edit-unit" name="unit" maxLength={80} defaultValue={video.unit ?? ""} autoComplete="off" />
+      </Field>
+      <Field label="Topic" htmlFor="video-edit-topic" hint="Free text. Search matches this name.">
+        <Input id="video-edit-topic" name="topic" maxLength={200} defaultValue={video.topic ?? ""} autoComplete="off" />
+      </Field>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Field label="Kind" htmlFor="video-edit-kind">
+          <VideoSelect
+            id="video-edit-kind"
+            value={kind}
+            options={withCurrent([...KINDS], kind)}
+            onChange={setKind}
+          />
+        </Field>
+        <Field label="Language" htmlFor="video-edit-language">
+          <VideoSelect
+            id="video-edit-language"
+            value={language}
+            allowCustom
+            options={withCurrent([...LANGUAGES], language)}
+            onChange={setLanguage}
+          />
+        </Field>
+      </div>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
       </Button>
     </form>
   );

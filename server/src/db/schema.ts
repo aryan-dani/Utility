@@ -478,6 +478,8 @@ export const videoResources = pgTable(
     semester: integer("semester").notNull(),
     subject: text("subject").notNull(),
     topicUnit: text("topic_unit"),
+    unit: text("unit"),
+    topic: text("topic"),
     kind: varchar("kind", { length: 32 }).notNull(),
     language: varchar("language", { length: 16 }).notNull().default("en"),
     addedBy: text("added_by"),

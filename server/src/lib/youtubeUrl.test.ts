@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseYouTubeId } from "./youtubeUrl.js";
+import { parseYouTubeId, sameVideoUrlChange } from "./youtubeUrl.js";
 
 const ID = "dQw4w9WgxcQ";
 
@@ -33,5 +33,11 @@ describe("parseYouTubeId", () => {
     expect(parseYouTubeId("https://example.com/watch?v=" + ID)).toBeNull();
     expect(parseYouTubeId("https://www.youtube.com/watch?v=short")).toBeNull();
     expect(parseYouTubeId("not a url")).toBeNull();
+  });
+
+  it("allows an edit only when the link is the same video", () => {
+    expect(sameVideoUrlChange(ID, `https://youtu.be/${ID}`)).toBe("same");
+    expect(sameVideoUrlChange(ID, "https://www.youtube.com/watch?v=abcdefghijk")).toBe("different");
+    expect(sameVideoUrlChange(ID, "https://www.youtube.com/playlist?list=PLxxxxxxxx")).toBe("bad");
   });
 });

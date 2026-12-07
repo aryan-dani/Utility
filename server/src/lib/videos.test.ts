@@ -135,6 +135,7 @@ describe("video search SQL", () => {
   it("uses trigram similarity and does not stem with english tsvector", () => {
     const src = readFileSync(new URL("../api/routes/videos.ts", import.meta.url), "utf8");
     expect(src).toContain("word_similarity");
+    expect(src).toContain("videoResources.topic");
     expect(src).not.toContain("to_tsvector");
   });
 });

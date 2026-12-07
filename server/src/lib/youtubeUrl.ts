@@ -78,3 +78,13 @@ export function nocookieEmbedUrl(youtubeId: string): string {
 export function thumbnailFallback(youtubeId: string): string {
   return `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`;
 }
+
+/** An edited link may only stay if it is the same video. */
+export function sameVideoUrlChange(
+  currentId: string,
+  nextUrl: string,
+): "same" | "different" | "bad" {
+  const parsed = parseYouTubeId(nextUrl);
+  if (!parsed) return "bad";
+  return parsed === currentId.trim() ? "same" : "different";
+}

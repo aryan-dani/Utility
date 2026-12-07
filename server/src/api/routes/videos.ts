@@ -25,7 +25,7 @@ import {
   videoQueryTokens,
   type BulkItem,
 } from "../../lib/videos.js";
-import { parseYouTubeId } from "../../lib/youtubeUrl.js";
+import { parseYouTubeId, sameVideoUrlChange } from "../../lib/youtubeUrl.js";
 import { optionalUser, requireAdmin, requireUser, type AppVars } from "../middleware/auth.js";
 import { rateIpOr429, rateOr429 } from "../middleware/rateLimit.js";
 
@@ -59,6 +59,8 @@ const postSchema = z.object({
   url: z.string().trim().min(1).max(2000),
   subject: z.string().trim().min(1).max(120),
   topic_unit: z.string().trim().max(80).optional(),
+  unit: z.string().trim().max(80).optional(),
+  topic: z.string().trim().min(1).max(200),
   kind: kindSchema,
   language: z.string().trim().min(1).max(16).optional(),
 });
@@ -70,9 +72,14 @@ const bulkSchema = postSchema.omit({ url: true, topic_unit: true }).extend({
 const patchSchema = z.object({
   subject: z.string().trim().min(1).max(120).optional(),
   topic_unit: z.string().trim().max(80).nullable().optional(),
+  unit: z.string().trim().max(80).nullable().optional(),
+  topic: z.string().trim().max(200).nullable().optional(),
+  title: z.string().trim().min(1).max(300).optional(),
+  channel: z.string().trim().max(200).optional(),
   kind: kindSchema.optional(),
   language: z.string().trim().min(1).max(16).optional(),
   status: z.enum(["visible", "hidden"]).optional(),
+  url: z.string().trim().max(2000).optional(),
 });
 
 const requestSchema = z.object({
@@ -120,6 +127,8 @@ function videoDto(
     semester: row.semester,
     subject: row.subject,
     topic_unit: row.topicUnit,
+    unit: row.unit,
+    topic: row.topic,
     kind: row.kind,
     language: row.language,
     upvotes: row.upvotes,
@@ -185,6 +194,8 @@ videoRoutes.get("/", async (c) => {
     const pattern = likePattern(token);
     return sql`(
       ${videoResources.title} ILIKE ${pattern} ESCAPE '\\'
+      OR coalesce(${videoResources.topic}, '') ILIKE ${pattern} ESCAPE '\\'
+      OR coalesce(${videoResources.unit}, '') ILIKE ${pattern} ESCAPE '\\'
       OR coalesce(${videoResources.topicUnit}, '') ILIKE ${pattern} ESCAPE '\\'
     )`;
   });
@@ -195,6 +206,8 @@ videoRoutes.get("/", async (c) => {
           sql`CASE WHEN ${sql.join(titleHits, sql` AND `)} THEN 1 ELSE 0 END DESC`,
           sql`(
             word_similarity(${fullQuery}, ${videoResources.title}) * 2
+            + word_similarity(${fullQuery}, coalesce(${videoResources.topic}, '')) * 2
+            + word_similarity(${fullQuery}, coalesce(${videoResources.unit}, ''))
             + word_similarity(${fullQuery}, coalesce(${videoResources.topicUnit}, ''))
             + word_similarity(${fullQuery}, ${videoResources.subject})
             + word_similarity(${fullQuery}, coalesce(${videoResources.channel}, ''))
@@ -343,6 +356,8 @@ async function insertCatalogVideo(
     semester: number;
     subject: string;
     topicUnit: string | null;
+    unit: string | null;
+    topic: string;
     kind: (typeof VIDEO_KINDS)[number];
     language: string;
     addedBy: string;
@@ -365,6 +380,8 @@ async function insertCatalogVideo(
       semester: input.semester,
       subject: input.subject,
       topicUnit: input.topicUnit,
+      unit: input.unit,
+      topic: input.topic,
       kind: input.kind,
       language: input.language,
       addedBy: input.addedBy,
@@ -399,6 +416,8 @@ videoRoutes.post("/bulk", requireAdmin, async (c) => {
       semester: parsed.data.semester,
       subject: parsed.data.subject,
       topicUnit: null,
+      unit: blankToNull(parsed.data.unit),
+      topic: parsed.data.topic,
       kind: parsed.data.kind,
       language,
       addedBy: user.uid,
@@ -422,6 +441,8 @@ videoRoutes.post("/", requireAdmin, async (c) => {
     semester: data.semester,
     subject: data.subject,
     topicUnit: blankToNull(data.topic_unit),
+    unit: blankToNull(data.unit),
+    topic: data.topic,
     kind: data.kind,
     language: (data.language ?? "en").toLowerCase(),
     addedBy: c.get("user").uid,
@@ -453,17 +474,41 @@ videoRoutes.patch("/:id", requireAdmin, async (c) => {
   const parsed = patchSchema.safeParse(await readJson(c));
   if (!parsed.success) return c.json({ error: "No valid updates" }, 400);
   const data = parsed.data;
-  if (!data.subject && data.topic_unit === undefined && !data.kind && !data.language && !data.status) {
-    return c.json({ error: "No valid updates" }, 400);
-  }
+  const hasEdit =
+    Boolean(data.subject) ||
+    data.topic_unit !== undefined ||
+    data.unit !== undefined ||
+    data.topic !== undefined ||
+    Boolean(data.title) ||
+    data.channel !== undefined ||
+    Boolean(data.kind) ||
+    Boolean(data.language) ||
+    Boolean(data.status) ||
+    Boolean(data.url);
+  if (!hasEdit) return c.json({ error: "No valid updates" }, 400);
   const db = getDb();
   const id = c.req.param("id");
   const [row] = await db.select().from(videoResources).where(eq(videoResources.id, id)).limit(1);
   if (!row) return c.json({ error: "Video not found" }, 404);
 
+  if (data.url) {
+    const urlChange = sameVideoUrlChange(row.youtubeId, data.url);
+    if (urlChange === "bad") return c.json({ error: "bad_url" }, 400);
+    if (urlChange === "different") {
+      return c.json(
+        { error: "different_video", message: "That link is a different video. Post it as a new one." },
+        400,
+      );
+    }
+  }
+
   const updates: Partial<typeof videoResources.$inferInsert> = { updatedAt: new Date() };
   if (data.subject) updates.subject = data.subject;
   if (data.topic_unit !== undefined) updates.topicUnit = data.topic_unit;
+  if (data.unit !== undefined) updates.unit = blankToNull(data.unit ?? undefined);
+  if (data.topic !== undefined) updates.topic = blankToNull(data.topic ?? undefined);
+  if (data.title) updates.title = data.title;
+  if (data.channel !== undefined) updates.channel = data.channel.trim();
   if (data.kind) updates.kind = data.kind;
   if (data.language) updates.language = data.language.toLowerCase();
   if (data.status === "hidden") updates.status = "hidden";
