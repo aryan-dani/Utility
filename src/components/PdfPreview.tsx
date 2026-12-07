@@ -12,6 +12,7 @@ import {
 } from "react";
 import { ExternalLink } from "lucide-react";
 import { matchCachedDriveFile } from "@/lib/driveFileCache";
+import { pageAtScrollTop } from "@/lib/pdfPageLayout";
 import { setReadingProgress } from "@/lib/readingProgress";
 import { updateRecentPage } from "@/lib/recentResources";
 import { PdfPage, type PdfDocument, type PdfModule } from "@/components/pdf/PdfPage";
@@ -32,6 +33,8 @@ interface PdfPreviewProps {
   fallbackUrl: string;
   resourceId?: string;
   sourceUrl?: string | null;
+  /** 1-based page to restore once the document opens. */
+  initialPage?: number | null;
   onReady?: () => void;
   onFail?: () => void;
 }
@@ -39,6 +42,8 @@ interface PdfPreviewProps {
 type FindHit = { page: number; snippet: string; occurrence: number };
 
 const BUFFER_PAGES = 3;
+/** Matches `mb-4` on painted pages / placeholders. */
+const PAGE_GAP_PX = 16;
 
 let cachedPdfjsModule: PdfModule | null = null;
 async function getPdfjs(): Promise<PdfModule> {
@@ -50,6 +55,14 @@ async function getPdfjs(): Promise<PdfModule> {
   return cachedPdfjsModule;
 }
 
+function visibleWindow(center: number, pageCount: number): Set<number> {
+  const start = Math.max(1, center - BUFFER_PAGES);
+  const end = Math.min(pageCount, center + BUFFER_PAGES);
+  const next = new Set<number>();
+  for (let i = start; i <= end; i++) next.add(i);
+  return next;
+}
+
 const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
   function PdfPreview(
     {
@@ -59,6 +72,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       fallbackUrl,
       resourceId,
       sourceUrl,
+      initialPage = null,
       onReady,
       onFail,
     },
@@ -70,6 +84,12 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const docRef = useRef<PdfDocument | null>(null);
     const onReadyRef = useRef(onReady);
     const onFailRef = useRef(onFail);
+    /** While set, scroll is locked to this page index through height settle. */
+    const anchorPageRef = useRef<number | null>(null);
+    const anchorClearTimerRef = useRef<number | null>(null);
+    const heightsRef = useRef<Record<number, number>>({});
+    const pageCountRef = useRef(0);
+    const suppressProgressRef = useRef(false);
 
     useEffect(() => {
       onReadyRef.current = onReady;
@@ -91,6 +111,9 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const [hitIndex, setHitIndex] = useState(0);
     const [jumpValue, setJumpValue] = useState("1");
     const [pageTexts, setPageTexts] = useState<string[]>([]);
+
+    heightsRef.current = heights;
+    pageCountRef.current = pageCount;
 
     useLayoutEffect(() => {
       if (docRef.current) {
@@ -127,9 +150,59 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const activeHit = hits[clampedHitIndex] ?? null;
     const activeOccurrenceOnPage = activeHit ? activeHit.occurrence : -1;
 
+    const applyScrollToPage = useCallback((n: number, behavior: ScrollBehavior = "auto") => {
+      const root = scrollRef.current;
+      if (!root) return;
+      const el = root.querySelector(`[data-pdf-slot="${n}"]`) as HTMLElement | null;
+      if (!el) return;
+      const top =
+        el.getBoundingClientRect().top -
+        root.getBoundingClientRect().top +
+        root.scrollTop;
+      root.scrollTo({ top: Math.max(0, top), behavior });
+    }, []);
+
+    const lockToPage = useCallback(
+      (n: number, opts?: { smooth?: boolean }) => {
+        const count = pageCountRef.current;
+        if (count <= 0) return;
+        const target = Math.min(count, Math.max(1, n));
+        // Never persist progress while heights are still settling under an anchor.
+        suppressProgressRef.current = true;
+        anchorPageRef.current = target;
+        setVisible(visibleWindow(target, count));
+        setPage(target);
+        setJumpValue(String(target));
+
+        const behavior: ScrollBehavior = opts?.smooth ? "smooth" : "auto";
+        // Double rAF: wait for the expanded virtual window to commit before measuring.
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            applyScrollToPage(target, behavior);
+          });
+        });
+
+        if (anchorClearTimerRef.current != null) {
+          window.clearTimeout(anchorClearTimerRef.current);
+        }
+        // Hold the anchor through placeholder → real height swaps, then release.
+        anchorClearTimerRef.current = window.setTimeout(() => {
+          applyScrollToPage(target, "auto");
+          anchorPageRef.current = null;
+          suppressProgressRef.current = false;
+          anchorClearTimerRef.current = null;
+        }, 450);
+      },
+      [applyScrollToPage],
+    );
+    const lockToPageRef = useRef(lockToPage);
+    lockToPageRef.current = lockToPage;
+
     useEffect(() => {
       const gen = ++genRef.current;
       let cancelled = false;
+      anchorPageRef.current = null;
+      suppressProgressRef.current = false;
 
       queueMicrotask(() => {
         if (cancelled) return;
@@ -140,6 +213,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         setPageCount(0);
         setPage(1);
         setJumpValue("1");
+        setHeights({});
         setVisible(new Set([1, 2, 3, 4]));
         setHitIndex(0);
         setPageTexts([]);
@@ -174,19 +248,24 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           setPdfjs(mod);
           setPdf(doc);
           setPageCount(doc.numPages);
-          setPage(1);
-          setJumpValue("1");
-          setVisible(
-            new Set(
-              Array.from(
-                { length: Math.min(4, doc.numPages) },
-                (_, i) => i + 1,
-              ),
-            ),
-          );
+
+          const resume =
+            initialPage && initialPage > 1
+              ? Math.min(doc.numPages, Math.max(1, Math.floor(initialPage)))
+              : 1;
+          setPage(resume);
+          setJumpValue(String(resume));
+          setVisible(visibleWindow(resume, doc.numPages));
           setLoading(false);
-          // Reveal the PDF viewer immediately once the document opens instead of blocking on all pages.
           onReadyRef.current?.();
+
+          if (resume > 1) {
+            // Defer until slots exist in the DOM.
+            requestAnimationFrame(() => {
+              if (cancelled || gen !== genRef.current) return;
+              lockToPageRef.current(resume);
+            });
+          }
 
           // Extract text incrementally in small yielded chunks so first-page interaction stays smooth.
           const texts: string[] = [];
@@ -225,18 +304,32 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
 
       return () => {
         cancelled = true;
+        if (anchorClearTimerRef.current != null) {
+          window.clearTimeout(anchorClearTimerRef.current);
+          anchorClearTimerRef.current = null;
+        }
         if (docRef.current) {
           void docRef.current.destroy().catch(() => {});
           docRef.current = null;
         }
       };
-    }, [driveId, ext, sourceUrl]);
+    }, [driveId, ext, sourceUrl, initialPage]);
 
-    const onHeight = useCallback((pageNum: number, height: number) => {
-      setHeights((prev) =>
-        prev[pageNum] === height ? prev : { ...prev, [pageNum]: height },
-      );
-    }, []);
+    const onHeight = useCallback(
+      (pageNum: number, height: number) => {
+        setHeights((prev) => {
+          if (prev[pageNum] === height) return prev;
+          return { ...prev, [pageNum]: height };
+        });
+        // Re-pin while placeholders swap for real page metrics — this is the
+        // main cure for "refresh on 64, land on 81".
+        const anchor = anchorPageRef.current;
+        if (anchor != null) {
+          requestAnimationFrame(() => applyScrollToPage(anchor, "auto"));
+        }
+      },
+      [applyScrollToPage],
+    );
 
     const estimatedHeight = useMemo(() => {
       const vals = Object.values(heights);
@@ -244,20 +337,35 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       return vals.reduce((a, b) => a + b, 0) / vals.length;
     }, [heights]);
 
-    const scrollToPage = useCallback((n: number) => {
-      const el = scrollRef.current?.querySelector(`[data-pdf-page="${n}"]`);
-      el?.scrollIntoView({ behavior: "smooth", block: "start" });
-      setPage(n);
-      setJumpValue(String(n));
-    }, []);
+    const scrollToPage = useCallback(
+      (n: number) => {
+        lockToPage(n, { smooth: true });
+      },
+      [lockToPage],
+    );
 
+    // Zoom changes every page's painted height — re-pin so we don't drift.
+    const scaleBootRef = useRef(true);
+    useEffect(() => {
+      if (scaleBootRef.current) {
+        scaleBootRef.current = false;
+        return;
+      }
+      if (!pdf || pageCount === 0) return;
+      lockToPage(page);
+      // Intentionally depends on scale only; page is read from the latest render.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [scale]);
+
+    const activeHitKey = activeHit
+      ? `${activeHit.page}:${activeHit.occurrence}`
+      : "";
     useEffect(() => {
       if (!activeHit) return;
-      const el = scrollRef.current?.querySelector(
-        `[data-pdf-page="${activeHit.page}"]`,
-      );
-      el?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, [activeHit]);
+      lockToPage(activeHit.page, { smooth: true });
+      // Only re-anchor when the active match identity changes.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by activeHitKey
+    }, [activeHitKey, lockToPage]);
 
     const openFindBar = useCallback(() => {
       if (!pdf) return;
@@ -279,69 +387,55 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       [findOpen, openFindBar, scrollToPage],
     );
 
-    // True sliding-window virtualization around intersecting pages.
+    // Expand the paint window from intersecting slots only — never trust IO for
+    // the "current page" number (ratios drift while heights settle).
     useEffect(() => {
       const root = scrollRef.current;
       if (!root || pageCount === 0) return;
 
       const intersecting = new Set<number>();
-      const ratios = new Map<number, number>();
 
       const observer = new IntersectionObserver(
         (entries) => {
           for (const e of entries) {
-            const num = Number((e.target as HTMLElement).dataset.pdfPage);
+            const num = Number((e.target as HTMLElement).dataset.pdfSlot);
             if (!num) continue;
-            if (e.isIntersecting) {
-              intersecting.add(num);
-              ratios.set(num, e.intersectionRatio);
-            } else {
-              intersecting.delete(num);
-              ratios.delete(num);
-            }
+            if (e.isIntersecting) intersecting.add(num);
+            else intersecting.delete(num);
           }
 
-          if (intersecting.size > 0) {
-            let minPage = pageCount;
-            let maxPage = 1;
-            let bestPage: number | null = null;
-            let bestRatio = 0.25;
-            for (const num of intersecting) {
-              if (num < minPage) minPage = num;
-              if (num > maxPage) maxPage = num;
-              const r = ratios.get(num) ?? 0;
-              if (r >= bestRatio) {
-                bestRatio = r;
-                bestPage = num;
-              }
-            }
+          if (anchorPageRef.current != null) {
+            setVisible(visibleWindow(anchorPageRef.current, pageCount));
+            return;
+          }
 
-            const start = Math.max(1, minPage - BUFFER_PAGES);
-            const end = Math.min(pageCount, maxPage + BUFFER_PAGES);
-            setVisible((prev) => {
-              const nextSize = end - start + 1;
-              let unchanged = prev.size === nextSize;
-              if (unchanged) {
-                for (let i = start; i <= end; i++) {
-                  if (!prev.has(i)) {
-                    unchanged = false;
-                    break;
-                  }
+          if (intersecting.size === 0) return;
+          let minPage = pageCount;
+          let maxPage = 1;
+          for (const num of intersecting) {
+            if (num < minPage) minPage = num;
+            if (num > maxPage) maxPage = num;
+          }
+          const start = Math.max(1, minPage - BUFFER_PAGES);
+          const end = Math.min(pageCount, maxPage + BUFFER_PAGES);
+          setVisible((prev) => {
+            const nextSize = end - start + 1;
+            let unchanged = prev.size === nextSize;
+            if (unchanged) {
+              for (let i = start; i <= end; i++) {
+                if (!prev.has(i)) {
+                  unchanged = false;
+                  break;
                 }
               }
-              if (unchanged) return prev;
-              const next = new Set<number>();
-              for (let i = start; i <= end; i++) next.add(i);
-              return next;
-            });
-
-            if (bestPage != null) {
-              setPage(bestPage);
-              setJumpValue(String(bestPage));
             }
-          }
+            if (unchanged) return prev;
+            const next = new Set<number>();
+            for (let i = start; i <= end; i++) next.add(i);
+            return next;
+          });
         },
-        { root, threshold: [0.02, 0.25, 0.5] },
+        { root, threshold: [0.02, 0.25] },
       );
 
       const nodes = root.querySelectorAll("[data-pdf-slot]");
@@ -349,9 +443,41 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       return () => observer.disconnect();
     }, [pageCount, pdf]);
 
+    // Derive current page from scroll position + measured heights.
+    useEffect(() => {
+      const root = scrollRef.current;
+      if (!root || pageCount === 0) return;
+
+      let raf = 0;
+      const onScroll = () => {
+        if (raf) return;
+        raf = window.requestAnimationFrame(() => {
+          raf = 0;
+          if (anchorPageRef.current != null) return;
+          const next = pageAtScrollTop(
+            root.scrollTop,
+            pageCount,
+            heightsRef.current,
+            estimatedHeight,
+            PAGE_GAP_PX,
+          );
+          setPage((prev) => (prev === next ? prev : next));
+          setJumpValue((prev) => (prev === String(next) ? prev : String(next)));
+        });
+      };
+
+      root.addEventListener("scroll", onScroll, { passive: true });
+      return () => {
+        root.removeEventListener("scroll", onScroll);
+        if (raf) window.cancelAnimationFrame(raf);
+      };
+    }, [pageCount, pdf, estimatedHeight]);
+
     useEffect(() => {
       if (!resourceId || page < 1) return;
+      if (suppressProgressRef.current || anchorPageRef.current != null) return;
       const timer = window.setTimeout(() => {
+        if (suppressProgressRef.current || anchorPageRef.current != null) return;
         setReadingProgress(resourceId, page);
         updateRecentPage(resourceId, page);
       }, 400);
@@ -363,9 +489,8 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         if (hits.length === 0) return;
         const next = (clampedHitIndex + dir + hits.length) % hits.length;
         setHitIndex(next);
-        scrollToPage(hits[next].page);
       },
-      [hits, clampedHitIndex, scrollToPage],
+      [hits, clampedHitIndex],
     );
 
     const handleFindQueryChange = useCallback((next: string) => {
@@ -388,8 +513,8 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
 
     const handleJumpSubmit = useCallback(() => {
       const n = Math.min(pageCount, Math.max(1, Number(jumpValue) || 1));
-      scrollToPage(n);
-    }, [pageCount, jumpValue, scrollToPage]);
+      lockToPage(n, { smooth: true });
+    }, [pageCount, jumpValue, lockToPage]);
 
     return (
       <div className="relative h-full w-full flex flex-col bg-background">
@@ -453,7 +578,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
                   key={n}
                   data-pdf-slot={n}
                   data-pdf-page={n}
-                  style={{ minHeight: shouldPaint ? undefined : h }}
+                  style={{ minHeight: shouldPaint ? undefined : h + PAGE_GAP_PX }}
                 >
                   {shouldPaint ? (
                     <PdfPage

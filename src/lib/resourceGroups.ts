@@ -68,7 +68,10 @@ export function parseUnitKey(title: string): { num: number; raw: string } | null
 
 /** Parse a 4-digit year (2000–2099) from PYQ-style titles. */
 export function parseYearKey(title: string): number | null {
-  const match = title.match(/\b(20\d{2})\b/);
+  // Underscores are word chars, so normalize like parseUnitKey before \b matching.
+  // Otherwise GML_PYQ_2024_End.pdf never yields a year and every PYQ lands in "Other files".
+  const clean = title.replace(/[_\-]+/g, " ");
+  const match = clean.match(/\b(20\d{2})\b/);
   if (!match) return null;
   const year = parseInt(match[1], 10);
   return Number.isFinite(year) ? year : null;
@@ -356,15 +359,18 @@ export function groupByYear(
       children: [] as ResourceFolderNode[],
     }));
 
+  // Yearless PYQs stay at section level as file rows — never an "Other files"
+  // bucket (that reads like the vault's Other category next to Notes/PPTs).
   if (ungrouped.length > 0) {
-    result.push({
-      id: otherFolderId(subjectName),
-      kind: "other",
-      label: "Other files",
-      sortKey: 0,
-      files: sortFilesByRole(ungrouped),
-      children: [],
-    });
+    const loose = sortFilesByRole(ungrouped).map((file, index) => ({
+      id: `${otherFolderId(subjectName)}-${file.id || index}`,
+      kind: "other" as const,
+      label: file.title,
+      sortKey: index,
+      files: [file],
+      children: [] as ResourceFolderNode[],
+    }));
+    result.push(...loose);
   }
 
   return result;

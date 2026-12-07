@@ -589,14 +589,10 @@ export default function ResourceViewer({
                 fallbackUrl={driveViewUrl}
                 resourceId={resource.id}
                 sourceUrl={nativePdfWithPage}
+                initialPage={initialPage}
                 onReady={() => {
                   setNonTextLoading(false);
                   setNonTextError(false);
-                  if (initialPage && initialPage > 0) {
-                    requestAnimationFrame(() => {
-                      pdfRef.current?.scrollToPage(initialPage);
-                    });
-                  }
                 }}
                 onFail={() => {
                   setPdfDirectFailed(true);

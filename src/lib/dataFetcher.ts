@@ -88,8 +88,9 @@ export function getResourceCategory(
 ): ResourceCategory {
   const haystack = `${title} ${decodeURIComponent(url)}`.toLowerCase();
 
+  // Underscores are word chars, so \bpyq\b misses Sem_5_PYQ / GML_PYQ_2024.pdf.
   if (
-    /\bpyqs?\b|[_/-]pyqs?[_/-]|previous[_\s-]*year|past[_\s-]*paper/i.test(
+    /(?:^|[^a-z0-9])pyqs?(?=[^a-z0-9]|$)|previous[_\s-]*year|past[_\s-]*paper/i.test(
       haystack,
     )
   ) {
@@ -219,6 +220,18 @@ async function fetchCatalogFromHome(
   return promise;
 }
 
+function resolveResourceCategory(
+  title: string,
+  url: string,
+  stored: string | null | undefined,
+): ResourceCategory {
+  const inferred = getResourceCategory(title, url);
+  // Trust a specific stored category; re-infer when missing or generic "other"
+  // so Sem_5_PYQ files mislabeled in catalog still surface under PYQ.
+  if (!stored || stored === "other") return inferred;
+  return stored as ResourceCategory;
+}
+
 function fromHomeResources(
   resources: HomeCatalogPayload["resources"],
   branch: string,
@@ -226,7 +239,7 @@ function fromHomeResources(
   return normalizeResources(
     resources.map((item) => ({
       ...item,
-      category: item.category ?? getResourceCategory(item.title, item.file_url),
+      category: resolveResourceCategory(item.title, item.file_url, item.category),
     })),
     branch,
   );
@@ -367,7 +380,7 @@ async function fetchResourcesFromDBRaw(
         file_url: url,
         created_at: createdAtStr,
         subject_name: subName,
-        category: d.category || getResourceCategory(d.title || "", url),
+        category: resolveResourceCategory(d.title || "", url, d.category),
         native: d.native ?? null,
         drive_file_id: d.drive_file_id ?? null,
       });
