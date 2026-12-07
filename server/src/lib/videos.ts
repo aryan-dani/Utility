@@ -38,10 +38,16 @@ export function normalizeVideoQuery(raw: string): string {
 }
 
 /** Tokens for an AND match. Queries shorter than 2 characters search nothing. */
+const SEARCH_STOPWORDS = new Set(["of", "the", "a", "an", "to", "for", "and", "in", "on"]);
+
+/** Case-folded tokens. Tiny stopwords are dropped so "unit 3 of ML" still matches. */
 export function videoQueryTokens(raw: string): string[] {
   const q = normalizeVideoQuery(raw);
   if (q.length < 2) return [];
-  return q.split(/\s+/).filter(Boolean).slice(0, 8);
+  return q
+    .split(/\s+/)
+    .filter((token) => token && !SEARCH_STOPWORDS.has(token))
+    .slice(0, 8);
 }
 
 export function escapeLike(token: string): string {

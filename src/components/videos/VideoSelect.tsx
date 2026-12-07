@@ -114,7 +114,7 @@ export function VideoSelect({
         }}
         className={cn(
           "flex h-9 w-full items-center justify-between gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs",
-          "hover:border-border-strong hover:bg-surface/80",
+          "transition-[background-color,border-color,box-shadow] duration-150 hover:border-border-strong hover:bg-surface/80",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20",
           "disabled:cursor-not-allowed disabled:opacity-40",
           open && "border-border-strong bg-surface/80 ring-2 ring-primary/20",

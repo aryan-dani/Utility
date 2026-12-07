@@ -34,6 +34,7 @@ describe("video publisher", () => {
 
 describe("video search text", () => {
   it("keeps short codes and AND-matches tokens", () => {
+    expect(videoQueryTokens("unit 3 of ML")).toEqual(["unit", "3", "ml"]);
     expect(videoQueryTokens("OS")).toEqual(["os"]);
     expect(videoQueryTokens("AI")).toEqual(["ai"]);
     expect(videoQueryTokens("a")).toEqual([]);
@@ -153,6 +154,7 @@ describe("fetchYouTubeOEmbed", () => {
 describe("video search SQL", () => {
   it("uses trigram similarity and does not stem with english tsvector", () => {
     const src = readFileSync(new URL("../api/routes/videos.ts", import.meta.url), "utf8");
+    expect(src).toContain("strict_word_similarity");
     expect(src).toContain("word_similarity");
     expect(src).toContain("videoResources.topic");
     expect(src).not.toContain("to_tsvector");

@@ -187,35 +187,34 @@ videoRoutes.get("/", async (c) => {
   if (q.kind) conditions.push(eq(videoResources.kind, q.kind));
   if (q.language) conditions.push(eq(videoResources.language, q.language.toLowerCase()));
 
-  for (const token of tokens) {
-    const pattern = likePattern(token);
+  if (tokens.length > 0 && fullQuery.length >= 2) {
+    const tokenMatch = tokens.map((token) => {
+      const pattern = likePattern(token);
+      return sql`(
+        word_similarity(${token}, ${videoResources.searchText}) > 0.2
+        OR strict_word_similarity(${token}, ${videoResources.searchText}) > 0.25
+        OR ${videoResources.searchText} ILIKE ${pattern} ESCAPE '\\'
+      )`;
+    });
     conditions.push(sql`(
-      ${videoResources.searchText} ILIKE ${pattern} ESCAPE '\\'
-      OR word_similarity(${token}, ${videoResources.searchText}) > 0.3
+      ${sql.join(tokenMatch, sql` AND `)}
+      OR word_similarity(${fullQuery}, coalesce(${videoResources.topic}, '')) > 0.28
+      OR word_similarity(${fullQuery}, ${videoResources.title}) > 0.28
+      OR word_similarity(${fullQuery}, coalesce(${videoResources.unit}, '')) > 0.34
+      OR word_similarity(${fullQuery}, ${videoResources.subject}) > 0.34
     )`);
   }
-
-  const titleHits = tokens.map((token) => {
-    const pattern = likePattern(token);
-    return sql`(
-      ${videoResources.title} ILIKE ${pattern} ESCAPE '\\'
-      OR coalesce(${videoResources.topic}, '') ILIKE ${pattern} ESCAPE '\\'
-      OR coalesce(${videoResources.unit}, '') ILIKE ${pattern} ESCAPE '\\'
-      OR coalesce(${videoResources.topicUnit}, '') ILIKE ${pattern} ESCAPE '\\'
-    )`;
-  });
 
   const order =
     tokens.length > 0
       ? [
-          sql`CASE WHEN ${sql.join(titleHits, sql` AND `)} THEN 1 ELSE 0 END DESC`,
           sql`(
-            word_similarity(${fullQuery}, ${videoResources.title}) * 2
-            + word_similarity(${fullQuery}, coalesce(${videoResources.topic}, '')) * 2
-            + word_similarity(${fullQuery}, coalesce(${videoResources.unit}, ''))
-            + word_similarity(${fullQuery}, coalesce(${videoResources.topicUnit}, ''))
+            word_similarity(${fullQuery}, coalesce(${videoResources.topic}, '')) * 3
+            + word_similarity(${fullQuery}, ${videoResources.title}) * 2
+            + word_similarity(${fullQuery}, coalesce(${videoResources.unit}, '')) * 1.5
             + word_similarity(${fullQuery}, ${videoResources.subject})
-            + word_similarity(${fullQuery}, coalesce(${videoResources.channel}, ''))
+            + word_similarity(${fullQuery}, coalesce(${videoResources.channel}, '')) * 0.4
+            + similarity(${fullQuery}, ${videoResources.searchText})
           ) DESC`,
           desc(videoResources.upvotes),
           desc(videoResources.createdAt),

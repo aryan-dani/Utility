@@ -106,7 +106,9 @@ export default function VideosClient() {
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [requests, setRequests] = useState<RequestRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const videosRef = useRef(videos);
   const [reload, setReload] = useState(0);
   const [requestOpen, setRequestOpen] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
@@ -158,7 +160,7 @@ export default function VideosClient() {
   useEffect(() => {
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      setLoading(true);
+      setRefreshing(true);
       const params = new URLSearchParams({
         academic_year: academicYear,
         branch,
@@ -174,15 +176,23 @@ export default function VideosClient() {
       void videosFetch(`/v1/videos?${params.toString()}`).then(async (res) => {
         if (cancelled) return;
         if (!res?.ok) {
-          setFailed(true);
-          setVideos([]);
+          if (videosRef.current.length === 0) {
+            setFailed(true);
+            setVideos([]);
+          } else {
+            notify.error("Search didn't finish. Showing the last results.");
+          }
+          setRefreshing(false);
           setLoading(false);
           return;
         }
         const data = (await res.json()) as { videos?: VideoRow[]; units?: string[] };
-        setVideos(data.videos ?? []);
+        const next = data.videos ?? [];
+        videosRef.current = next;
+        setVideos(next);
         if (Array.isArray(data.units)) setUnitOptions(data.units);
         setFailed(false);
+        setRefreshing(false);
         setLoading(false);
       });
     }, 0);
@@ -238,78 +248,99 @@ export default function VideosClient() {
     return res;
   }
 
+  function patchVideo(id: string, patch: Partial<VideoRow>) {
+    setVideos((prev) => {
+      const next = prev.map((row) => (row.id === id ? { ...row, ...patch } : row));
+      videosRef.current = next;
+      return next;
+    });
+  }
+
   async function vote(video: VideoRow) {
     if (!user) return;
+    const wasOn = video.user_vote === 1;
+    const nextVote = wasOn ? null : 1;
+    patchVideo(video.id, {
+      user_vote: nextVote,
+      upvotes: Math.max(0, video.upvotes + (wasOn ? -1 : 1)),
+    });
     const res = await mutate(`/v1/videos/${video.id}/vote`);
     if (!res?.ok) {
-      notify.error("Vote failed.");
+      patchVideo(video.id, { user_vote: video.user_vote ?? null, upvotes: video.upvotes });
+      notify.error("Vote didn't save. The count is back.");
       return;
     }
     const data = (await res.json()) as { upvotes: number; user_vote: 1 | null };
-    setVideos((prev) =>
-      prev.map((row) =>
-        row.id === video.id ? { ...row, upvotes: data.upvotes, user_vote: data.user_vote } : row,
-      ),
-    );
+    patchVideo(video.id, { upvotes: data.upvotes, user_vote: data.user_vote });
   }
 
   async function save(video: VideoRow) {
     if (!user) return;
+    const wasSaved = Boolean(video.is_saved);
+    patchVideo(video.id, { is_saved: !wasSaved });
     const res = await mutate(`/v1/videos/${video.id}/save`);
     if (!res?.ok) {
-      notify.error("Save failed.");
+      patchVideo(video.id, { is_saved: wasSaved });
+      notify.error("Save didn't stick. It's back to how it was.");
       return;
     }
     const data = (await res.json()) as { saved: boolean };
-    setVideos((prev) =>
-      prev.map((row) => (row.id === video.id ? { ...row, is_saved: data.saved } : row)),
-    );
+    patchVideo(video.id, { is_saved: data.saved });
   }
 
   async function report(video: VideoRow) {
     if (!user) return;
+    patchVideo(video.id, { status: video.status === "hidden" ? "hidden" : "reported" });
     const res = await mutate(`/v1/videos/${video.id}/report`);
     if (!res?.ok) {
-      notify.error("Report failed.");
+      patchVideo(video.id, { status: video.status });
+      notify.error("Report didn't save.");
       return;
     }
     const data = (await res.json()) as { changed: boolean; hidden: boolean };
     if (!data.changed) {
+      patchVideo(video.id, { status: "reported" });
       notify.success("You already reported this video.");
       return;
     }
     if (data.hidden && !canPublish) {
-      setVideos((prev) => prev.filter((row) => row.id !== video.id));
+      setVideos((prev) => {
+        const next = prev.filter((row) => row.id !== video.id);
+        videosRef.current = next;
+        return next;
+      });
       if (openId === video.youtube_id) closeVideo();
       notify.success("Reported. This video is hidden.");
       return;
     }
+    patchVideo(video.id, { status: data.hidden ? "hidden" : "reported" });
     notify.success("Reported.");
-    setReload((n) => n + 1);
   }
 
   async function setHidden(video: VideoRow, hidden: boolean) {
+    const previous = video.status;
+    patchVideo(video.id, { status: hidden ? "hidden" : "visible" });
     const res = await videosFetch(`/v1/videos/${video.id}`, {
       method: "PATCH",
       body: { status: hidden ? "hidden" : "visible" },
     });
     if (!res?.ok) {
+      patchVideo(video.id, { status: previous });
       notify.error(hidden ? "Could not hide this video." : "Could not unhide this video.");
-      return;
     }
-    setReload((n) => n + 1);
   }
 
   async function decline(id: string) {
+    const previous = requests;
+    setRequests((prev) => prev.filter((row) => row.id !== id));
     const res = await videosFetch(`/v1/videos/requests/${id}`, {
       method: "PATCH",
       body: { status: "declined" },
     });
     if (!res?.ok) {
+      setRequests(previous);
       notify.error("Could not reject that submission.");
-      return;
     }
-    setReload((n) => n + 1);
   }
 
   return (
@@ -514,7 +545,10 @@ export default function VideosClient() {
             }
           />
         ) : (
-          <ul className="grid grid-cols-1 gap-x-4 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
+          <ul
+            aria-busy={refreshing}
+            className={`grid grid-cols-1 gap-x-4 gap-y-7 transition-opacity duration-150 sm:grid-cols-2 xl:grid-cols-3 ${refreshing ? "opacity-70" : ""}`}
+          >
             {videos.map((video) => (
               <li key={video.id} className="min-w-0">
                 <button
@@ -539,17 +573,38 @@ export default function VideosClient() {
                 <div className="mt-1 flex flex-wrap">
                   {user ? (
                     <>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => void vote(video)}>
-                        <ThumbsUp className="h-3.5 w-3.5" />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={video.user_vote === 1}
+                        className={`transition-colors duration-150 ${video.user_vote === 1 ? "bg-foreground/15 text-foreground" : ""}`}
+                        onClick={() => void vote(video)}
+                      >
+                        <ThumbsUp className={`h-3.5 w-3.5 ${video.user_vote === 1 ? "fill-current" : ""}`} />
                         {video.upvotes}
                       </Button>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => void save(video)}>
-                        <Bookmark className="h-3.5 w-3.5" />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={Boolean(video.is_saved)}
+                        className={`transition-colors duration-150 ${video.is_saved ? "bg-foreground/15 text-foreground" : ""}`}
+                        onClick={() => void save(video)}
+                      >
+                        <Bookmark className={`h-3.5 w-3.5 ${video.is_saved ? "fill-current" : ""}`} />
                         {video.is_saved ? "Saved" : "Save"}
                       </Button>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => void report(video)}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={video.status === "reported" || video.status === "hidden"}
+                        className={`transition-colors duration-150 ${video.status === "reported" ? "bg-foreground/15 text-foreground" : ""}`}
+                        onClick={() => void report(video)}
+                      >
                         <Flag className="h-3.5 w-3.5" />
-                        Report
+                        {video.status === "reported" ? "Reported" : "Report"}
                       </Button>
                     </>
                   ) : (
