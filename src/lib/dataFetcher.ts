@@ -82,11 +82,20 @@ const EXCLUDED_TITLES: string[] = [
 /** Per-branch subjects to hide from the site. Empty = show everything Drive syncs. */
 const BRANCH_SUBJECT_EXCLUSIONS: Record<string, string[]> = {};
 
+function decodeUrlForCategory(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    // Malformed percent-escapes — still classify from the raw string.
+    return url;
+  }
+}
+
 export function getResourceCategory(
   title: string,
   url: string,
 ): ResourceCategory {
-  const haystack = `${title} ${decodeURIComponent(url)}`.toLowerCase();
+  const haystack = `${title} ${decodeUrlForCategory(url)}`.toLowerCase();
 
   // Underscores are word chars, so \bpyq\b misses Sem_5_PYQ / GML_PYQ_2024.pdf.
   if (
@@ -225,11 +234,10 @@ function resolveResourceCategory(
   url: string,
   stored: string | null | undefined,
 ): ResourceCategory {
-  const inferred = getResourceCategory(title, url);
-  // Trust a specific stored category; re-infer when missing or generic "other"
-  // so Sem_5_PYQ files mislabeled in catalog still surface under PYQ.
-  if (!stored || stored === "other") return inferred;
-  return stored as ResourceCategory;
+  // Honor a specific stored category first so a bad URL decode never blocks it.
+  if (stored && stored !== "other") return stored as ResourceCategory;
+  // Re-infer when missing or generic "other" so Sem_5_PYQ paths still surface under PYQ.
+  return getResourceCategory(title, url);
 }
 
 function fromHomeResources(

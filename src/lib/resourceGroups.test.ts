@@ -49,7 +49,7 @@ describe("parseYearKey", () => {
 
 describe("groupByYear", () => {
   it("groups underscore PYQ titles by year instead of Other files", () => {
-    const folders = groupByYear(
+    const { folders, loose } = groupByYear(
       [
         makeItem("GML_PYQ_2024_End.pdf", "pyq", "a"),
         makeItem("GML_PYQ_2023_Mid.pdf", "pyq", "b"),
@@ -60,16 +60,17 @@ describe("groupByYear", () => {
     expect(folders.map((f) => f.label)).toEqual(["2024", "2023"]);
     expect(folders[0].id).toBe(yearFolderId(2024, "GML"));
     expect(folders[0].files).toHaveLength(2);
+    expect(loose).toEqual([]);
     expect(folders.some((f) => /other/i.test(f.label))).toBe(false);
   });
 
-  it("lists yearless PYQs as singleton rows, not an Other bucket", () => {
-    const folders = groupByYear(
+  it("returns yearless PYQs as loose items, not folders", () => {
+    const { folders, loose } = groupByYear(
       [makeItem("GML_Previous_Paper.pdf", "pyq", "x")],
       "GML",
     );
-    expect(folders).toHaveLength(1);
-    expect(folders[0].files).toHaveLength(1);
-    expect(folders[0].label).toBe("GML_Previous_Paper.pdf");
+    expect(folders).toEqual([]);
+    expect(loose).toHaveLength(1);
+    expect(loose[0].title).toBe("GML_Previous_Paper.pdf");
   });
 });

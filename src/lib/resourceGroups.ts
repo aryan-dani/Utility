@@ -328,11 +328,17 @@ export function groupByUnit(
   return result;
 }
 
-/** Group PYQ by year. */
+export type YearGroupResult = {
+  folders: ResourceFolderNode[];
+  /** Yearless papers — render as direct ResourceFileRow entries, not folders. */
+  loose: ResourceItem[];
+};
+
+/** Group PYQ by year. Yearless papers are returned separately as `loose`. */
 export function groupByYear(
   items: ResourceItem[],
   subjectName?: string,
-): ResourceFolderNode[] {
+): YearGroupResult {
   const buckets = new Map<number, ResourceItem[]>();
   const ungrouped: ResourceItem[] = [];
 
@@ -347,7 +353,7 @@ export function groupByYear(
     buckets.set(year, list);
   }
 
-  const result: ResourceFolderNode[] = Array.from(buckets.entries())
+  const folders: ResourceFolderNode[] = Array.from(buckets.entries())
     .sort(([a], [b]) => b - a) // newest first
     .map(([year, files]) => ({
       id: yearFolderId(year, subjectName),
@@ -359,21 +365,10 @@ export function groupByYear(
       children: [] as ResourceFolderNode[],
     }));
 
-  // Yearless PYQs stay at section level as file rows — never an "Other files"
-  // bucket (that reads like the vault's Other category next to Notes/PPTs).
-  if (ungrouped.length > 0) {
-    const loose = sortFilesByRole(ungrouped).map((file, index) => ({
-      id: `${otherFolderId(subjectName)}-${file.id || index}`,
-      kind: "other" as const,
-      label: file.title,
-      sortKey: index,
-      files: [file],
-      children: [] as ResourceFolderNode[],
-    }));
-    result.push(...loose);
-  }
-
-  return result;
+  return {
+    folders,
+    loose: sortFilesByRole(ungrouped),
+  };
 }
 
 /** Count files in a folder tree (including children). */

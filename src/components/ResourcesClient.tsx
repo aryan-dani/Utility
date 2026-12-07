@@ -803,14 +803,14 @@ export default function ResourcesClient() {
     [showPpt, filteredResources, selectedSubject],
   );
 
-  const pyqFolders = useMemo(
+  const pyqGrouped = useMemo(
     () =>
       showPyq
         ? groupByYear(
             filteredResources.filter((r) => r.category === "pyq"),
             selectedSubject ?? undefined,
           )
-        : [],
+        : { folders: [], loose: [] },
     [showPyq, filteredResources, selectedSubject],
   );
 
@@ -1085,7 +1085,8 @@ export default function ResourcesClient() {
                         title="Previous Year Questions"
                         icon={<FileText className="w-3.5 h-3.5" />}
                         accentColor="var(--accent-pyq)"
-                        folders={pyqFolders}
+                        folders={pyqGrouped.folders}
+                        fileRows={pyqGrouped.loose}
                         onOpenResource={openResource}
                         onSummarize={setSummarizingResource}
                         onShare={shareResource}

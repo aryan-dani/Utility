@@ -22,6 +22,8 @@ interface ResourceSectionProps {
   icon: React.ReactNode;
   accentColor: string;
   items?: ResourceItem[];
+  /** Flat file rows (e.g. yearless PYQs) rendered as ResourceFileRow, not cards. */
+  fileRows?: ResourceItem[];
   folders?: ResourceFolderNode[];
   onOpenResource: (item: ResourceItem) => void;
   onSummarize?: (item: ResourceItem) => void;
@@ -73,6 +75,7 @@ const ResourceSection = memo(function ResourceSection({
   icon,
   accentColor,
   items = [],
+  fileRows = [],
   folders,
   onOpenResource,
   onSummarize,
@@ -90,12 +93,15 @@ const ResourceSection = memo(function ResourceSection({
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const useFolders = Boolean(folders && folders.length > 0);
   const flattenAllSingles = Boolean(
-    useFolders && folders && allTopLevelSingletons(folders),
+    useFolders && folders && allTopLevelSingletons(folders) && fileRows.length === 0,
   );
-  const totalCount =
+  const folderCount =
     useFolders && folders
       ? folders.reduce((sum, f) => sum + countFolderFiles(f), 0)
-      : items.length;
+      : 0;
+  const totalCount = useFolders
+    ? folderCount + fileRows.length
+    : items.length + fileRows.length;
 
   const singletonCardItems =
     flattenAllSingles && folders ? collectSingletonFiles(folders) : [];
@@ -206,44 +212,48 @@ const ResourceSection = memo(function ResourceSection({
         <div>
           {/notes/i.test(title) && <NotesDisclaimer compact className="mb-3" />}
 
-          {useFolders && folders ? (
-            flattenAllSingles ? (
-              <div
-                ref={scrollRef}
-                className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm"
-              >
-                {singletonCardItems.map((item) => {
-                  const folderMatch = folders.find(
-                    (f) => singletonFile(f)?.id === item.id,
-                  );
-                  const highlighted =
-                    highlightFileId === item.id ||
-                    (!!activeFolderId && folderMatch?.id === activeFolderId);
-                  return (
-                    <div
-                      key={item.id}
-                      {...(folderMatch && activeFolderId === folderMatch.id
-                        ? { "data-folder-scroll": folderMatch.id }
-                        : {})}
-                      className={`h-full bg-card ${
-                        highlighted ? "ring-2 ring-inset ring-foreground/20" : ""
-                      }`}
-                    >
-                      <ResourceCard
-                        item={item}
-                        onOpenResource={onOpenResource}
-                        onShare={onShare}
-                        onFavorite={onFavorite}
-                        isFavorite={favoriteIds?.has(item.id)}
-                        relatedCodes={relatedCodesById[item.id]}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-border/70 overflow-hidden shadow-sm bg-card">
-                {folders.map((folder) => {
+          {useFolders && folders && flattenAllSingles ? (
+            <div
+              ref={scrollRef}
+              className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm"
+            >
+              {singletonCardItems.map((item) => {
+                const folderMatch = folders.find(
+                  (f) => singletonFile(f)?.id === item.id,
+                );
+                const highlighted =
+                  highlightFileId === item.id ||
+                  (!!activeFolderId && folderMatch?.id === activeFolderId);
+                return (
+                  <div
+                    key={item.id}
+                    {...(folderMatch && activeFolderId === folderMatch.id
+                      ? { "data-folder-scroll": folderMatch.id }
+                      : {})}
+                    className={`h-full bg-card ${
+                      highlighted ? "ring-2 ring-inset ring-foreground/20" : ""
+                    }`}
+                  >
+                    <ResourceCard
+                      item={item}
+                      onOpenResource={onOpenResource}
+                      onShare={onShare}
+                      onFavorite={onFavorite}
+                      isFavorite={favoriteIds?.has(item.id)}
+                      relatedCodes={relatedCodesById[item.id]}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {(useFolders && folders && !flattenAllSingles) || fileRows.length > 0 ? (
+            <div className="rounded-xl border border-border/70 overflow-hidden shadow-sm bg-card">
+              {useFolders &&
+                folders &&
+                !flattenAllSingles &&
+                folders.map((folder) => {
                   if (isSingletonFolder(folder)) {
                     const item = singletonFile(folder);
                     if (!item) return null;
@@ -284,9 +294,23 @@ const ResourceSection = memo(function ResourceSection({
                     />
                   );
                 })}
-              </div>
-            )
-          ) : (
+              {fileRows.map((item) => (
+                <ResourceFileRow
+                  key={item.id}
+                  item={item}
+                  onOpenResource={onOpenResource}
+                  onSummarize={onSummarize}
+                  onShare={onShare}
+                  onFavorite={onFavorite}
+                  isFavorite={favoriteIds?.has(item.id)}
+                  offlineDriveIds={offlineDriveIds}
+                  highlight={highlightFileId === item.id}
+                />
+              ))}
+            </div>
+          ) : null}
+
+          {!useFolders && items.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
               {items.map((item) => (
                 <div key={item.id} className="h-full bg-card">
@@ -301,7 +325,7 @@ const ResourceSection = memo(function ResourceSection({
                 </div>
               ))}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

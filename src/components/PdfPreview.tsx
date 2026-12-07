@@ -86,10 +86,13 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const onFailRef = useRef(onFail);
     /** While set, scroll is locked to this page index through height settle. */
     const anchorPageRef = useRef<number | null>(null);
+    const anchorGenRef = useRef(0);
     const anchorClearTimerRef = useRef<number | null>(null);
     const heightsRef = useRef<Record<number, number>>({});
     const pageCountRef = useRef(0);
+    const resourceIdRef = useRef(resourceId);
     const suppressProgressRef = useRef(false);
+    const programmaticScrollRef = useRef(false);
 
     useEffect(() => {
       onReadyRef.current = onReady;
@@ -111,9 +114,12 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const [hitIndex, setHitIndex] = useState(0);
     const [jumpValue, setJumpValue] = useState("1");
     const [pageTexts, setPageTexts] = useState<string[]>([]);
+    /** Bumped when an anchor releases so progress persistence re-runs. */
+    const [progressEpoch, setProgressEpoch] = useState(0);
 
     heightsRef.current = heights;
     pageCountRef.current = pageCount;
+    resourceIdRef.current = resourceId;
 
     useLayoutEffect(() => {
       if (docRef.current) {
@@ -159,14 +165,40 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         el.getBoundingClientRect().top -
         root.getBoundingClientRect().top +
         root.scrollTop;
+      programmaticScrollRef.current = true;
       root.scrollTo({ top: Math.max(0, top), behavior });
+      window.requestAnimationFrame(() => {
+        programmaticScrollRef.current = false;
+      });
     }, []);
+
+    const releaseAnchor = useCallback(
+      (opts?: { persistPage?: number | null }) => {
+        const persistPage = opts?.persistPage;
+        anchorPageRef.current = null;
+        suppressProgressRef.current = false;
+        if (anchorClearTimerRef.current != null) {
+          window.clearTimeout(anchorClearTimerRef.current);
+          anchorClearTimerRef.current = null;
+        }
+        const rid = resourceIdRef.current;
+        if (rid && persistPage != null && persistPage > 0) {
+          setReadingProgress(rid, persistPage);
+          updateRecentPage(rid, persistPage);
+        }
+        setProgressEpoch((n) => n + 1);
+      },
+      [],
+    );
+
+    const settleAnchorRef = useRef<() => boolean>(() => false);
 
     const lockToPage = useCallback(
       (n: number, opts?: { smooth?: boolean }) => {
         const count = pageCountRef.current;
         if (count <= 0) return;
         const target = Math.min(count, Math.max(1, n));
+        const gen = ++anchorGenRef.current;
         // Never persist progress while heights are still settling under an anchor.
         suppressProgressRef.current = true;
         anchorPageRef.current = target;
@@ -175,25 +207,44 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         setJumpValue(String(target));
 
         const behavior: ScrollBehavior = opts?.smooth ? "smooth" : "auto";
+
+        const settleIfReady = () => {
+          if (gen !== anchorGenRef.current || anchorPageRef.current !== target) {
+            return false;
+          }
+          const win = visibleWindow(target, pageCountRef.current);
+          const measured = heightsRef.current;
+          for (const p of win) {
+            if (measured[p] == null) return false;
+          }
+          applyScrollToPage(target, "auto");
+          releaseAnchor({ persistPage: target });
+          return true;
+        };
+        settleAnchorRef.current = settleIfReady;
+
         // Double rAF: wait for the expanded virtual window to commit before measuring.
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
+            if (gen !== anchorGenRef.current) return;
             applyScrollToPage(target, behavior);
+            settleIfReady();
           });
         });
 
         if (anchorClearTimerRef.current != null) {
           window.clearTimeout(anchorClearTimerRef.current);
         }
-        // Hold the anchor through placeholder → real height swaps, then release.
+        // Safety: don't hold forever if a page never reports height.
         anchorClearTimerRef.current = window.setTimeout(() => {
+          if (gen !== anchorGenRef.current || anchorPageRef.current !== target) {
+            return;
+          }
           applyScrollToPage(target, "auto");
-          anchorPageRef.current = null;
-          suppressProgressRef.current = false;
-          anchorClearTimerRef.current = null;
-        }, 450);
+          releaseAnchor({ persistPage: target });
+        }, 2000);
       },
-      [applyScrollToPage],
+      [applyScrollToPage, releaseAnchor],
     );
     const lockToPageRef = useRef(lockToPage);
     lockToPageRef.current = lockToPage;
@@ -319,14 +370,20 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       (pageNum: number, height: number) => {
         setHeights((prev) => {
           if (prev[pageNum] === height) return prev;
-          return { ...prev, [pageNum]: height };
+          const next = { ...prev, [pageNum]: height };
+          // Eagerly mirror so settleIfReady can see this height before paint.
+          heightsRef.current = next;
+          return next;
         });
         // Re-pin while placeholders swap for real page metrics — this is the
         // main cure for "refresh on 64, land on 81".
         const anchor = anchorPageRef.current;
-        if (anchor != null) {
-          requestAnimationFrame(() => applyScrollToPage(anchor, "auto"));
-        }
+        if (anchor == null) return;
+        requestAnimationFrame(() => {
+          if (anchorPageRef.current !== anchor) return;
+          if (settleAnchorRef.current()) return;
+          applyScrollToPage(anchor, "auto");
+        });
       },
       [applyScrollToPage],
     );
@@ -453,7 +510,12 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         if (raf) return;
         raf = window.requestAnimationFrame(() => {
           raf = 0;
-          if (anchorPageRef.current != null) return;
+          // User scrolled during an anchor window — cancel snap-back.
+          if (anchorPageRef.current != null && !programmaticScrollRef.current) {
+            releaseAnchor({ persistPage: null });
+          } else if (anchorPageRef.current != null) {
+            return;
+          }
           const next = pageAtScrollTop(
             root.scrollTop,
             pageCount,
@@ -471,7 +533,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         root.removeEventListener("scroll", onScroll);
         if (raf) window.cancelAnimationFrame(raf);
       };
-    }, [pageCount, pdf, estimatedHeight]);
+    }, [pageCount, pdf, estimatedHeight, releaseAnchor]);
 
     useEffect(() => {
       if (!resourceId || page < 1) return;
@@ -482,7 +544,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         updateRecentPage(resourceId, page);
       }, 400);
       return () => window.clearTimeout(timer);
-    }, [resourceId, page]);
+    }, [resourceId, page, progressEpoch]);
 
     const goHit = useCallback(
       (dir: number) => {
