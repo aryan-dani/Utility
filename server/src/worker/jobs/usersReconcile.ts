@@ -10,22 +10,31 @@ import {
   visualizeTelemetry,
 } from "../../db/schema.js";
 import { adminAuth } from "../../lib/firebase.js";
+import { listVideoActorIds, purgeUserVideoRows } from "../../lib/videos.js";
 
 /**
  * Nightly: remove Postgres rows whose Firebase Auth user no longer exists.
- * Samples distinct user ids from activity_logs (high-volume table).
+ * Samples activity logs plus video votes, saves, reports, and requests.
  */
 export async function runUsersReconcile(): Promise<void> {
   const db = getDb();
-  const rows = await db
+  const activityRows = await db
     .selectDistinct({ userId: activityLogs.userId })
     .from(activityLogs)
     .limit(2000);
+  const videoActors = await listVideoActorIds(db, 2000);
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+  for (const userId of [...activityRows.map((row) => row.userId), ...videoActors]) {
+    if (!userId || seen.has(userId) || candidates.length >= 2000) continue;
+    seen.add(userId);
+    candidates.push(userId);
+  }
   const auth = adminAuth();
   const gone: string[] = [];
-  for (let i = 0; i < rows.length; i += 100) {
-    const chunk = rows.slice(i, i + 100);
-    const res = await auth.getUsers(chunk.map((r) => ({ uid: r.userId })));
+  for (let i = 0; i < candidates.length; i += 100) {
+    const chunk = candidates.slice(i, i + 100);
+    const res = await auth.getUsers(chunk.map((uid) => ({ uid })));
     for (const missing of res.notFound) {
       if ("uid" in missing && missing.uid) {
         gone.push(missing.uid);
@@ -48,6 +57,7 @@ export async function runUsersReconcile(): Promise<void> {
       await db.delete(qaQuestions).where(inArray(qaQuestions.id, qids));
     }
     await db.delete(qaAnswers).where(eq(qaAnswers.userId, uid));
+    await purgeUserVideoRows(db, uid);
   }
   console.log(`users.reconcile removed=${gone.length}`);
 }

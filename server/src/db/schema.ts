@@ -1,5 +1,6 @@
 import {
   boolean,
+  char,
   customType,
   index,
   integer,
@@ -463,3 +464,101 @@ export const healthMeta = pgTable("health_meta", {
     .default(sql`now()`)
     .notNull(),
 });
+
+export const videoResources = pgTable(
+  "video_resources",
+  {
+    id: text("id").primaryKey(),
+    youtubeId: char("youtube_id", { length: 11 }).notNull(),
+    title: text("title").notNull(),
+    channel: text("channel").notNull().default(""),
+    thumbnailUrl: text("thumbnail_url").notNull(),
+    academicYear: varchar("academic_year", { length: 16 }).notNull(),
+    branch: varchar("branch", { length: 32 }).notNull(),
+    semester: integer("semester").notNull(),
+    subject: text("subject").notNull(),
+    topicUnit: text("topic_unit"),
+    kind: varchar("kind", { length: 32 }).notNull(),
+    language: varchar("language", { length: 16 }).notNull().default("en"),
+    addedBy: text("added_by"),
+    upvotes: integer("upvotes").notNull().default(0),
+    reportCount: integer("report_count").notNull().default(0),
+    status: varchar("status", { length: 16 }).notNull().default("visible"),
+    searchText: text("search_text").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("video_resources_slot_idx").on(
+      t.youtubeId,
+      t.academicYear,
+      t.branch,
+      t.semester,
+      t.subject,
+    ),
+    index("video_resources_scope_idx").on(t.academicYear, t.branch, t.semester, t.status),
+  ],
+);
+
+export const videoVotes = pgTable(
+  "video_votes",
+  {
+    id: text("id").primaryKey(),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videoResources.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("video_votes_user_video_idx").on(t.userId, t.videoId)],
+);
+
+export const videoReports = pgTable(
+  "video_reports",
+  {
+    id: text("id").primaryKey(),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videoResources.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("video_reports_user_video_idx").on(t.userId, t.videoId)],
+);
+
+export const videoSaves = pgTable(
+  "video_saves",
+  {
+    id: text("id").primaryKey(),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videoResources.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("video_saves_user_video_idx").on(t.userId, t.videoId)],
+);
+
+export const videoRequests = pgTable(
+  "video_requests",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    academicYear: varchar("academic_year", { length: 16 }).notNull(),
+    branch: varchar("branch", { length: 32 }).notNull(),
+    semester: integer("semester").notNull(),
+    subject: text("subject"),
+    topic: text("topic").notNull(),
+    note: text("note"),
+    youtubeUrl: text("youtube_url"),
+    status: varchar("status", { length: 16 }).notNull().default("open"),
+    fulfilledVideoId: text("fulfilled_video_id").references(() => videoResources.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("video_requests_user_idx").on(t.userId, t.createdAt),
+    index("video_requests_status_idx").on(t.status, t.createdAt),
+  ],
+);

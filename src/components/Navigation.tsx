@@ -49,7 +49,7 @@ function currentSearchParams(): URLSearchParams {
   return new URLSearchParams(window.location.search);
 }
 
-const SELECTOR_PREFIXES = ["/resources", "/syllabus", "/gpa", "/ask", "/planner", "/qa"];
+const SELECTOR_PREFIXES = ["/resources", "/syllabus", "/videos", "/gpa", "/ask", "/planner", "/qa"];
 
 function NavigationInner() {
   const pathname = normalizePathname(usePathname());

@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BookOpen,
   FileText,
+  Video,
   CalendarCheck,
   Brain,
   Users,
@@ -49,6 +50,7 @@ export const PINNED_LINKS: NavLinkItem[] = [
 
 export const ACADEMIC_LINKS: NavLinkItem[] = [
   { href: "/syllabus", label: "Syllabus", Icon: BookOpen, desc: "Course syllabus tracker" },
+  { href: "/videos", label: "Videos", Icon: Video, desc: "YouTube links for this semester" },
   { href: "/qa", label: "Doubt Board", Icon: HelpCircle, desc: "Paper doubts & syllabus scope" },
   { href: "/visualize", label: "Visualize", Icon: Waypoints, desc: "AI algorithm visualizers" },
 ];

@@ -16,3 +16,17 @@ export function rateOr429(
     "Retry-After": String(r.retryAfterSec),
   });
 }
+
+/** Anonymous catalog reads, keyed by client IP. */
+export function rateIpOr429(
+  c: Context,
+  bucket: string,
+  limit: number,
+  windowMs = 60_000,
+) {
+  const r = checkRateLimit(`${bucket}:ip:${clientIp(c)}`, limit, windowMs);
+  if (r.ok) return null;
+  return c.json({ error: "Rate limit exceeded" }, 429, {
+    "Retry-After": String(r.retryAfterSec),
+  });
+}

@@ -13,6 +13,7 @@ import {
   Building2,
   HelpCircle,
   ArrowRight,
+  Video,
   StickyNote,
 } from "lucide-react";
 import AppLink from "@/components/ui/AppLink";
@@ -386,6 +387,7 @@ export function HomeCockpit() {
         {(
           [
             { href: "/visualize", label: "Visualize", Icon: Waypoints },
+            { href: `/videos?${qs}`, label: "Videos", Icon: Video },
             { href: `/qa?${qs}`, label: "Doubt Board", Icon: HelpCircle },
             { href: "/campus", label: "Campus", Icon: Building2 },
           ] as const

@@ -21,6 +21,20 @@ export function clientIp(c: {
   );
 }
 
+/**
+ * Public catalog reads. A valid bearer token is attached for viewer flags.
+ * A missing or rejected token stays anonymous so a stale token cannot blank the page.
+ */
+export const optionalUser = createMiddleware<AppVars>(async (c, next) => {
+  const auth = c.req.header("authorization");
+  if (auth?.startsWith("Bearer ")) {
+    const user = await verifyIdToken(auth.slice(7).trim());
+    if (user) c.set("user", user);
+  }
+  c.set("clientIp", clientIp(c));
+  await next();
+});
+
 /** Require Firebase ID token for /v1/* browser routes. */
 export const requireUser = createMiddleware<AppVars>(async (c, next) => {
   const auth = c.req.header("authorization");

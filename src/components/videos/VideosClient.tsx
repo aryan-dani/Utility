@@ -1,0 +1,937 @@
+"use client";
+
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Bookmark, Flag, Search, ThumbsUp, Video } from "lucide-react";
+import { useAcademicStore } from "@/store/academicStore";
+import { useWorkspaceResources } from "@/lib/useWorkspaceResources";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
+import { useAdminStatus } from "@/lib/adminStatus";
+import { videosFetch } from "@/lib/videosApi";
+import { isImeKey } from "@/lib/videosIme";
+import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtubeId";
+import { notify } from "@/lib/toast";
+import {
+  Button,
+  ButtonLink,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  PageShell,
+  Textarea,
+} from "@/components/ui";
+
+const KINDS = [
+  { value: "concept", label: "Concept" },
+  { value: "numericals", label: "Numericals" },
+  { value: "revision", label: "Revision" },
+  { value: "full-lecture", label: "Full lecture" },
+  { value: "crash-course", label: "Crash course" },
+] as const;
+
+const LANGUAGES = [
+  { value: "en", label: "English" },
+  { value: "hi", label: "Hindi" },
+  { value: "mr", label: "Marathi" },
+];
+
+type VideoRow = {
+  id: string;
+  youtube_id: string;
+  title: string;
+  channel: string;
+  thumbnail_url: string;
+  subject: string;
+  topic_unit: string | null;
+  kind: string;
+  language: string;
+  upvotes: number;
+  status: string;
+  user_vote?: 1 | null;
+  is_saved?: boolean;
+};
+
+type RequestRow = {
+  id: string;
+  topic: string;
+  subject: string | null;
+  note: string | null;
+  youtube_url: string | null;
+  status: string;
+};
+
+const fieldClass =
+  "h-9 w-full rounded-lg border border-border bg-card px-2.5 text-sm text-foreground";
+
+function kindLabel(value: string): string {
+  return KINDS.find((item) => item.value === value)?.label ?? value;
+}
+
+function writeParam(key: string, value: string) {
+  const url = new URL(window.location.href);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+}
+
+export default function VideosClient() {
+  const academicYear = useAcademicStore((s) => s.academicYear);
+  const branch = useAcademicStore((s) => s.branch);
+  const semester = useAcademicStore((s) => s.semester);
+  const { subjects } = useWorkspaceResources();
+  const { user } = useNavUserSession();
+  const { isAdmin } = useAdminStatus();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const [draftQ, setDraftQ] = useState(() => searchParams.get("q") ?? "");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const [composing, setComposing] = useState(false);
+  const [subject, setSubject] = useState(() => searchParams.get("subject") ?? "");
+  const [kind, setKind] = useState(() => searchParams.get("kind") ?? "");
+  const [language, setLanguage] = useState(() => searchParams.get("language") ?? "");
+  const [openId, setOpenId] = useState<string | null>(() => searchParams.get("v"));
+  const [videos, setVideos] = useState<VideoRow[]>([]);
+  const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [postOpen, setPostOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [postSeed, setPostSeed] = useState<{ url: string; subject: string; requestId: string | null }>({
+    url: "",
+    subject: "",
+    requestId: null,
+  });
+  const requestComposing = useRef(false);
+
+  const loginHref = `/login?redirectTo=${encodeURIComponent(
+    `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`,
+  )}`;
+
+  useEffect(() => {
+    if (composing) return;
+    const timer = window.setTimeout(() => {
+      setQuery(draftQ);
+      const url = new URL(window.location.href);
+      const trimmed = draftQ.trim();
+      if (trimmed) url.searchParams.set("q", trimmed);
+      else url.searchParams.delete("q");
+      const next = `${url.pathname}${url.search}`;
+      if (next !== `${window.location.pathname}${window.location.search}`) {
+        window.history.replaceState(window.history.state, "", next);
+      }
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [draftQ, composing]);
+
+  useEffect(() => {
+    const sync = () => {
+      const params = new URLSearchParams(window.location.search);
+      const nextQ = params.get("q") ?? "";
+      setDraftQ(nextQ);
+      setQuery(nextQ);
+      setSubject(params.get("subject") ?? "");
+      setKind(params.get("kind") ?? "");
+      setLanguage(params.get("language") ?? "");
+      setOpenId(params.get("v"));
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      const params = new URLSearchParams({
+        academic_year: academicYear,
+        branch,
+        semester: String(semester),
+      });
+      const trimmed = query.trim();
+      if (trimmed.length >= 2) params.set("q", trimmed);
+      if (subject) params.set("subject", subject);
+      if (kind) params.set("kind", kind);
+      if (language.trim()) params.set("language", language.trim());
+
+      void videosFetch(`/v1/videos?${params.toString()}`).then(async (res) => {
+        if (cancelled) return;
+        if (!res?.ok) {
+          setFailed(true);
+          setVideos([]);
+          setLoading(false);
+          return;
+        }
+        const data = (await res.json()) as { videos?: VideoRow[] };
+        setVideos(data.videos ?? []);
+        setFailed(false);
+        setLoading(false);
+      });
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [academicYear, branch, semester, query, subject, kind, language, reload]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void videosFetch("/v1/videos/requests").then(async (res) => {
+        if (cancelled || !res?.ok) return;
+        const data = (await res.json()) as { requests?: RequestRow[] };
+        setRequests(data.requests ?? []);
+      });
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [user, isAdmin, reload]);
+
+  const openVideo = (youtubeId: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", youtubeId);
+    window.history.pushState({ v: youtubeId }, "", `${url.pathname}${url.search}`);
+    setOpenId(youtubeId);
+  };
+
+  const closeVideo = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("v");
+    window.history.pushState({}, "", `${url.pathname}${url.search}`);
+    setOpenId(null);
+  };
+
+  const playing = videos.find((video) => video.youtube_id === openId) ?? null;
+  const shownRequests = user ? requests : [];
+
+  async function mutate(path: string) {
+    const res = await videosFetch(path, { method: "POST", body: {} });
+    if (!res) {
+      notify.error("The home server didn't answer.");
+      return null;
+    }
+    if (res.status === 401) {
+      notify.error("Sign in to do that.");
+      return null;
+    }
+    return res;
+  }
+
+  async function vote(video: VideoRow) {
+    if (!user) return;
+    const res = await mutate(`/v1/videos/${video.id}/vote`);
+    if (!res?.ok) {
+      notify.error("Vote failed.");
+      return;
+    }
+    const data = (await res.json()) as { upvotes: number; user_vote: 1 | null };
+    setVideos((prev) =>
+      prev.map((row) =>
+        row.id === video.id ? { ...row, upvotes: data.upvotes, user_vote: data.user_vote } : row,
+      ),
+    );
+  }
+
+  async function save(video: VideoRow) {
+    if (!user) return;
+    const res = await mutate(`/v1/videos/${video.id}/save`);
+    if (!res?.ok) {
+      notify.error("Save failed.");
+      return;
+    }
+    const data = (await res.json()) as { saved: boolean };
+    setVideos((prev) =>
+      prev.map((row) => (row.id === video.id ? { ...row, is_saved: data.saved } : row)),
+    );
+  }
+
+  async function report(video: VideoRow) {
+    if (!user) return;
+    const res = await mutate(`/v1/videos/${video.id}/report`);
+    if (!res?.ok) {
+      notify.error("Report failed.");
+      return;
+    }
+    const data = (await res.json()) as { changed: boolean; hidden: boolean };
+    if (!data.changed) {
+      notify.success("You already reported this video.");
+      return;
+    }
+    if (data.hidden && !isAdmin) {
+      setVideos((prev) => prev.filter((row) => row.id !== video.id));
+      if (openId === video.youtube_id) closeVideo();
+      notify.success("Reported. This video is hidden.");
+      return;
+    }
+    notify.success("Reported.");
+    setReload((n) => n + 1);
+  }
+
+  async function setHidden(video: VideoRow, hidden: boolean) {
+    const res = await videosFetch(`/v1/videos/${video.id}`, {
+      method: "PATCH",
+      body: { status: hidden ? "hidden" : "visible" },
+    });
+    if (!res?.ok) {
+      notify.error(hidden ? "Could not hide this video." : "Could not unhide this video.");
+      return;
+    }
+    setReload((n) => n + 1);
+  }
+
+  async function decline(id: string) {
+    const res = await videosFetch(`/v1/videos/requests/${id}`, {
+      method: "PATCH",
+      body: { status: "declined" },
+    });
+    if (!res?.ok) {
+      notify.error("Could not decline that request.");
+      return;
+    }
+    setReload((n) => n + 1);
+  }
+
+  return (
+    <PageShell width="wide">
+      <PageHeader
+        eyebrow={`${branch} · sem ${semester}`}
+        title="Videos"
+        description="YouTube links for this semester. Search a topic and open the video."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {user ? (
+              <Button type="button" size="sm" variant="secondary" onClick={() => setRequestOpen(true)}>
+                Request a video
+              </Button>
+            ) : (
+              <ButtonLink href={loginHref} size="sm" variant="secondary">
+                Request a video
+              </ButtonLink>
+            )}
+            {isAdmin ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setPostSeed({ url: "", subject: subject, requestId: null });
+                    setPostOpen(true);
+                  }}
+                >
+                  Post a link
+                </Button>
+                <Button type="button" size="sm" variant="secondary" onClick={() => setBulkOpen(true)}>
+                  Bulk add
+                </Button>
+              </>
+            ) : null}
+          </div>
+        }
+      />
+
+      <div className="mt-6 space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+          <Input
+            type="text"
+            value={draftQ}
+            onChange={(event) => setDraftQ(event.target.value)}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={(event) => {
+              setComposing(false);
+              setDraftQ(event.currentTarget.value);
+            }}
+            onKeyDown={(event) => {
+              if (isImeKey(event.nativeEvent)) return;
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setDraftQ("");
+              }
+            }}
+            placeholder="Search topics"
+            aria-label="Search videos"
+            className="pl-9"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <select
+            aria-label="Subject"
+            className={fieldClass}
+            value={subject}
+            onChange={(event) => {
+              setSubject(event.target.value);
+              writeParam("subject", event.target.value);
+            }}
+          >
+            <option value="">All subjects</option>
+            {subjects.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Kind"
+            className={fieldClass}
+            value={kind}
+            onChange={(event) => {
+              setKind(event.target.value);
+              writeParam("kind", event.target.value);
+            }}
+          >
+            <option value="">All kinds</option>
+            {KINDS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+          <Input
+            type="text"
+            value={language}
+            list="video-languages"
+            aria-label="Language"
+            placeholder="Language"
+            onChange={(event) => {
+              setLanguage(event.target.value);
+              writeParam("language", event.target.value.trim());
+            }}
+          />
+          <datalist id="video-languages">
+            {LANGUAGES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </datalist>
+        </div>
+      </div>
+
+      {shownRequests.length > 0 ? (
+        <section className="mt-6 space-y-2">
+          <h2 className="text-sm font-semibold text-foreground">
+            {isAdmin ? "Open requests" : "Your requests"}
+          </h2>
+          <ul className="space-y-2">
+            {shownRequests.map((request) => (
+              <li
+                key={request.id}
+                className="rounded-2xl border border-border bg-card px-4 py-3 text-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">{request.topic}</p>
+                    <p className="text-xs text-muted">
+                      {[request.subject, request.status].filter(Boolean).join(" · ")}
+                    </p>
+                    {request.note ? <p className="mt-1 text-muted">{request.note}</p> : null}
+                  </div>
+                  {isAdmin && request.status === "open" ? (
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setPostSeed({
+                            url: request.youtube_url ?? "",
+                            subject: request.subject ?? subject,
+                            requestId: request.id,
+                          });
+                          setPostOpen(true);
+                        }}
+                      >
+                        Post
+                      </Button>
+                      <Button type="button" size="sm" variant="secondary" onClick={() => void decline(request.id)}>
+                        Decline
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <div className="mt-6">
+        {loading ? (
+          <p className="text-sm text-muted">Loading videos…</p>
+        ) : failed ? (
+          <ErrorState
+            title="Videos are unavailable"
+            description="The list is served by the home server. Try again in a moment."
+            onRetry={() => setReload((n) => n + 1)}
+          />
+        ) : videos.length === 0 ? (
+          <EmptyState
+            icon={<Video className="h-8 w-8" />}
+            title="No videos for this semester yet"
+            description="Request the topic you want. Aryan posts the YouTube link here."
+            action={
+              user ? (
+                <Button type="button" size="sm" onClick={() => setRequestOpen(true)}>
+                  Request a video
+                </Button>
+              ) : (
+                <ButtonLink href={loginHref} size="sm">
+                  Request a video
+                </ButtonLink>
+              )
+            }
+          />
+        ) : (
+          <ul className="grid grid-cols-1 gap-3">
+            {videos.map((video) => (
+              <li key={video.id} className="overflow-hidden rounded-2xl border border-border bg-card">
+                <button
+                  type="button"
+                  onClick={() => openVideo(video.youtube_id)}
+                  className="block w-full text-left"
+                >
+                  {/* Thumbnails are loaded from i.ytimg.com by the browser, not via next/image. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={video.thumbnail_url}
+                    alt=""
+                    className="aspect-video w-full bg-surface object-cover"
+                  />
+                  <div className="space-y-1 px-4 pt-3">
+                    <h2 className="text-base font-semibold text-foreground">{video.title}</h2>
+                    <p className="text-sm text-muted">{video.channel}</p>
+                    <p className="text-xs text-muted">
+                      {[video.subject, video.topic_unit, kindLabel(video.kind), video.language]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      {video.status === "hidden" ? " · Hidden" : ""}
+                    </p>
+                  </div>
+                </button>
+                <div className="flex flex-wrap gap-1 px-2 py-2">
+                  {user ? (
+                    <>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void vote(video)}>
+                        <ThumbsUp className="h-3.5 w-3.5" />
+                        {video.upvotes}
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void save(video)}>
+                        <Bookmark className="h-3.5 w-3.5" />
+                        {video.is_saved ? "Saved" : "Save"}
+                      </Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void report(video)}>
+                        <Flag className="h-3.5 w-3.5" />
+                        Report
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="px-2 text-xs text-muted">{video.upvotes}</span>
+                      <ButtonLink href={loginHref} size="sm" variant="ghost">
+                        Sign in to vote
+                      </ButtonLink>
+                    </>
+                  )}
+                  {isAdmin ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void setHidden(video, video.status !== "hidden")}
+                    >
+                      {video.status === "hidden" ? "Unhide" : "Hide"}
+                    </Button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <Modal open={Boolean(openId)} onClose={closeVideo} title={playing?.title ?? "Video"} size="lg">
+        {openId ? (
+          <div className="space-y-3 p-4">
+            <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+              <iframe
+                src={nocookieEmbedUrl(openId)}
+                title={playing?.title ?? "YouTube video"}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            </div>
+            <a
+              href={youtubeWatchUrl(openId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-foreground underline underline-offset-4"
+            >
+              Open on YouTube
+            </a>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal open={requestOpen} onClose={() => setRequestOpen(false)} title="Request a video">
+        <form
+          className="space-y-3 p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (requestComposing.current) return;
+            void submitRequest(event, {
+              academicYear,
+              branch,
+              semester,
+              onDone: () => {
+                setRequestOpen(false);
+                setReload((n) => n + 1);
+              },
+            });
+          }}
+        >
+          <Field label="Topic" htmlFor="video-request-topic">
+            <Input
+              id="video-request-topic"
+              name="topic"
+              required
+              maxLength={200}
+              onCompositionStart={() => {
+                requestComposing.current = true;
+              }}
+              onCompositionEnd={() => {
+                requestComposing.current = false;
+              }}
+            />
+          </Field>
+          <Field label="Subject" htmlFor="video-request-subject">
+            <Input id="video-request-subject" name="subject" list="video-request-subjects" />
+            <datalist id="video-request-subjects">
+              {subjects.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Note" htmlFor="video-request-note">
+            <Textarea id="video-request-note" name="note" rows={3} maxLength={1000} />
+          </Field>
+          <Field label="YouTube link" htmlFor="video-request-url" hint="Optional. He still has to post it.">
+            <Input id="video-request-url" name="youtube_url" inputMode="url" autoComplete="off" />
+          </Field>
+          <Button type="submit" size="sm">
+            Send request
+          </Button>
+        </form>
+      </Modal>
+
+      <Modal open={postOpen} onClose={() => setPostOpen(false)} title="Post a link">
+        <PostForm
+          key={`${postSeed.requestId ?? "new"}:${postSeed.url}`}
+          seed={postSeed}
+          subjects={subjects}
+          academicYear={academicYear}
+          branch={branch}
+          semester={semester}
+          onPosted={() => {
+            setPostOpen(false);
+            setReload((n) => n + 1);
+          }}
+        />
+      </Modal>
+
+      <Modal open={bulkOpen} onClose={() => setBulkOpen(false)} title="Bulk add">
+        <BulkForm
+          subjects={subjects}
+          academicYear={academicYear}
+          branch={branch}
+          semester={semester}
+          defaultSubject={subject}
+          onPosted={() => {
+            setBulkOpen(false);
+            setReload((n) => n + 1);
+          }}
+        />
+      </Modal>
+    </PageShell>
+  );
+}
+
+async function submitRequest(
+  event: FormEvent<HTMLFormElement>,
+  ctx: {
+    academicYear: string;
+    branch: string;
+    semester: number;
+    onDone: () => void;
+  },
+) {
+  const form = new FormData(event.currentTarget);
+  const topic = String(form.get("topic") ?? "").trim();
+  const youtubeUrl = String(form.get("youtube_url") ?? "").trim();
+  if (youtubeUrl && !parseYouTubeId(youtubeUrl)) {
+    notify.error("That doesn't look like a YouTube link.");
+    return;
+  }
+  const res = await videosFetch("/v1/videos/requests", {
+    method: "POST",
+    body: {
+      academic_year: ctx.academicYear,
+      branch: ctx.branch,
+      semester: ctx.semester,
+      subject: String(form.get("subject") ?? "").trim() || undefined,
+      topic,
+      note: String(form.get("note") ?? "").trim() || undefined,
+      youtube_url: youtubeUrl || undefined,
+    },
+  });
+  if (!res) {
+    notify.error("The home server didn't answer.");
+    return;
+  }
+  if (!res.ok) {
+    notify.error("Could not send that request.");
+    return;
+  }
+  notify.success("Request sent.");
+  ctx.onDone();
+}
+
+function PostForm({
+  seed,
+  subjects,
+  academicYear,
+  branch,
+  semester,
+  onPosted,
+}: {
+  seed: { url: string; subject: string; requestId: string | null };
+  subjects: string[];
+  academicYear: string;
+  branch: string;
+  semester: number;
+  onPosted: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const composing = useRef(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (composing.current || pending) return;
+    const form = new FormData(event.currentTarget);
+    const url = String(form.get("url") ?? "").trim();
+    if (!parseYouTubeId(url)) {
+      notify.error("That doesn't look like a YouTube link.");
+      return;
+    }
+    setPending(true);
+    const res = await videosFetch("/v1/videos", {
+      method: "POST",
+      body: {
+        url,
+        academic_year: academicYear,
+        branch,
+        semester,
+        subject: String(form.get("subject") ?? "").trim(),
+        topic_unit: String(form.get("topic_unit") ?? "").trim() || undefined,
+        kind: String(form.get("kind") ?? "concept"),
+        language: String(form.get("language") ?? "en").trim() || "en",
+      },
+      timeoutMs: 20_000,
+    });
+    if (!res) {
+      setPending(false);
+      notify.error("The home server didn't answer.");
+      return;
+    }
+    if (res.status === 409) {
+      setPending(false);
+      notify.error("That video is already in this subject.");
+      return;
+    }
+    if (res.status === 422) {
+      setPending(false);
+      notify.error("YouTube didn't return a title for that link.");
+      return;
+    }
+    if (!res.ok) {
+      setPending(false);
+      notify.error("Could not post that link.");
+      return;
+    }
+    const data = (await res.json()) as { id?: string };
+    if (seed.requestId && data.id) {
+      await videosFetch(`/v1/videos/requests/${seed.requestId}`, {
+        method: "PATCH",
+        body: { status: "posted", video_id: data.id },
+      });
+    }
+    setPending(false);
+    notify.success("Video posted.");
+    onPosted();
+  }
+
+  return (
+    <form className="space-y-3 p-4" onSubmit={(event) => void onSubmit(event)}>
+      <Field label="YouTube link" htmlFor="video-post-url">
+        <Input
+          id="video-post-url"
+          name="url"
+          required
+          defaultValue={seed.url}
+          inputMode="url"
+          autoComplete="off"
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
+        />
+      </Field>
+      <Field label="Subject" htmlFor="video-post-subject">
+        <Input
+          id="video-post-subject"
+          name="subject"
+          required
+          defaultValue={seed.subject}
+          list="video-post-subjects"
+        />
+        <datalist id="video-post-subjects">
+          {subjects.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      </Field>
+      <Field label="Topic or unit" htmlFor="video-post-topic">
+        <Input id="video-post-topic" name="topic_unit" maxLength={80} />
+      </Field>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Field label="Kind" htmlFor="video-post-kind">
+          <select id="video-post-kind" name="kind" className={fieldClass} defaultValue="concept">
+            {KINDS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Language" htmlFor="video-post-language">
+          <Input
+            id="video-post-language"
+            name="language"
+            defaultValue="en"
+            list="video-post-languages"
+            maxLength={16}
+          />
+          <datalist id="video-post-languages">
+            {LANGUAGES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </datalist>
+        </Field>
+      </div>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? "Posting…" : "Post"}
+      </Button>
+    </form>
+  );
+}
+
+function BulkForm({
+  subjects,
+  academicYear,
+  branch,
+  semester,
+  defaultSubject,
+  onPosted,
+}: {
+  subjects: string[];
+  academicYear: string;
+  branch: string;
+  semester: number;
+  defaultSubject: string;
+  onPosted: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    const res = await videosFetch("/v1/videos/bulk", {
+      method: "POST",
+      body: {
+        urls: String(form.get("urls") ?? ""),
+        academic_year: academicYear,
+        branch,
+        semester,
+        subject: String(form.get("subject") ?? "").trim(),
+        kind: String(form.get("kind") ?? "concept"),
+        language: String(form.get("language") ?? "en").trim() || "en",
+      },
+      timeoutMs: 60_000,
+    });
+    setPending(false);
+    if (!res?.ok) {
+      notify.error("Bulk add failed.");
+      return;
+    }
+    const data = (await res.json()) as { results?: Array<{ id?: string; error?: string }> };
+    const posted = data.results?.filter((item) => item.id).length ?? 0;
+    const failed = (data.results?.length ?? 0) - posted;
+    notify.success(`${posted} posted${failed ? `, ${failed} skipped` : ""}.`);
+    onPosted();
+  }
+
+  return (
+    <form className="space-y-3 p-4" onSubmit={(event) => void onSubmit(event)}>
+      <Field label="Links" htmlFor="video-bulk-urls" hint="One YouTube URL per line, up to 50.">
+        <Textarea id="video-bulk-urls" name="urls" required rows={6} />
+      </Field>
+      <Field label="Subject" htmlFor="video-bulk-subject">
+        <Input
+          id="video-bulk-subject"
+          name="subject"
+          required
+          defaultValue={defaultSubject}
+          list="video-bulk-subjects"
+        />
+        <datalist id="video-bulk-subjects">
+          {subjects.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      </Field>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Field label="Kind" htmlFor="video-bulk-kind">
+          <select id="video-bulk-kind" name="kind" className={fieldClass} defaultValue="concept">
+            {KINDS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Language" htmlFor="video-bulk-language">
+          <Input id="video-bulk-language" name="language" defaultValue="en" maxLength={16} />
+        </Field>
+      </div>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? "Posting…" : "Post all"}
+      </Button>
+    </form>
+  );
+}

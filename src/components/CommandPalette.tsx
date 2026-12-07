@@ -34,6 +34,7 @@ import {
   Users,
   Waypoints,
   X,
+  Video,
 } from "lucide-react";
 import { useAcademicStore } from "@/store/academicStore";
 import { loadWorkspaceResources } from "@/lib/useWorkspaceResources";
@@ -376,6 +377,16 @@ export default function CommandPalette() {
         icon: FlaskConical,
         action: () => {
           navigate("/campus/labs");
+          setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: "nav-videos",
+        title: "Open Videos",
+        category: "Navigation",
+        icon: Video,
+        action: () => {
+          navigate(`/videos?${qs}`);
           setCommandPaletteOpen(false);
         },
       },

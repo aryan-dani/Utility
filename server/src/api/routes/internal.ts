@@ -21,6 +21,7 @@ import {
 } from "../../lib/profiles.js";
 import { importProductState } from "../../lib/productImport.js";
 import { importQa } from "../../lib/qaImport.js";
+import { purgeUserVideoRows } from "../../lib/videos.js";
 
 export const internalRoutes = new Hono();
 
@@ -89,6 +90,7 @@ internalRoutes.post("/purge-user", async (c) => {
     await db.delete(qaQuestions).where(inArray(qaQuestions.id, qids));
   }
   await db.delete(qaAnswers).where(eq(qaAnswers.userId, uid));
+  await purgeUserVideoRows(db, uid);
   return c.json({ ok: true });
 });
 

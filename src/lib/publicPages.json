@@ -96,6 +96,14 @@
     "lastModified": "2026-11-22"
   },
   {
+    "path": "/videos",
+    "title": "Videos",
+    "description": "YouTube links for the current semester. Search a topic and open the video. No sign-in required to watch.",
+    "changeFrequency": "weekly",
+    "priority": 0.8,
+    "lastModified": "2026-12-07"
+  },
+  {
     "path": "/timer",
     "title": "Focus timer",
     "description": "Focus timer for study sessions. Free on Utility OS without signing in.",

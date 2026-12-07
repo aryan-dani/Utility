@@ -29,6 +29,8 @@ describe("authRoutes", () => {
     expect(isPublicPath("/resources")).toBe(true);
     expect(isPublicPath("/resources/AIDS/5")).toBe(true);
     expect(isPublicPath("/syllabus")).toBe(true);
+    expect(isPublicPath("/videos")).toBe(true);
+    expect(isPublicPath("/videos/watch")).toBe(true);
     expect(isPublicPath("/timer")).toBe(true);
     expect(isPublicPath("/qa")).toBe(false);
     expect(isPublicPath("/community")).toBe(false);

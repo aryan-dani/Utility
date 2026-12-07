@@ -14,6 +14,7 @@ const PUBLIC_EXACT = new Set([
   "/~offline",
   "/resources",
   "/syllabus",
+  "/videos",
   "/timer",
 ]);
 
@@ -34,6 +35,7 @@ export function isPublicPath(pathname: string): boolean {
   if (PUBLIC_EXACT.has(path)) return true;
   if (path === "/resources" || path.startsWith("/resources/")) return true;
   if (path === "/syllabus" || path.startsWith("/syllabus/")) return true;
+  if (path === "/videos" || path.startsWith("/videos/")) return true;
   if (path === "/timer" || path.startsWith("/timer/")) return true;
   if (path === "/gpa" || path.startsWith("/gpa/")) return true;
   if (path === "/visualize" || path.startsWith("/visualize/")) return true;
