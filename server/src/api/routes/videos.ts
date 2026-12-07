@@ -21,12 +21,13 @@ import {
   fetchYouTubeOEmbed,
   insertVideoRequest,
   isUniqueViolation,
+  isVideoPublisherAccount,
   upvoteToggle,
   videoQueryTokens,
   type BulkItem,
 } from "../../lib/videos.js";
 import { parseYouTubeId, sameVideoUrlChange } from "../../lib/youtubeUrl.js";
-import { optionalUser, requireAdmin, requireUser, type AppVars } from "../middleware/auth.js";
+import { optionalUser, requireUser, type AppVars } from "../middleware/auth.js";
 import { rateIpOr429, rateOr429 } from "../middleware/rateLimit.js";
 
 /**
@@ -84,10 +85,8 @@ const patchSchema = z.object({
 
 const requestSchema = z.object({
   ...scopeShape,
-  subject: z.string().trim().max(120).optional(),
-  topic: z.string().trim().min(1).max(200),
   note: z.string().trim().max(1000).optional(),
-  youtube_url: z.string().trim().max(2000).optional(),
+  youtube_url: z.string().trim().min(1).max(2000),
 });
 
 const requestPatchSchema = z.object({
@@ -96,6 +95,10 @@ const requestPatchSchema = z.object({
 });
 
 type VideoRow = typeof videoResources.$inferSelect;
+
+function canPublish(user: AuthedUser): boolean {
+  return isVideoPublisherAccount(user, isAdminAccount(user));
+}
 
 function signedIn(c: Context<AppVars>): AuthedUser | undefined {
   const user = c.get("user") as AuthedUser | undefined;
@@ -167,7 +170,7 @@ videoRoutes.get("/", async (c) => {
   if (!parsed.success) return c.json({ error: "Invalid query params" }, 400);
   const q = parsed.data;
   const user = signedIn(c);
-  const admin = user ? isAdminAccount(user) : false;
+  const admin = user ? canPublish(user) : false;
   const db = getDb();
   const tokens = videoQueryTokens(q.q ?? "");
   const fullQuery = (q.q ?? "").trim().normalize("NFC").toLowerCase();
@@ -272,12 +275,12 @@ videoRoutes.get("/saved", requireUser, async (c) => {
 
 videoRoutes.get("/requests", requireUser, async (c) => {
   const user = c.get("user");
-  const admin = isAdminAccount(user);
+  if (!canPublish(user)) return c.json({ error: "Forbidden" }, 403);
   const db = getDb();
   const rows = await db
     .select()
     .from(videoRequests)
-    .where(admin ? eq(videoRequests.status, "open") : eq(videoRequests.userId, user.uid))
+    .where(eq(videoRequests.status, "open"))
     .orderBy(desc(videoRequests.createdAt))
     .limit(50);
   return c.json({
@@ -303,11 +306,7 @@ videoRoutes.post("/requests", requireUser, async (c) => {
   const parsed = requestSchema.safeParse(await readJson(c));
   if (!parsed.success) return c.json({ error: "Invalid request payload" }, 400);
   const data = parsed.data;
-  let youtubeUrl: string | null = null;
-  if (data.youtube_url) {
-    if (!parseYouTubeId(data.youtube_url)) return c.json({ error: "bad_url" }, 400);
-    youtubeUrl = data.youtube_url;
-  }
+  if (!parseYouTubeId(data.youtube_url)) return c.json({ error: "bad_url" }, 400);
   const user = c.get("user");
   const row = buildVideoRequestInsert({
     id: randomUUID(),
@@ -315,16 +314,16 @@ videoRoutes.post("/requests", requireUser, async (c) => {
     academicYear: data.academic_year,
     branch: data.branch,
     semester: data.semester,
-    subject: data.subject,
-    topic: data.topic,
+    topic: "Submission",
     note: data.note,
-    youtubeUrl,
+    youtubeUrl: data.youtube_url,
   });
   await insertVideoRequest(getDb(), row);
   return c.json({ success: true, id: row.id });
 });
 
-videoRoutes.patch("/requests/:id", requireAdmin, async (c) => {
+videoRoutes.patch("/requests/:id", requireUser, async (c) => {
+  if (!canPublish(c.get("user"))) return c.json({ error: "Forbidden" }, 403);
   const parsed = requestPatchSchema.safeParse(await readJson(c));
   if (!parsed.success) return c.json({ error: "Invalid request update" }, 400);
   const db = getDb();
@@ -393,7 +392,8 @@ async function insertCatalogVideo(
   return { id };
 }
 
-videoRoutes.post("/bulk", requireAdmin, async (c) => {
+videoRoutes.post("/bulk", requireUser, async (c) => {
+  if (!canPublish(c.get("user"))) return c.json({ error: "Forbidden" }, 403);
   const limited = rateOr429(c, "videos-bulk", 5);
   if (limited) return limited;
   const parsed = bulkSchema.safeParse(await readJson(c));
@@ -428,7 +428,8 @@ videoRoutes.post("/bulk", requireAdmin, async (c) => {
   return c.json({ results });
 });
 
-videoRoutes.post("/", requireAdmin, async (c) => {
+videoRoutes.post("/", requireUser, async (c) => {
+  if (!canPublish(c.get("user"))) return c.json({ error: "Forbidden" }, 403);
   const limited = rateOr429(c, "videos-post", 20);
   if (limited) return limited;
   const parsed = postSchema.safeParse(await readJson(c));
@@ -459,7 +460,7 @@ videoRoutes.get("/:id", async (c) => {
   const [row] = await db.select().from(videoResources).where(eq(videoResources.id, c.req.param("id"))).limit(1);
   if (!row) return c.json({ error: "Video not found" }, 404);
   const user = signedIn(c);
-  const admin = user ? isAdminAccount(user) : false;
+  const admin = user ? canPublish(user) : false;
   if (row.status === "hidden" && !admin) return c.json({ error: "Video not found" }, 404);
   const viewer = user ? await viewerFlags(db, user.uid, [row.id]) : null;
   return c.json({
@@ -470,7 +471,8 @@ videoRoutes.get("/:id", async (c) => {
   });
 });
 
-videoRoutes.patch("/:id", requireAdmin, async (c) => {
+videoRoutes.patch("/:id", requireUser, async (c) => {
+  if (!canPublish(c.get("user"))) return c.json({ error: "Forbidden" }, 403);
   const parsed = patchSchema.safeParse(await readJson(c));
   if (!parsed.success) return c.json({ error: "No valid updates" }, 400);
   const data = parsed.data;

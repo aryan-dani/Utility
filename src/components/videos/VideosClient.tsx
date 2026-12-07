@@ -89,7 +89,9 @@ export default function VideosClient() {
   const semester = useAcademicStore((s) => s.semester);
   const { subjects } = useWorkspaceResources();
   const { user } = useNavUserSession();
-  const { isAdmin } = useAdminStatus();
+  const { isAdmin, email } = useAdminStatus();
+  const canPublish =
+    isAdmin && email?.trim().toLowerCase() === "daniaryan212@gmail.com";
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -187,7 +189,7 @@ export default function VideosClient() {
   }, [academicYear, branch, semester, query, subject, kind, language, reload]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!canPublish) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void videosFetch("/v1/videos/requests").then(async (res) => {
@@ -200,7 +202,7 @@ export default function VideosClient() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [user, isAdmin, reload]);
+  }, [user, canPublish, reload]);
 
   const openVideo = (youtubeId: string) => {
     const url = new URL(window.location.href);
@@ -272,7 +274,7 @@ export default function VideosClient() {
       notify.success("You already reported this video.");
       return;
     }
-    if (data.hidden && !isAdmin) {
+    if (data.hidden && !canPublish) {
       setVideos((prev) => prev.filter((row) => row.id !== video.id));
       if (openId === video.youtube_id) closeVideo();
       notify.success("Reported. This video is hidden.");
@@ -300,7 +302,7 @@ export default function VideosClient() {
       body: { status: "declined" },
     });
     if (!res?.ok) {
-      notify.error("Could not decline that request.");
+      notify.error("Could not reject that submission.");
       return;
     }
     setReload((n) => n + 1);
@@ -316,14 +318,14 @@ export default function VideosClient() {
           <div className="flex flex-wrap gap-2">
             {user ? (
               <Button type="button" size="sm" variant="secondary" onClick={() => setRequestOpen(true)}>
-                Request a video
+                Submit a link
               </Button>
             ) : (
               <ButtonLink href={loginHref} size="sm" variant="secondary">
-                Request a video
+                Submit a link
               </ButtonLink>
             )}
-            {isAdmin ? (
+            {canPublish ? (
               <>
                 <Button
                   type="button"
@@ -408,26 +410,36 @@ export default function VideosClient() {
         </div>
       </div>
 
-      {shownRequests.length > 0 ? (
-        <section className="mt-6 space-y-2">
-          <h2 className="text-sm font-semibold text-foreground">
-            {isAdmin ? "Open requests" : "Your requests"}
-          </h2>
-          <ul className="space-y-2">
-            {shownRequests.map((request) => (
-              <li
-                key={request.id}
-                className="rounded-2xl border border-border bg-card px-4 py-3 text-sm"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground">{request.topic}</p>
-                    <p className="text-xs text-muted">
-                      {[request.subject, request.status].filter(Boolean).join(" · ")}
-                    </p>
-                    {request.note ? <p className="mt-1 text-muted">{request.note}</p> : null}
-                  </div>
-                  {isAdmin && request.status === "open" ? (
+      {canPublish ? (
+        <section className="mt-8 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Submissions</h2>
+            <p className="mt-1 text-xs text-muted">
+              Approve a link by placing it, or reject it. Only you see this queue.
+            </p>
+          </div>
+          {shownRequests.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border bg-surface px-4 py-6 text-sm text-muted">
+              No submissions waiting.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {shownRequests.map((request) => (
+                <li
+                  key={request.id}
+                  className="rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate font-medium text-foreground">
+                        {request.youtube_url || "No link"}
+                      </p>
+                      {request.note ? (
+                        <p className="text-sm leading-relaxed text-muted">{request.note}</p>
+                      ) : (
+                        <p className="text-xs text-muted">No note</p>
+                      )}
+                    </div>
                     <div className="flex gap-2">
                       <Button
                         type="button"
@@ -441,17 +453,17 @@ export default function VideosClient() {
                           setPostOpen(true);
                         }}
                       >
-                        Post
+                        Approve
                       </Button>
                       <Button type="button" size="sm" variant="secondary" onClick={() => void decline(request.id)}>
-                        Decline
+                        Reject
                       </Button>
                     </div>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
@@ -472,11 +484,11 @@ export default function VideosClient() {
             action={
               user ? (
                 <Button type="button" size="sm" onClick={() => setRequestOpen(true)}>
-                  Request a video
+                  Submit a link
                 </Button>
               ) : (
                 <ButtonLink href={loginHref} size="sm">
-                  Request a video
+                  Submit a link
                 </ButtonLink>
               )
             }
@@ -533,7 +545,7 @@ export default function VideosClient() {
                       </ButtonLink>
                     </>
                   )}
-                  {isAdmin ? (
+                  {canPublish ? (
                     <>
                       <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(video)}>
                         Edit
@@ -579,7 +591,7 @@ export default function VideosClient() {
         ) : null}
       </VideoDialog>
 
-      <VideoDialog open={requestOpen} onClose={() => setRequestOpen(false)} title="Request a video">
+      <VideoDialog open={requestOpen} onClose={() => setRequestOpen(false)} title="Submit a link">
         <form
           className="space-y-3"
           onSubmit={(event) => {
@@ -596,12 +608,14 @@ export default function VideosClient() {
             });
           }}
         >
-          <Field label="Topic" htmlFor="video-request-topic">
+          <Field label="YouTube link" htmlFor="video-request-url">
             <Input
-              id="video-request-topic"
-              name="topic"
+              id="video-request-url"
+              name="youtube_url"
               required
-              maxLength={200}
+              inputMode="url"
+              autoComplete="off"
+              placeholder="https://www.youtube.com/watch?v=…"
               onCompositionStart={() => {
                 requestComposing.current = true;
               }}
@@ -610,22 +624,20 @@ export default function VideosClient() {
               }}
             />
           </Field>
-          <Field label="Subject" htmlFor="video-request-subject">
-            <SubjectPicker id="video-request-subject" name="subject" subjects={subjects} />
-          </Field>
-          <Field label="Note" htmlFor="video-request-note">
+          <Field label="Note" htmlFor="video-request-note" hint="Optional. Placement is chosen when the link is approved.">
             <Textarea id="video-request-note" name="note" rows={3} maxLength={1000} />
           </Field>
-          <Field label="YouTube link" htmlFor="video-request-url" hint="Optional. He still has to post it.">
-            <Input id="video-request-url" name="youtube_url" inputMode="url" autoComplete="off" />
-          </Field>
           <Button type="submit" size="sm">
-            Send request
+            Submit
           </Button>
         </form>
       </VideoDialog>
 
-      <VideoDialog open={postOpen} onClose={() => setPostOpen(false)} title="Post a link">
+      <VideoDialog
+        open={postOpen}
+        onClose={() => setPostOpen(false)}
+        title={postSeed.requestId ? "Approve submission" : "Post a link"}
+      >
         <PostForm
           key={`${postSeed.requestId ?? "new"}:${postSeed.url}`}
           seed={postSeed}
@@ -681,9 +693,8 @@ async function submitRequest(
   },
 ) {
   const form = new FormData(event.currentTarget);
-  const topic = String(form.get("topic") ?? "").trim();
   const youtubeUrl = String(form.get("youtube_url") ?? "").trim();
-  if (youtubeUrl && !parseYouTubeId(youtubeUrl)) {
+  if (!parseYouTubeId(youtubeUrl)) {
     notify.error("That doesn't look like a YouTube link.");
     return;
   }
@@ -693,10 +704,8 @@ async function submitRequest(
       academic_year: ctx.academicYear,
       branch: ctx.branch,
       semester: ctx.semester,
-      subject: String(form.get("subject") ?? "").trim() || undefined,
-      topic,
       note: String(form.get("note") ?? "").trim() || undefined,
-      youtube_url: youtubeUrl || undefined,
+      youtube_url: youtubeUrl,
     },
   });
   if (!res) {
@@ -707,7 +716,7 @@ async function submitRequest(
     notify.error("Could not send that request.");
     return;
   }
-  notify.success("Request sent.");
+  notify.success("Link submitted.");
   ctx.onDone();
 }
 
@@ -843,7 +852,7 @@ function PostForm({
         </Field>
       </div>
       <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "Posting…" : "Post"}
+        {pending ? "Publishing…" : seed.requestId ? "Publish" : "Post"}
       </Button>
     </form>
   );
@@ -976,27 +985,6 @@ function NamedSelect({
         onChange={setValue}
       />
     </>
-  );
-}
-
-function SubjectPicker({
-  id,
-  name,
-  subjects,
-}: {
-  id: string;
-  name: string;
-  subjects: string[];
-}) {
-  return (
-    <NamedSelect
-      id={id}
-      name={name}
-      defaultValue=""
-      placeholder="Subject"
-      allowCustom
-      options={subjects.map((item) => ({ value: item, label: item }))}
-    />
   );
 }
 

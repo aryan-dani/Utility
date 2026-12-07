@@ -11,6 +11,17 @@ import { thumbnailFallback } from "./youtubeUrl.js";
 
 type Db = ReturnType<typeof getDb>;
 
+/** Only this admin account may publish, edit, or approve videos. */
+export const VIDEO_PUBLISHER_EMAIL = "daniaryan212@gmail.com";
+
+export function isVideoPublisherAccount(
+  user: { email?: string | null },
+  isAdmin: boolean,
+): boolean {
+  if (!isAdmin) return false;
+  return user.email?.trim().toLowerCase() === VIDEO_PUBLISHER_EMAIL;
+}
+
 export const VIDEO_KINDS = [
   "concept",
   "numericals",

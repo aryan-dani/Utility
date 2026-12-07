@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyReport,
+  isVideoPublisherAccount,
   buildVideoRequestInsert,
   bulkOutcome,
   escapeLike,
@@ -12,6 +13,24 @@ import {
   upvoteToggle,
   videoQueryTokens,
 } from "./videos.js";
+
+describe("video publisher", () => {
+  it("allows only the daniaryan212 admin account", () => {
+    expect(
+      isVideoPublisherAccount(
+        { email: "DaniAryan212@gmail.com" },
+        true,
+      ),
+    ).toBe(true);
+    expect(
+      isVideoPublisherAccount({ email: "anant@example.com" }, true),
+    ).toBe(false);
+    expect(
+      isVideoPublisherAccount({ email: "daniaryan212@gmail.com" }, false),
+    ).toBe(false);
+    expect(isVideoPublisherAccount({ email: null }, true)).toBe(false);
+  });
+});
 
 describe("video search text", () => {
   it("keeps short codes and AND-matches tokens", () => {

@@ -2,9 +2,11 @@
 
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { m } from "framer-motion";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { useMotionSafe } from "@/lib/motion";
 
 /** Portaled above the footer. The body scrolls when the form is taller than the screen. */
 export function VideoDialog({
@@ -20,6 +22,8 @@ export function VideoDialog({
   children: ReactNode;
   wide?: boolean;
 }) {
+  const motionSafe = useMotionSafe();
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -43,13 +47,17 @@ export function VideoDialog({
       aria-modal="true"
       aria-label={title}
     >
-      <button
+      <m.button
         type="button"
         aria-label="Close dialog"
+        {...motionSafe.fade}
+        transition={{ duration: motionSafe.duration }}
         className="absolute inset-0 bg-background/90"
         onClick={onClose}
       />
-      <div
+      <m.div
+        {...motionSafe.pop}
+        transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
         className={cn(
           "relative flex w-full max-h-[min(100dvh-2rem,40rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg",
           wide ? "max-w-2xl" : "max-w-lg",
@@ -68,7 +76,7 @@ export function VideoDialog({
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
-      </div>
+      </m.div>
     </div>,
     document.body,
   );
