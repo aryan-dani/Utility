@@ -3,7 +3,6 @@ import nextDynamic from "next/dynamic";
 import PageSkeleton from "@/components/PageSkeleton";
 
 const VideosClient = nextDynamic(() => import("@/components/videos/VideosClient"), {
-  ssr: false,
   loading: () => <PageSkeleton variant="list" />,
 });
 
