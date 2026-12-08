@@ -1,6 +1,6 @@
 # Utility OS
 
-One academic operating system for MIT-WPU students: semester-scoped notes, a grounded RAG AI tutor, planner, GPA tracker, focus timer, and flashcards in one workspace.
+One academic operating system for MIT-WPU students: semester-scoped notes and videos, a grounded RAG AI tutor, planner, GPA tracker, campus tools, focus timer, and flashcards in one workspace.
 
 **Live:** [utilityos.tech](https://utilityos.tech) | **Campus Wi-Fi fallback:** [planner-flax-six.vercel.app](https://planner-flax-six.vercel.app) | **Microsoft Store:** [Utility OS](https://apps.microsoft.com/detail/9PPFG0G5R0MG)
 
@@ -8,7 +8,7 @@ One academic operating system for MIT-WPU students: semester-scoped notes, a gro
 
 **Off Campus Code:** `8AS7MU`
 
-Utility OS is an all-in-one academic workspace that organizes syllabus units, course resources, AI-grounded Q&A, study planning, and revision tools into a single semester-aware app.
+Utility OS is an all-in-one academic workspace that organizes syllabus units, semester videos, course resources, AI-grounded Q&A, campus lookup, study planning, and revision tools into a single semester-aware app.
 It is built for MIT-WPU engineering students (AIDS, CSE, ECE) who want sourced exam answers from their real course notes instead of digging through scattered Drive folders and WhatsApp forwards.
 
 ## Preview
@@ -19,6 +19,7 @@ It is built for MIT-WPU engineering students (AIDS, CSE, ECE) who want sourced e
 ## Features
 
 - **Syllabus and Resource Vault (`/syllabus`, `/resources`)**: Unit-by-unit syllabus alongside notes, PPTs, question banks, PYQs, writeups, and lab codes scoped by academic year, branch, and semester.
+- **Videos (`/videos`)**: Semester-scoped YouTube links with search and unit filters. Browse and watch without signing in.
 - **Ask AI with Hybrid RAG (`/ask`)**: Grounded tutor that retrieves slide-level and page-level chunks using BM25 + vector search fused with Reciprocal Rank Fusion (RRF), returning inline `[S1]`/`[S2]` citations and supporting quick, 5-mark exam, and quiz answer modes.
 - **Concurrent Indexing Engine (`runtime/`)**: Extracts text from PDFs, PPTX, DOCX, and XLSX files with concurrent workers, chunks them with overlap, computes corpus BM25 stats, and generates vector embeddings for retrieval.
 - **Study Generator (`/ask`, `/api/study`)**: Generates flashcards, multiple-choice quizzes, and PYQ-style questions directly from indexed course notes.
@@ -29,7 +30,9 @@ It is built for MIT-WPU engineering students (AIDS, CSE, ECE) who want sourced e
 - **Doubt Board (`/qa`)**: Course-scoped peer Q&A with voting, accepted answers, and resource links.
 - **Algorithm Visualizer (`/visualize`)**: Step-by-step pathfinding and search visualizers (BFS, DFS, UCS, and more) with progress tracking.
 - **Synced Clipboard (`/clipboard`)**: Account-synced scratchpad with optional 24-hour share links and Drive PDF link support.
+- **Notes (`/notes`)**: Personal markdown notes stored on the home server.
 - **Campus Hub (`/campus`)**: Faculty directory, seating lookup, and lab lookup powered by the companion campus API.
+- **Support, Privacy, and Account deletion (`/support`, `/privacy`, `/account/delete`)**: Optional contribution, privacy policy, and self-serve account deletion.
 - **PWA and Microsoft Store (`/install`)**: Installable offline-capable web app packaged for Windows on the Microsoft Store.
 
 ## Amazon Bedrock Support (optional)

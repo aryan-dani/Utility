@@ -11,9 +11,9 @@ import { MitWpuPage, MitWpuSignInCta } from "@/components/seo/MitWpuChrome";
 
 export const revalidate = 86400;
 
-const title = "MIT-WPU study workspace: syllabus, notes, GPA";
+const title = "MIT-WPU study workspace: syllabus, videos, GPA";
 const description =
-  "Browse MIT-WPU AIDS, CSE, and ECE syllabus indexes and study resource titles by semester. Free GPA calculator, algorithm visualizer, and signed-in planner and Ask AI.";
+  "Browse MIT-WPU AIDS, CSE, and ECE syllabus indexes, semester videos, and study resource titles. Free GPA calculator, algorithm visualizer, and signed-in planner and Ask AI.";
 
 export const metadata: Metadata = {
   title,
@@ -55,9 +55,9 @@ export default function MitWpuHubPage() {
       </h1>
       <p className="text-base text-muted leading-relaxed mb-8 max-w-2xl">
         Utility OS is a free academic workspace for MIT-WPU students, not the
-        official ERP or ILIP attendance app. Browse syllabus indexes and open
-        the Resource Vault without signing in. Sign in only when you need Ask
-        AI, the planner, doubt board, or other personal tools.
+        official ERP or ILIP attendance app. Browse syllabus indexes, semester
+        videos, and the Resource Vault without signing in. Sign in only when you
+        need Ask AI, the planner, doubt board, or other personal tools.
       </p>
 
       <section className="mb-10">
@@ -86,6 +86,11 @@ export default function MitWpuHubPage() {
           Public tools
         </h2>
         <ul className="grid gap-2 sm:grid-cols-2 text-sm">
+          <li>
+            <Link className="underline-offset-2 hover:underline font-medium" href="/videos">
+              Semester videos
+            </Link>
+          </li>
           <li>
             <Link className="underline-offset-2 hover:underline font-medium" href="/gpa">
               MIT-WPU GPA / SGPA / CGPA calculator

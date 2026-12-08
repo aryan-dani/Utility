@@ -1,10 +1,10 @@
 # SEO report — Utility OS discoverability
 
-Branch: `seo/discoverability` · Date: 2026-11-10
+Branch: `seo/discoverability` · Date: 2026-11-10 · Docs sync: 2026-12-08
 
 ## Summary
 
-Public MIT-WPU catalog and tool landings are indexable HTML. Syllabus/resource **titles** (and AIDS Sem 3–5 unit outlines already in-repo) are crawlable; file bytes stay on Drive/files host behind sign-in. `/gpa` and `/visualize` are public. Planner, Ask, flashcards, and timer keep signed-in apps `noindex` with public explainer pages under `/mit-wpu/*`.
+Public MIT-WPU catalog and tool landings are indexable HTML. Syllabus/resource **titles** (and AIDS Sem 3–5 unit outlines already in-repo) are crawlable; file bytes stay on Drive/files host behind sign-in. `/gpa`, `/visualize`, `/syllabus`, `/resources`, `/videos`, and `/timer` are public. Planner, Ask, flashcards stay signed-in apps `noindex` with public explainer pages under `/mit-wpu/*`.
 
 ## Baseline vs iteration 1
 
@@ -36,6 +36,7 @@ SEO / accessibility / best-practices meet the ≥95 / 100 gates on the new templ
 - `/mit-wpu/{branch}/semester/{n}/{subject}` (AIDS outline subjects + catalog subjects)
 - `/mit-wpu/study-planner`, `/mit-wpu/flashcards`, `/mit-wpu/ask-ai`, `/mit-wpu/focus-timer`
 - `/gpa`, `/visualize`, `/visualize/{algorithmId}` (unlocked)
+- `/syllabus`, `/resources`, `/videos`, `/timer` (public study surfaces)
 
 Sitemap builds these dynamically plus existing marketing pages in `publicPages.json`.
 

@@ -36,8 +36,9 @@ export default function PrivacyPage() {
           </h2>
           <p>
             {APP_LEGAL_NAME} ({SITE_ORIGIN}) is an academic workspace for
-            syllabus, resources, Ask AI, planner, and related study tools. The
-            service is operated by Aryan Dani. Contact:{" "}
+            syllabus, videos, resources, Ask AI, planner, campus tools, and
+            related study features. The service is operated by Aryan Dani.
+            Contact:{" "}
             <a className="text-foreground underline underline-offset-4" href={CONTACT_MAILTO}>
               {CONTACT_EMAIL}
             </a>

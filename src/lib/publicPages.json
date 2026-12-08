@@ -2,10 +2,10 @@
   {
     "path": "/",
     "title": "Home",
-    "description": "Utility OS is the MIT-WPU study workspace for syllabus, course files, a study planner, a GPA calculator, and AI study help. Built for AIDS, CSE, and ECE.",
+    "description": "Utility OS is the MIT-WPU study workspace for syllabus, semester videos, course files, a study planner, a GPA calculator, campus tools, and AI study help. Built for AIDS, CSE, and ECE.",
     "changeFrequency": "weekly",
     "priority": 1,
-    "lastModified": "2026-10-13"
+    "lastModified": "2026-12-08"
   },
   {
     "path": "/campus",
@@ -74,10 +74,10 @@
   {
     "path": "/mit-wpu",
     "title": "MIT-WPU study workspace",
-    "description": "Browse MIT-WPU AIDS, CSE, and ECE syllabus indexes and study resource titles by semester. Free GPA calculator and algorithm visualizer.",
+    "description": "Browse MIT-WPU AIDS, CSE, and ECE syllabus indexes, semester videos, and study resource titles. Free GPA calculator, algorithm visualizer, and focus timer.",
     "changeFrequency": "weekly",
     "priority": 0.95,
-    "lastModified": "2026-11-10"
+    "lastModified": "2026-12-08"
   },
   {
     "path": "/resources",

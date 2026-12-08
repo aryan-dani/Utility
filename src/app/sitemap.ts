@@ -8,7 +8,7 @@ import {
 import { absoluteUrl, sitemapEntries } from "@/lib/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const today = "2026-11-19";
+  const today = "2026-12-08";
   const base = sitemapEntries();
 
   const branchPages: MetadataRoute.Sitemap = BRANCHES.map((branch) => ({

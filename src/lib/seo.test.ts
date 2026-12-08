@@ -20,6 +20,9 @@ describe("public SEO pages", () => {
     expect(paths[0]).toBe("/");
     expect(paths).toContain("/support");
     expect(paths).toContain("/campus/directory");
+    expect(paths).toContain("/videos");
+    expect(paths).toContain("/syllabus");
+    expect(paths).toContain("/resources");
     for (const signedIn of SIGNED_IN) {
       expect(paths).not.toContain(signedIn);
     }
@@ -60,6 +63,8 @@ describe("public SEO pages", () => {
     expect(text).toContain("require a student account");
     expect(text).toContain("/resources");
     expect(text).toContain("/syllabus");
+    expect(text).toContain("/videos");
+    expect(text).toContain("semester videos");
     expect(text).toContain("/mit-wpu");
     expect(text).toContain("GPA calculator");
   });

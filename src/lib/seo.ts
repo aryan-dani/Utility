@@ -130,7 +130,7 @@ export function llmsTxt(): string {
     "",
     "## Signed-in tools",
     "",
-    "The resource vault, syllabus browser, focus timer, GPA calculator, and algorithm visualizer are free without sign-in. Ask AI chat, the saved planner, flashcards, doubt board posts, clipboard sync, notes, and community require a student account where accountability or personal data matters.",
+    "The resource vault, syllabus browser, semester videos, focus timer, GPA calculator, and algorithm visualizer are free without sign-in. Ask AI chat, the saved planner, flashcards, doubt board posts, clipboard sync, notes, and community require a student account where accountability or personal data matters.",
     "",
   ].join("\n");
 }

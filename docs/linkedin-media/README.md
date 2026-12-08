@@ -29,7 +29,7 @@ Paste these into LinkedIn’s **Add media** form for each file. Titles stay unde
 
 ### 1. `01-home-desk.png`
 - **Title:** Utility OS home desk — semester workspace
-- **Description:** The home screen puts today’s plan, last opened files, and Ask AI in one place, with shortcuts to syllabus, vault, SRS, GPA, visualize, doubt board, and campus.
+- **Description:** The home screen puts today’s plan, last opened files, and Ask AI in one place, with shortcuts to syllabus, videos, vault, SRS, GPA, visualize, doubt board, and campus.
 
 ### 2. `02-home-stats.png`
 - **Title:** Catalog scale across MIT-WPU programs
@@ -37,7 +37,7 @@ Paste these into LinkedIn’s **Add media** form for each file. Titles stay unde
 
 ### 3. `03-home-workspace.jpg`
 - **Title:** Academic operating system landing view
-- **Description:** Product home for MIT-WPU students: one workspace for syllabus, resources, planning tools, and AI that answers from course materials.
+- **Description:** Product home for MIT-WPU students: one workspace for syllabus, videos, resources, campus tools, planning, and AI that answers from course materials.
 
 ### 4. `04-visualize-algorithms.jpg`
 - **Title:** Algorithm visualizer — BFS, A*, N-Queens
@@ -84,7 +84,7 @@ Paste these into LinkedIn’s **Add media** form for each file. Titles stay unde
 - **Start:** May 2026
 - **Associated with:** MIT World Peace University (if listed)
 - **Project URL:** https://utilityos.tech
-- **Description:** keep the one already in the form (syllabus, resources by program/semester, AI from course materials)
+- **Description:** keep the one already in the form (syllabus, videos, resources by program/semester, AI from course materials)
 
 ## Note
 

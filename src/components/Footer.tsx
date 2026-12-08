@@ -34,7 +34,7 @@ export default function Footer() {
                 Utility
               </AppLink>
               <p className="text-sm text-muted leading-relaxed">
-                Academic workspace for syllabus, resources, and planning.
+                Academic workspace for syllabus, videos, resources, Ask AI, campus tools, and planning.
               </p>
             </div>
 
@@ -45,8 +45,10 @@ export default function Footer() {
                 </h4>
                 <nav className="flex flex-col gap-2.5">
                   <AppLink href={getLinkWithParams('/syllabus')} className="text-sm text-muted hover:text-foreground transition-colors">Syllabus</AppLink>
+                  <AppLink href={getLinkWithParams('/videos')} className="text-sm text-muted hover:text-foreground transition-colors">Videos</AppLink>
                   <AppLink href={getLinkWithParams('/resources')} className="text-sm text-muted hover:text-foreground transition-colors">Resources</AppLink>
                   <AppLink href={getLinkWithParams('/ask')} className="text-sm text-muted hover:text-foreground transition-colors">Ask AI</AppLink>
+                  <AppLink href={getLinkWithParams('/qa')} className="text-sm text-muted hover:text-foreground transition-colors">Doubt Board</AppLink>
                   <AppLink href="/campus" className="text-sm text-muted hover:text-foreground transition-colors">Campus</AppLink>
                 </nav>
               </div>
@@ -55,9 +57,13 @@ export default function Footer() {
                   Tools
                 </h4>
                 <nav className="flex flex-col gap-2.5">
+                  <AppLink href={getLinkWithParams('/planner')} className="text-sm text-muted hover:text-foreground transition-colors">Study Planner</AppLink>
                   <AppLink href={getLinkWithParams('/gpa')} className="text-sm text-muted hover:text-foreground transition-colors">GPA Calculator</AppLink>
-                  <AppLink href={getLinkWithParams('/planner')} className="text-sm text-muted hover:text-foreground transition-colors">Weekly Planner</AppLink>
                   <AppLink href={getLinkWithParams('/timer')} className="text-sm text-muted hover:text-foreground transition-colors">Focus Timer</AppLink>
+                  <AppLink href={getLinkWithParams('/visualize')} className="text-sm text-muted hover:text-foreground transition-colors">Visualize</AppLink>
+                  <AppLink href={getLinkWithParams('/srs')} className="text-sm text-muted hover:text-foreground transition-colors">SRS Flashcards</AppLink>
+                  <AppLink href={getLinkWithParams('/clipboard')} className="text-sm text-muted hover:text-foreground transition-colors">Clipboard</AppLink>
+                  <AppLink href={getLinkWithParams('/notes')} className="text-sm text-muted hover:text-foreground transition-colors">Notes</AppLink>
                 </nav>
               </div>
               <div className="space-y-3.5">
@@ -65,10 +71,11 @@ export default function Footer() {
                   Company
                 </h4>
                 <nav className="flex flex-col gap-2.5">
+                  <AppLink href={getLinkWithParams('/community')} className="text-sm text-muted hover:text-foreground transition-colors">Community</AppLink>
+                  <AppLink href={getLinkWithParams('/install')} className="text-sm text-muted hover:text-foreground transition-colors">Install App</AppLink>
                   <AppLink href={getLinkWithParams('/support')} className="text-sm text-muted hover:text-foreground transition-colors">Support</AppLink>
                   <AppLink href="/privacy" className="text-sm text-muted hover:text-foreground transition-colors">Privacy</AppLink>
                   <AppLink href="/account/delete" className="text-sm text-muted hover:text-foreground transition-colors">Delete account</AppLink>
-                  <AppLink href={getLinkWithParams('/community')} className="text-sm text-muted hover:text-foreground transition-colors">Community</AppLink>
                   <a
                     href="https://chat.whatsapp.com/IptJTcvj4F848iY2riZ3YZ"
                     target="_blank"

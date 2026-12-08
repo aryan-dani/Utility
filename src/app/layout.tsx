@@ -47,7 +47,7 @@ export const metadata: Metadata = {
     template: '%s | Utility OS',
   },
   description: SITE_DESCRIPTION,
-  keywords: ['Utility OS', 'MIT-WPU', 'AIDS', 'CSE', 'ECE', 'syllabus', 'study planner', 'GPA', 'academic workspace'],
+  keywords: ['Utility OS', 'MIT-WPU', 'AIDS', 'CSE', 'ECE', 'syllabus', 'videos', 'study planner', 'GPA', 'campus', 'academic workspace'],
   ...(searchConsoleVerification ? { verification: searchConsoleVerification } : {}),
   icons: {
     icon: [
