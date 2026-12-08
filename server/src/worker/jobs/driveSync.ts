@@ -259,25 +259,30 @@ async function listAllFiles(
 }
 
 /**
- * Rebuilds the vault catalog in Postgres (served by the home server) and writes the
- * Firestore stats doc only when something changed. Vercel is revalidated only then,
- * so an idle sync costs no Firestore writes and no Vercel cache churn.
+ * Rebuilds the vault catalog in Postgres (served by the home server) and refreshes
+ * Firestore stats/global with absolute coverage counts. Vercel is revalidated only
+ * when a catalog scope changed, so idle syncs avoid CDN churn while still healing
+ * stale or negative home-page counters.
  */
 async function publishCatalogSnapshot(): Promise<void> {
   const db = getDb();
   const result = await syncCatalogs(db);
-  if (result.changed === 0) return;
 
   await adminDb()
     .collection("stats")
     .doc("global")
     .set(
       {
+        subjects: result.subjectCount,
         resources: result.resourceCount,
+        branches: result.branchCount,
+        semesters: result.semesterCount,
         updated_at: new Date().toISOString(),
       },
       { merge: true },
     );
+
+  if (result.changed === 0) return;
   await revalidateVercel();
 }
 async function revalidateVercel(): Promise<void> {

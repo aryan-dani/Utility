@@ -21,6 +21,7 @@ import {
 import {
   upsertResources,
   deleteResourcesByDriveFileIds,
+  bumpGlobalCatalogStats,
   buildDestSegments,
   parseDrivePath,
   getDriveSyncState,
@@ -293,6 +294,10 @@ async function syncIncremental(opts) {
       });
       result.stats.deletedResources =
         (result.stats.deletedResources || 0) + delRes.deleted;
+      // upsertResources bump runs before deletes; apply the removal delta here.
+      if (!opts.dryRun && delRes.deleted > 0) {
+        await bumpGlobalCatalogStats({ resourceDelta: -delRes.deleted });
+      }
     }
 
     if (!opts.dryRun) {

@@ -496,6 +496,30 @@ export type HomeStats = {
   semesters: number;
 };
 
+/** Home cards must never render negative coverage counts from a drifted stats doc. */
+export function normalizeHomeStats(raw: {
+  subjects: number;
+  resources: number;
+  branches: number;
+  semesters: number;
+}): HomeStats | null {
+  const subjects = Number(raw.subjects);
+  const resources = Number(raw.resources);
+  const branches = Number(raw.branches);
+  const semesters = Number(raw.semesters);
+  if (
+    ![subjects, resources, branches, semesters].every((n) => Number.isFinite(n))
+  ) {
+    return null;
+  }
+  return {
+    subjects: Math.max(0, Math.trunc(subjects)),
+    resources: Math.max(0, Math.trunc(resources)),
+    branches: Math.max(0, Math.trunc(branches)),
+    semesters: Math.max(0, Math.trunc(semesters)),
+  };
+}
+
 async function fetchHomeStatsFromGlobal(): Promise<HomeStats | null> {
   if (!hasFirebaseCredentials()) return null;
   try {
@@ -503,18 +527,12 @@ async function fetchHomeStatsFromGlobal(): Promise<HomeStats | null> {
     const snap = await db.collection("stats").doc("global").get();
     if (!snap.exists) return null;
     const d = snap.data() || {};
-    const subjects = Number(d.subjects);
-    const resources = Number(d.resources);
-    const branches = Number(d.branches);
-    const semesters = Number(d.semesters);
-    if (
-      ![subjects, resources, branches, semesters].every((n) =>
-        Number.isFinite(n),
-      )
-    ) {
-      return null;
-    }
-    return { subjects, resources, branches, semesters };
+    return normalizeHomeStats({
+      subjects: Number(d.subjects),
+      resources: Number(d.resources),
+      branches: Number(d.branches),
+      semesters: Number(d.semesters),
+    });
   } catch (err) {
     console.warn("stats/global read failed:", err);
     return null;

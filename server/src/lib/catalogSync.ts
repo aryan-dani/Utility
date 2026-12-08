@@ -10,7 +10,24 @@ export type CatalogSyncResult = {
   changed: number;
   removed: number;
   resourceCount: number;
+  subjectCount: number;
+  branchCount: number;
+  semesterCount: number;
 };
+
+/** Distinct branch / semester counts for the home-page stats cards. */
+export function catalogCoverageCounts(subjectRows: SubjectRow[]): {
+  branchCount: number;
+  semesterCount: number;
+} {
+  const branches = new Set<string>();
+  const semesters = new Set<number>();
+  for (const row of subjectRows) {
+    if (row.branch) branches.add(row.branch);
+    if (Number.isFinite(row.semester)) semesters.add(row.semester);
+  }
+  return { branchCount: branches.size, semesterCount: semesters.size };
+}
 
 /**
  * Rebuilds every academic scope from Postgres and writes only the scopes whose
@@ -20,6 +37,7 @@ export async function syncCatalogs(db: Db): Promise<CatalogSyncResult> {
   const resourceRows = (await db.select().from(resources)) as ResourceRow[];
   const subjectRows = (await db.select().from(subjects)) as SubjectRow[];
   const scopes = buildCatalogScopes(resourceRows, subjectRows);
+  const { branchCount, semesterCount } = catalogCoverageCounts(subjectRows);
 
   const existing = await db
     .select({ id: workspaceCatalogs.id, hash: workspaceCatalogs.contentHash })
@@ -64,5 +82,8 @@ export async function syncCatalogs(db: Db): Promise<CatalogSyncResult> {
     changed: changed + stale.length,
     removed: stale.length,
     resourceCount: resourceRows.length,
+    subjectCount: subjectRows.length,
+    branchCount,
+    semesterCount,
   };
 }

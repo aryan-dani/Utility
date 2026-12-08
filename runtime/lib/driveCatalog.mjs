@@ -328,7 +328,9 @@ export async function upsertResources(files, options = {}) {
 
   for (const write of pendingWrites) {
     if (write.kind === "subject") {
+      // Deduplicate: the same subject id is queued once per file in the subject.
       if (updateStats === "bump" && !existingSubjects.has(write.id)) {
+        existingSubjects.add(write.id);
         stats.newSubjects++;
       }
       await setDoc(db.collection("subjects").doc(write.id), write.payload);
@@ -552,18 +554,12 @@ export async function upsertResources(files, options = {}) {
       `📊 Wrote stats/global (${liveSubjectIds.size} subjects, ${liveResourceIds.size} resources).`,
     );
   } else if (!dryRun && updateStats === "bump") {
-    const increments = {};
-    if (stats.newResources > 0) {
-      increments.resources = FieldValue.increment(stats.newResources);
-    }
-    if (stats.newSubjects > 0) {
-      increments.subjects = FieldValue.increment(stats.newSubjects);
-    }
-    if (Object.keys(increments).length > 0) {
-      increments.updated_at = new Date().toISOString();
-      await db.collection("stats").doc("global").set(increments, { merge: true });
+    const resourceDelta = stats.newResources - (stats.deletedResources || 0);
+    const subjectDelta = stats.newSubjects - (stats.deletedSubjects || 0);
+    if (resourceDelta !== 0 || subjectDelta !== 0) {
+      await bumpGlobalCatalogStats({ resourceDelta, subjectDelta });
       console.log(
-        `📊 Bumped stats/global (+${stats.newResources} resources, +${stats.newSubjects} subjects).`,
+        `📊 Bumped stats/global (subjects ${subjectDelta >= 0 ? "+" : ""}${subjectDelta}, resources ${resourceDelta >= 0 ? "+" : ""}${resourceDelta}).`,
       );
     }
   }
@@ -710,6 +706,37 @@ export async function deleteResourcesByDriveFileIds(
   }
 
   return { deleted: matched.length };
+}
+
+/**
+ * Apply a net change to stats/global and clamp subjects/resources at zero so the
+ * home-page cards cannot go negative after a prune-heavy incremental sync.
+ */
+export async function bumpGlobalCatalogStats({
+  resourceDelta = 0,
+  subjectDelta = 0,
+} = {}) {
+  const resDelta = Math.trunc(Number(resourceDelta) || 0);
+  const subDelta = Math.trunc(Number(subjectDelta) || 0);
+  if (resDelta === 0 && subDelta === 0) return;
+
+  await db.runTransaction(async (tx) => {
+    const ref = db.collection("stats").doc("global");
+    const snap = await tx.get(ref);
+    const cur = snap.exists ? snap.data() || {} : {};
+    const patch = {
+      subjects: Math.max(0, Math.trunc(Number(cur.subjects) || 0) + subDelta),
+      resources: Math.max(0, Math.trunc(Number(cur.resources) || 0) + resDelta),
+      updated_at: new Date().toISOString(),
+    };
+    if (Number.isFinite(Number(cur.branches))) {
+      patch.branches = Math.max(0, Math.trunc(Number(cur.branches)));
+    }
+    if (Number.isFinite(Number(cur.semesters))) {
+      patch.semesters = Math.max(0, Math.trunc(Number(cur.semesters)));
+    }
+    tx.set(ref, patch, { merge: true });
+  });
 }
 
 /**
