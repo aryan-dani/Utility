@@ -30,7 +30,17 @@ function keysMatch(writeupKey: string, assignmentKey: string): boolean {
   return rest === "" || /^[A-Z]+$/.test(rest);
 }
 
+const NOT_DATASET_CATEGORIES = new Set([
+  "pyq",
+  "notes",
+  "ppt",
+  "question-bank",
+  "solved-question-bank",
+]);
+
 export function isDatasetResource(item: ResourceItem): boolean {
+  // PYQ scans are images, but they are question papers, not assignment datasets.
+  if (item.category && NOT_DATASET_CATEGORIES.has(item.category)) return false;
   const ext = getFileExtension(item.title, item.file_url);
   if (isCsvExtension(ext) || isImageExtension(ext)) return true;
   return /Dataset/i.test(item.title);

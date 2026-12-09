@@ -30,7 +30,10 @@ import { MOTION } from "@/lib/motion";
 import { cleanResourceTitle } from "@/lib/titleUtils";
 import type { PdfPreviewHandle } from "@/components/PdfPreview";
 import { folderIdForResource, folderLabelFromId } from "@/lib/resourceGroups";
-import { matchCachedDriveFile } from "@/lib/driveFileCache";
+import {
+  getDirectDownloadUrl,
+  matchCachedDriveFile,
+} from "@/lib/driveFileCache";
 import { nativeFileUrl } from "@/lib/utilityServer";
 import { useIsClient } from "@/lib/clientHooks";
 import { WindowChrome } from "@/components/ui/WindowChrome";
@@ -113,8 +116,16 @@ export default function ResourceViewer({
   const colabUrl = driveId
     ? `https://colab.research.google.com/drive/${driveId}`
     : null;
-  const imageUrl = driveId
-    ? `https://drive.google.com/uc?export=view&id=${driveId}`
+  const nativeImageUrl =
+    resource.native?.hash &&
+    resource.native.ext &&
+    isImageExtension(resource.native.ext)
+      ? nativeFileUrl(resource.id, resource.native.hash, resource.native.ext)
+      : null;
+  // uc?export=view returns a download interstitial. The files host and
+  // drive.usercontent URLs render in an <img> without a Vercel proxy.
+  const driveImageUrl = driveId
+    ? getDirectDownloadUrl(driveId)
     : resource.file_url;
 
   const FileIcon = isImage
@@ -160,6 +171,10 @@ export default function ResourceViewer({
   const [nonTextLoading, setNonTextLoading] = useState(
     !(isPdf && Boolean(driveId)),
   );
+  const [imageFallbackId, setImageFallbackId] = useState<string | null>(null);
+  const preferredImageUrl = nativeImageUrl || driveImageUrl;
+  const imageSrc =
+    imageFallbackId === resource.id ? driveImageUrl : preferredImageUrl;
   const [nonTextError, setNonTextError] = useState(false);
   const [pdfDirectFailed, setPdfDirectFailed] = useState(false);
   const [hasCachedPdf, setHasCachedPdf] = useState(false);
@@ -521,17 +536,29 @@ export default function ResourceViewer({
               </div>
             ) : isImage ? (
               <div className="h-full w-full overflow-auto bg-background flex items-center justify-center p-4 sm:p-8">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imageUrl}
-                  alt={cleanResourceTitle(resource.title)}
-                  className="max-w-full max-h-full object-contain rounded-xl border border-border shadow-sm bg-card"
-                  onLoad={() => setNonTextLoading(false)}
-                  onError={() => {
-                    setNonTextError(true);
-                    setNonTextLoading(false);
-                  }}
-                />
+                {imageSrc ? (
+                  // Drive and the files host are fetched by the browser. next/image would proxy them.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={imageSrc}
+                    alt={cleanResourceTitle(resource.title)}
+                    className="max-w-full max-h-full object-contain rounded-xl border border-border shadow-sm bg-card"
+                    onLoad={() => setNonTextLoading(false)}
+                    onError={() => {
+                      if (
+                        nativeImageUrl &&
+                        imageSrc === nativeImageUrl &&
+                        driveImageUrl &&
+                        driveImageUrl !== nativeImageUrl
+                      ) {
+                        setImageFallbackId(resource.id);
+                        return;
+                      }
+                      setNonTextError(true);
+                      setNonTextLoading(false);
+                    }}
+                  />
+                ) : null}
                 {!isLoading && loadError && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-muted bg-background/80">
                     <p className="text-sm">Could not preview image in-app.</p>

@@ -4,6 +4,7 @@ import {
   parseWriteUpKey,
   parseAssignmentKey,
   findRelatedCodes,
+  isDatasetResource,
 } from "@/lib/resourceLinks";
 
 function item(
@@ -23,6 +24,44 @@ describe("parseWriteUpKey", () => {
     expect(parseWriteUpKey("Sem_5_OSL_WriteUp_2.docx")).toBe("2");
     expect(parseWriteUpKey("Sem_5_OSL_WriteUp_2A.docx")).toBe("2A");
     expect(parseWriteUpKey("notes.pdf")).toBeNull();
+  });
+});
+
+describe("isDatasetResource", () => {
+  it("keeps PYQ scans out of the assignment dataset group", () => {
+    expect(
+      isDatasetResource(
+        item({
+          id: "pyq1",
+          title: "CN_PYQ_1.jpg",
+          category: "pyq",
+          file_url: "https://drive.google.com/file/d/abc/view",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("still treats assignment images and csvs as datasets", () => {
+    expect(
+      isDatasetResource(
+        item({
+          id: "img",
+          title: "Sem_5_ML_Assignment_1_plot.png",
+          category: "codes",
+          file_url: "https://example.com/plot.png",
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isDatasetResource(
+        item({
+          id: "csv",
+          title: "Sem_5_ML_Dataset_1.csv",
+          category: "codes",
+          file_url: "https://example.com/data.csv",
+        }),
+      ),
+    ).toBe(true);
   });
 });
 
