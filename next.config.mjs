@@ -230,11 +230,24 @@ const config = isDev
               cacheName: "auth-pages",
             },
           },
+          // Home is not stored in or served from the pages cache.
+          {
+            urlPattern: ({ request, url, sameOrigin }) =>
+              sameOrigin &&
+              request.mode === "navigate" &&
+              url.pathname === "/",
+            handler: "NetworkOnly",
+            options: {
+              cacheName: "home-nav",
+            },
+          },
           // Same-origin navigations: prefer network so the next visit gets new HTML.
           // Auth pages inherit this; keep a short timeout so offline still falls back.
           {
             urlPattern: ({ request, url, sameOrigin }) =>
-              sameOrigin && request.mode === "navigate",
+              sameOrigin &&
+              request.mode === "navigate" &&
+              url.pathname !== "/",
             handler: "NetworkFirst",
             options: {
               cacheName: "pages",

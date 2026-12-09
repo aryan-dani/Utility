@@ -1,69 +1,18 @@
-"use client";
+import { homeStatValue } from "./homeStatValue";
 
-import { useEffect, useRef, useState } from "react";
-
-function clampStat(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(0, Math.trunc(value));
-}
-
-function StatsCounter({ value }: { value: number }) {
-  const safe = clampStat(value);
-  const [count, setCount] = useState(safe);
-  const [hasAnimated, setHasAnimated] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || hasAnimated || safe <= 0) return;
-
-    const reduce =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-
-    let rafId = 0;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        observer.disconnect();
-        setHasAnimated(true);
-
-        const duration = 700;
-        const startTime = performance.now();
-        const step = (now: number) => {
-          const t = Math.min(1, (now - startTime) / duration);
-          // Cubic ease-out
-          const eased = 1 - (1 - t) ** 3;
-          setCount(Math.round(eased * safe));
-          if (t < 1) {
-            rafId = requestAnimationFrame(step);
-          }
-        };
-        rafId = requestAnimationFrame(step);
-      },
-      { rootMargin: "-40px" },
-    );
-
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [safe, hasAnimated]);
-
-  return (
-    <span ref={ref} className="tabular-nums">
-      {count}
-    </span>
-  );
+function StatFigure({ value }: { value: number | null }) {
+  const shown = homeStatValue(value);
+  if (shown == null) {
+    return <span className="skeleton inline-block h-10 w-16 rounded-md align-middle" />;
+  }
+  return <span className="tabular-nums">{shown}</span>;
 }
 
 export type HomeStatsProps = {
-  subjects: number;
-  resources: number;
-  semesters: number;
-  branches: number;
+  subjects: number | null;
+  resources: number | null;
+  semesters: number | null;
+  branches: number | null;
 };
 
 export default function HomeStats({
@@ -88,7 +37,7 @@ export default function HomeStats({
             className="bg-card border border-border card-premium-hover p-6 rounded-2xl shadow-card text-center relative overflow-hidden"
           >
             <p className="text-4xl font-semibold text-foreground tracking-tight tabular-nums">
-              <StatsCounter key={clampStat(value)} value={value} />
+              <StatFigure value={value} />
             </p>
             <p className="text-[11px] font-bold uppercase tracking-widest text-muted mt-2">
               {label}

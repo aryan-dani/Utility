@@ -3,6 +3,7 @@ import Link from "next/link";
 import AuthButtons from "./AuthButtons";
 import HomeHeatmap from "./HomeHeatmap";
 import HomeStats from "./HomeStats";
+import { homeStatValue } from "./homeStatValue";
 import HomeExamCountdown from "@/components/HomeExamCountdown";
 import { HomeCockpit } from "@/components/home/HomeCockpit";
 import { getHomeStats } from "@/lib/dataFetcher";
@@ -14,17 +15,17 @@ export const revalidate = 3600;
 export const metadata: Metadata = indexableMeta("/");
 
 export default async function Home() {
-  let subjectCount = 0;
-  let resourceCount = 0;
-  let branchCount: number = BRANCHES.length;
-  let semesterCount: number = SEMESTERS.length;
+  let subjectCount: number | null = null;
+  let resourceCount: number | null = null;
+  let branchCount: number | null = homeStatValue(BRANCHES.length);
+  let semesterCount: number | null = homeStatValue(SEMESTERS.length);
   try {
     const globalStats = await getHomeStats();
     if (globalStats) {
-      subjectCount = globalStats.subjects;
-      resourceCount = globalStats.resources;
-      branchCount = globalStats.branches || BRANCHES.length;
-      semesterCount = globalStats.semesters || SEMESTERS.length;
+      subjectCount = homeStatValue(globalStats.subjects);
+      resourceCount = homeStatValue(globalStats.resources);
+      branchCount = homeStatValue(globalStats.branches || BRANCHES.length);
+      semesterCount = homeStatValue(globalStats.semesters || SEMESTERS.length);
     }
   } catch (err) {
     console.error("HomeStats fetch failed:", err);
