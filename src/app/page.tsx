@@ -9,7 +9,8 @@ import { getHomeStats } from "@/lib/dataFetcher";
 import { BRANCHES, SEMESTERS } from "@/lib/academic/scope";
 import { homeJsonLd, indexableMeta, jsonLdScript } from "@/lib/seo";
 
-export const revalidate = 86400;
+/** Hourly ISR — catalog stats heal via revalidateTag("home-stats") after sync. */
+export const revalidate = 3600;
 export const metadata: Metadata = indexableMeta("/");
 
 export default async function Home() {

@@ -5,6 +5,11 @@ import {
   campusFallbackUrl,
   shouldCampusHopOnNavigateFailure,
 } from '@/lib/siteOrigins';
+import {
+  OFFLINE_RETURN_KEY,
+  resolveOfflineRecoveryPath,
+  takeOfflineReturnPath,
+} from '@/lib/pwa/offlineReturn';
 
 const BUST_KEY = "utility-sw-bust";
 const BUST_VER = "2026-09-08-hydration-safari";
@@ -19,26 +24,50 @@ async function clearNonPdfCaches() {
   );
 }
 
+function splitReturnPath(returnPath: string): {
+  pathname: string;
+  search: string;
+  hash: string;
+} {
+  try {
+    const parsed = new URL(returnPath, "https://utility.local");
+    return {
+      pathname: parsed.pathname || "/",
+      search: parsed.search || "",
+      hash: parsed.hash || "",
+    };
+  } catch {
+    return { pathname: "/", search: "", hash: "" };
+  }
+}
+
 /**
  * Offline route while the browser reports online usually means the custom
  * domain is blocked (campus Wi-Fi). Hop to the Vercel host instead of
  * unregistering the worker and reloading utilityos.tech.
+ *
+ * Never hardcode `/` — that dumped planner/ask refreshes onto home with a
+ * stale Study Planner active highlight from the interrupted navigation.
  */
 export default function OfflineRecovery() {
   useEffect(() => {
     if (!navigator.onLine) return;
 
     const host = window.location.hostname;
+    const stored =
+      typeof sessionStorage !== "undefined"
+        ? sessionStorage.getItem(OFFLINE_RETURN_KEY)
+        : null;
+    const returnPath = resolveOfflineRecoveryPath({
+      stored,
+      currentPath: window.location.pathname,
+      currentSearch: window.location.search,
+      currentHash: window.location.hash,
+    });
+
     if (shouldCampusHopOnNavigateFailure(host, true)) {
-      window.location.replace(
-        campusFallbackUrl(
-          window.location.pathname === "/~offline"
-            ? "/"
-            : window.location.pathname,
-          window.location.search,
-          window.location.hash,
-        ),
-      );
+      const { pathname, search, hash } = splitReturnPath(returnPath);
+      window.location.replace(campusFallbackUrl(pathname, search, hash));
       return;
     }
 
@@ -57,7 +86,7 @@ export default function OfflineRecovery() {
           /* ignore */
         }
         if (!cancelled) {
-          window.location.replace("/");
+          window.location.replace(takeOfflineReturnPath(returnPath));
         }
       } catch (err) {
         console.error("Offline recovery failed:", err);

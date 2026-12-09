@@ -23,11 +23,21 @@ export async function POST(request: Request) {
   revalidateTag("subjects", "max");
   revalidateTag("resources", "max");
   revalidateTag("syllabus", "max");
+  revalidateTag("home-stats", "max");
   // Bust the public CDN-cached catalog route (year/branch/semester query variants).
   revalidatePath("/api/resources/list");
+  // Home SUBJECTS/RESOURCES cards read stats/global through ISR + unstable_cache.
+  revalidatePath("/");
 
   return NextResponse.json({
     success: true,
-    revalidated: ["subjects", "resources", "syllabus", "/api/resources/list"],
+    revalidated: [
+      "subjects",
+      "resources",
+      "syllabus",
+      "home-stats",
+      "/api/resources/list",
+      "/",
+    ],
   });
 }

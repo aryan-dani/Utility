@@ -1,10 +1,12 @@
 import { WifiOff } from 'lucide-react';
 import OfflineRecovery from '@/components/pwa/OfflineRecovery';
+import { RememberOfflineReturn } from '@/components/pwa/RememberOfflineReturn';
 import { ButtonLink, PageHeader } from '@/components/ui';
 
 export default function Offline() {
   return (
     <div className="flex min-h-[80vh] flex-col items-center justify-center text-center px-4">
+      <RememberOfflineReturn />
       <div className="bg-surface border border-border rounded-2xl p-4 mb-6 shadow-xs">
         <WifiOff className="w-7 h-7 text-muted" />
       </div>

@@ -23,7 +23,7 @@ import {
   workspaceQuery,
 } from "@/lib/workspace";
 import { fetchAdminStatus } from "@/lib/adminStatus";
-import { normalizePathname } from "@/lib/authRoutes";
+import { navigationPathname, normalizePathname } from "@/lib/authRoutes";
 import {
   useIsClient,
   useIsMac,
@@ -52,7 +52,8 @@ function currentSearchParams(): URLSearchParams {
 const SELECTOR_PREFIXES = ["/resources", "/syllabus", "/videos", "/gpa", "/ask", "/planner", "/qa"];
 
 function NavigationInner() {
-  const pathname = normalizePathname(usePathname());
+  const rawPathname = usePathname();
+  const pathname = normalizePathname(rawPathname);
   const router = useRouter();
   const academicYear = useAcademicStore((s) => s.academicYear);
   const branch = useAcademicStore((s) => s.branch);
@@ -104,12 +105,14 @@ function NavigationInner() {
         newBranch as Branch,
         newSem as Semester,
       );
+      const navPath = navigationPathname(rawPathname);
+      if (!navPath) return;
       startNavigationProgress();
       startTransition(() => {
-        router.push(`${pathname}?${params.toString()}`);
+        router.push(`${navPath}?${params.toString()}`);
       });
     },
-    [pathname, router, setWorkspace],
+    [rawPathname, router, setWorkspace],
   );
 
   const applyPrefsToUrl = useCallback(
@@ -126,6 +129,8 @@ function NavigationInner() {
       setWorkspace(prefYear, prefBranch, prefSemester);
       writeStoredWorkspace(prefYear, prefBranch, prefSemester);
       prefsAppliedRef.current = true;
+      const navPath = navigationPathname(rawPathname);
+      if (!navPath) return;
       const params = currentSearchParams();
       if (!hasYear) params.set("year", prefYear);
       if (!hasBranch) params.set("branch", prefBranch);
@@ -134,11 +139,11 @@ function NavigationInner() {
       const currentQs = current.toString();
       if (nextQs !== currentQs) {
         startTransition(() => {
-          router.replace(`${pathname}?${nextQs}`);
+          router.replace(`${navPath}?${nextQs}`);
         });
       }
     },
-    [pathname, router, setWorkspace],
+    [rawPathname, router, setWorkspace],
   );
 
   useEffect(() => {

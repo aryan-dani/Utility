@@ -542,6 +542,7 @@ async function fetchHomeStatsFromGlobal(): Promise<HomeStats | null> {
 export const getHomeStats = () =>
   unstable_cache(
     () => fetchHomeStatsFromGlobal(),
-    ["home-stats-global"],
-    { revalidate: 86400, tags: ["subjects", "resources"] },
+    // v2: prior cache entries could store pre-normalize negative counters.
+    ["home-stats-global-v2"],
+    { revalidate: 3600, tags: ["subjects", "resources", "home-stats"] },
   )();

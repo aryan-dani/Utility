@@ -268,6 +268,7 @@ async function publishCatalogSnapshot(): Promise<void> {
   const db = getDb();
   const result = await syncCatalogs(db);
 
+  // Absolute Postgres coverage counts — never FieldValue.increment deltas.
   await adminDb()
     .collection("stats")
     .doc("global")
@@ -282,7 +283,8 @@ async function publishCatalogSnapshot(): Promise<void> {
       { merge: true },
     );
 
-  if (result.changed === 0) return;
+  // Always bust home ISR/data-cache after healing stats, even when no catalog
+  // scope hash changed (idle sync still repairs drifted SUBJECTS/RESOURCES cards).
   await revalidateVercel();
 }
 async function revalidateVercel(): Promise<void> {

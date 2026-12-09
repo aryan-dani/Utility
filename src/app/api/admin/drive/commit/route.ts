@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { isAuthFailure, requireAdmin } from "@/lib/apiAuth";
 import { apiOrigins } from "@/lib/utilityServer";
 import {
@@ -115,7 +115,9 @@ export async function POST(request: Request) {
     revalidateTag("resources", "max");
     revalidateTag("subjects", "max");
     revalidateTag("syllabus", "max");
+    revalidateTag("home-stats", "max");
     revalidateTag("drive-allowlist", "max");
+    revalidatePath("/");
 
     return NextResponse.json(
       {

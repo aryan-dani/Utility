@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isAuthPage, isPublicPath, normalizePathname } from "./authRoutes";
+import {
+  isAuthPage,
+  isPublicPath,
+  navigationPathname,
+  normalizePathname,
+} from "./authRoutes";
 
 describe("authRoutes", () => {
   it("normalizes empty and prerender /index to /", () => {
@@ -9,6 +14,14 @@ describe("authRoutes", () => {
     expect(normalizePathname("/index")).toBe("/");
     expect(normalizePathname("/")).toBe("/");
     expect(normalizePathname("/resources")).toBe("/resources");
+  });
+
+  it("refuses to invent / for router navigation when pathname is missing", () => {
+    expect(navigationPathname(null)).toBeNull();
+    expect(navigationPathname(undefined)).toBeNull();
+    expect(navigationPathname("")).toBeNull();
+    expect(navigationPathname("/index")).toBe("/");
+    expect(navigationPathname("/planner")).toBe("/planner");
   });
 
   it("keeps marketing, legal, campus, and share links public", () => {

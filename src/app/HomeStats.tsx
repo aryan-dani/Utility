@@ -2,14 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 
+function clampStat(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.trunc(value));
+}
+
 function StatsCounter({ value }: { value: number }) {
-  const [count, setCount] = useState(value);
+  const safe = clampStat(value);
+  const [count, setCount] = useState(safe);
   const [hasAnimated, setHasAnimated] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || hasAnimated || !Number.isFinite(value) || value <= 0) return;
+    if (!el || hasAnimated || safe <= 0) return;
 
     const reduce =
       typeof window !== "undefined" &&
@@ -29,7 +35,7 @@ function StatsCounter({ value }: { value: number }) {
           const t = Math.min(1, (now - startTime) / duration);
           // Cubic ease-out
           const eased = 1 - (1 - t) ** 3;
-          setCount(Math.round(eased * value));
+          setCount(Math.round(eased * safe));
           if (t < 1) {
             rafId = requestAnimationFrame(step);
           }
@@ -44,7 +50,7 @@ function StatsCounter({ value }: { value: number }) {
       observer.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [value, hasAnimated]);
+  }, [safe, hasAnimated]);
 
   return (
     <span ref={ref} className="tabular-nums">
@@ -82,7 +88,7 @@ export default function HomeStats({
             className="bg-card border border-border card-premium-hover p-6 rounded-2xl shadow-card text-center relative overflow-hidden"
           >
             <p className="text-4xl font-semibold text-foreground tracking-tight tabular-nums">
-              <StatsCounter value={value} />
+              <StatsCounter key={clampStat(value)} value={value} />
             </p>
             <p className="text-[11px] font-bold uppercase tracking-widest text-muted mt-2">
               {label}

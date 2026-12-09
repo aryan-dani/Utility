@@ -30,6 +30,19 @@ export function normalizePathname(
   return pathname;
 }
 
+/**
+ * Pathname safe for router.push/replace. Returns null when the App Router has
+ * not published a real path yet — callers must not navigate to "/" in that gap
+ * (normalizePathname maps null → "/", which was dumping soft-navs onto home).
+ */
+export function navigationPathname(
+  pathname: string | null | undefined,
+): string | null {
+  if (pathname == null || pathname === "") return null;
+  if (pathname === "/index") return "/";
+  return pathname;
+}
+
 export function isPublicPath(pathname: string): boolean {
   const path = normalizePathname(pathname);
   if (PUBLIC_EXACT.has(path)) return true;

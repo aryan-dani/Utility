@@ -3,7 +3,6 @@
  * Resource IDs remain sha256(drivePath) so existing RAG rows stay valid.
  */
 import crypto from "crypto";
-import { FieldValue } from "firebase-admin/firestore";
 import { db } from "./firebase.mjs";
 import { parseAcademicYearFromPath } from "./academicYear.mjs";
 import {
@@ -207,8 +206,6 @@ export async function upsertResources(files, options = {}) {
   const liveSubjectIds = new Set();
   const liveResourceIds = new Set();
   const syncedSubjectIds = new Set();
-  const uniqueBranches = new Set();
-  const uniqueSemesters = new Set();
   const pendingWrites = []; // { type: 'resource'|'subject'|'content', ref, payload }
   const previewJobs = [];
 
@@ -237,8 +234,6 @@ export async function upsertResources(files, options = {}) {
 
     liveSubjectIds.add(subjectId);
     liveResourceIds.add(resourceId);
-    uniqueBranches.add(parsed.branch);
-    uniqueSemesters.add(parsed.semester);
 
     if (!syncedSubjectIds.has(subjectId)) {
       syncedSubjectIds.add(subjectId);
@@ -538,28 +533,19 @@ export async function upsertResources(files, options = {}) {
     }
   }
 
-  // Stats
-  if (!dryRun && updateStats === "full") {
-    await db.collection("stats").doc("global").set(
-      {
-        subjects: liveSubjectIds.size,
-        resources: liveResourceIds.size,
-        branches: uniqueBranches.size,
-        semesters: uniqueSemesters.size,
-        updated_at: new Date().toISOString(),
-      },
-      { merge: true },
-    );
-    console.log(
-      `📊 Wrote stats/global (${liveSubjectIds.size} subjects, ${liveResourceIds.size} resources).`,
-    );
-  } else if (!dryRun && updateStats === "bump") {
-    const resourceDelta = stats.newResources - (stats.deletedResources || 0);
-    const subjectDelta = stats.newSubjects - (stats.deletedSubjects || 0);
-    if (resourceDelta !== 0 || subjectDelta !== 0) {
-      await bumpGlobalCatalogStats({ resourceDelta, subjectDelta });
+  // Stats — always absolute collection counts. Delta bumps drifted negative whenever
+  // deletes/prunes outpaced creates or raced the home-server Postgres publisher.
+  if (!dryRun && (updateStats === "full" || updateStats === "bump")) {
+    const touched =
+      updateStats === "full" ||
+      stats.newResources > 0 ||
+      stats.newSubjects > 0 ||
+      (stats.deletedResources || 0) > 0 ||
+      (stats.deletedSubjects || 0) > 0;
+    if (touched) {
+      const written = await writeAbsoluteGlobalCatalogStats();
       console.log(
-        `📊 Bumped stats/global (subjects ${subjectDelta >= 0 ? "+" : ""}${subjectDelta}, resources ${resourceDelta >= 0 ? "+" : ""}${resourceDelta}).`,
+        `📊 Wrote stats/global (${written.subjects} subjects, ${written.resources} resources).`,
       );
     }
   }
@@ -709,34 +695,49 @@ export async function deleteResourcesByDriveFileIds(
 }
 
 /**
- * Apply a net change to stats/global and clamp subjects/resources at zero so the
- * home-page cards cannot go negative after a prune-heavy incremental sync.
+ * Publish absolute subject/resource/branch/semester counts from live Firestore
+ * collections. Prefer this over FieldValue.increment deltas — counters cannot
+ * drift negative and self-heal after a bad prune or partial sync.
  */
-export async function bumpGlobalCatalogStats({
-  resourceDelta = 0,
-  subjectDelta = 0,
-} = {}) {
-  const resDelta = Math.trunc(Number(resourceDelta) || 0);
-  const subDelta = Math.trunc(Number(subjectDelta) || 0);
-  if (resDelta === 0 && subDelta === 0) return;
+export async function writeAbsoluteGlobalCatalogStats() {
+  const [subjectsCountSnap, resourcesCountSnap, subjectsSnap] =
+    await Promise.all([
+      db.collection("subjects").count().get(),
+      db.collection("resources").count().get(),
+      db.collection("subjects").select("branch", "semester").get(),
+    ]);
 
-  await db.runTransaction(async (tx) => {
-    const ref = db.collection("stats").doc("global");
-    const snap = await tx.get(ref);
-    const cur = snap.exists ? snap.data() || {} : {};
-    const patch = {
-      subjects: Math.max(0, Math.trunc(Number(cur.subjects) || 0) + subDelta),
-      resources: Math.max(0, Math.trunc(Number(cur.resources) || 0) + resDelta),
-      updated_at: new Date().toISOString(),
-    };
-    if (Number.isFinite(Number(cur.branches))) {
-      patch.branches = Math.max(0, Math.trunc(Number(cur.branches)));
-    }
-    if (Number.isFinite(Number(cur.semesters))) {
-      patch.semesters = Math.max(0, Math.trunc(Number(cur.semesters)));
-    }
-    tx.set(ref, patch, { merge: true });
+  const branches = new Set();
+  const semesters = new Set();
+  subjectsSnap.forEach((doc) => {
+    const data = doc.data() || {};
+    if (data.branch) branches.add(String(data.branch));
+    const sem = Number(data.semester);
+    if (Number.isFinite(sem)) semesters.add(sem);
   });
+
+  const subjects = Math.max(0, Math.trunc(subjectsCountSnap.data().count || 0));
+  const resources = Math.max(
+    0,
+    Math.trunc(resourcesCountSnap.data().count || 0),
+  );
+  const patch = {
+    subjects,
+    resources,
+    branches: branches.size,
+    semesters: semesters.size,
+    updated_at: new Date().toISOString(),
+  };
+  await db.collection("stats").doc("global").set(patch, { merge: true });
+  return patch;
+}
+
+/**
+ * @deprecated Prefer writeAbsoluteGlobalCatalogStats. Kept so older callers that
+ * pass deltas still heal to absolute collection counts instead of drifting.
+ */
+export async function bumpGlobalCatalogStats(_deltas = {}) {
+  return writeAbsoluteGlobalCatalogStats();
 }
 
 /**

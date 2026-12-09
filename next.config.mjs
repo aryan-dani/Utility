@@ -239,6 +239,12 @@ const config = isDev
             options: {
               cacheName: "pages",
               networkTimeoutSeconds: 5,
+              // Drop stale HTML (e.g. home stats cards) within an hour so a
+              // healed stats/global publish is not masked by an old shell.
+              expiration: {
+                maxEntries: 48,
+                maxAgeSeconds: 60 * 60,
+              },
             },
           },
           {

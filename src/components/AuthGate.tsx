@@ -3,7 +3,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { isAuthPage, isPublicPath, normalizePathname } from "@/lib/authRoutes";
+import {
+  isAuthPage,
+  isPublicPath,
+  navigationPathname,
+  normalizePathname,
+} from "@/lib/authRoutes";
 
 const OnboardingStory = dynamic(
   () =>
@@ -22,14 +27,17 @@ const AUTH_OFFLINE_TIMEOUT_MS = 2500;
  * block paint on a Firebase Auth round-trip.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const pathname = normalizePathname(usePathname());
+  const rawPathname = usePathname();
+  const pathname = normalizePathname(rawPathname);
   const router = useRouter();
+  /** Until the App Router publishes a real path, do not treat the page as `/`. */
+  const pathReady = navigationPathname(rawPathname) != null;
   const publicPage = isPublicPath(pathname) || isAuthPage(pathname);
   /** `undefined` = still resolving; only used on private routes. */
   const [uid, setUid] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    if (publicPage) return;
+    if (!pathReady || publicPage) return;
 
     let cancelled = false;
     let finished = false;
@@ -71,19 +79,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
       window.clearTimeout(timer);
       unsub();
     };
-  }, [publicPage]);
+  }, [pathReady, publicPage]);
 
-  const ready = publicPage || uid !== undefined;
-  const locked = ready && !publicPage && !uid;
+  const ready = !pathReady || publicPage || uid !== undefined;
+  const locked = pathReady && ready && !publicPage && !uid;
 
   useEffect(() => {
     if (!locked) return;
-    const next = `${pathname}${window.location.search}`;
+    const navPath = navigationPathname(rawPathname) ?? pathname;
+    const next = `${navPath}${window.location.search}`;
     router.replace(`/login?redirectTo=${encodeURIComponent(next)}`);
-  }, [locked, pathname, router]);
+  }, [locked, pathname, rawPathname, router]);
 
   const onboarding =
-    !publicPage && typeof uid === "string" ? <OnboardingStory /> : null;
+    pathReady && !publicPage && typeof uid === "string" ? (
+      <OnboardingStory />
+    ) : null;
 
   return (
     <>
