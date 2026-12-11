@@ -122,14 +122,11 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
       return;
     }
     const expected = end - begin;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
     void fetch(url, {
       headers: { Range: `bytes=${begin}-${end - 1}` },
       mode: "cors",
       credentials: "omit",
       cache: "no-store",
-      signal: controller.signal,
     })
       .then(async (res) => {
         const got = Number(res.headers.get("content-length"));
@@ -149,8 +146,7 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
         if (index === hostIndex && index < urls.length - 1) hostIndex = index + 1;
         if (index < urls.length - 1) pull(begin, end, index + 1);
         else giveUp();
-      })
-      .finally(() => clearTimeout(timer));
+      });
   };
   transport.requestDataRange = (begin, end) => {
     pull(begin, end, hostIndex);
@@ -160,7 +156,7 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
     length,
     disableAutoFetch: true,
     disableStream: true,
-    rangeChunkSize: 512 * 1024,
+    rangeChunkSize: 65536,
   });
   return {
     servedUrl: () => servedUrl,
