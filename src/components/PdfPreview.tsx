@@ -115,18 +115,22 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
     if (anyServed) return;
     void task?.destroy().catch(() => {});
   };
-  const pull = (begin: number, end: number, index: number) => {
+  const pull = (begin: number, end: number, index: number, retriesLeft = 1) => {
     const url = urls[index];
     if (!url) {
-      giveUp();
+      if (retriesLeft > 0) pull(begin, end, 0, retriesLeft - 1);
+      else giveUp();
       return;
     }
     const expected = end - begin;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
     void fetch(url, {
       headers: { Range: `bytes=${begin}-${end - 1}` },
       mode: "cors",
       credentials: "omit",
       cache: "no-store",
+      signal: controller.signal,
     })
       .then(async (res) => {
         const got = Number(res.headers.get("content-length"));
@@ -137,14 +141,16 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
         }
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (bytes.byteLength === 0) throw new Error("empty");
+        clearTimeout(timer);
         hostIndex = index;
         servedUrl = url;
         anyServed = true;
         transport.onDataRange(begin, bytes);
       })
       .catch(() => {
-        if (index === hostIndex && index < urls.length - 1) hostIndex = index + 1;
-        if (index < urls.length - 1) pull(begin, end, index + 1);
+        clearTimeout(timer);
+        if (index < urls.length - 1) pull(begin, end, index + 1, retriesLeft);
+        else if (retriesLeft > 0) pull(begin, end, 0, retriesLeft - 1);
         else giveUp();
       });
   };
