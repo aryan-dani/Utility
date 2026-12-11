@@ -39,7 +39,7 @@ describe("candidateFileUrls", () => {
 });
 
 describe("preferredPdfRangeUrls", () => {
-  it("tries the Drive download before the files hosts", () => {
+  it("uses the files hosts and skips Drive when the browser cannot read it", () => {
     expect(
       preferredPdfRangeUrls({
         driveUrl:
@@ -48,9 +48,22 @@ describe("preferredPdfRangeUrls", () => {
         origins: ORIGINS,
       }),
     ).toEqual([
-      "https://drive.usercontent.google.com/download?id=abc&export=download&confirm=t",
       "https://files.utilityos.tech/r/abc/deadbeef.pdf",
       "https://utility-files.aryandani.com/r/abc/deadbeef.pdf",
     ]);
+  });
+
+  it("appends Drive only after it has been confirmed readable", () => {
+    expect(
+      preferredPdfRangeUrls({
+        includeDrive: true,
+        driveUrl:
+          "https://drive.usercontent.google.com/download?id=abc&export=download&confirm=t",
+        filesUrl: "https://files.utilityos.tech/r/abc/deadbeef.pdf",
+        origins: ORIGINS,
+      })[2],
+    ).toBe(
+      "https://drive.usercontent.google.com/download?id=abc&export=download&confirm=t",
+    );
   });
 });

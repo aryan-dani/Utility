@@ -108,10 +108,19 @@ async function probeContentLength(urls: string[]): Promise<number | null> {
 function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
   let hostIndex = 0;
   let servedUrl = "";
+  let anyServed = false;
   const transport = new mod.PDFDataRangeTransport(length, null);
+  let task: ReturnType<PdfModule["getDocument"]> | null = null;
+  const giveUp = () => {
+    if (anyServed) return;
+    void task?.destroy().catch(() => {});
+  };
   const pull = (begin: number, end: number, index: number) => {
     const url = urls[index];
-    if (!url) return;
+    if (!url) {
+      giveUp();
+      return;
+    }
     const expected = end - begin;
     void fetch(url, {
       headers: { Range: `bytes=${begin}-${end - 1}` },
@@ -130,24 +139,27 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
         if (bytes.byteLength === 0) throw new Error("empty");
         hostIndex = index;
         servedUrl = url;
+        anyServed = true;
         transport.onDataRange(begin, bytes);
       })
       .catch(() => {
         if (index < urls.length - 1) pull(begin, end, index + 1);
+        else giveUp();
       });
   };
   transport.requestDataRange = (begin, end) => {
     pull(begin, end, hostIndex);
   };
+  task = mod.getDocument({
+    range: transport,
+    length,
+    disableAutoFetch: true,
+    disableStream: true,
+    rangeChunkSize: 65536,
+  });
   return {
     servedUrl: () => servedUrl,
-    task: mod.getDocument({
-      range: transport,
-      length,
-      disableAutoFetch: true,
-      disableStream: true,
-      rangeChunkSize: 65536,
-    }),
+    task,
   };
 }
 

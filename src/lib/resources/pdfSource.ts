@@ -35,21 +35,26 @@ export function candidateFileUrls(
 }
 
 /**
- * Drive first, then the files-host mirrors. The viewer tries them in order
- * and stays on the first one that answers a range.
+ * Files-host mirrors, in order. Drive is omitted unless the caller has already
+ * confirmed the browser can read that URL. A Drive download with no
+ * Access-Control-Allow-Origin fails the fetch and leaves the viewer blank.
  */
 export function preferredPdfRangeUrls(options: {
   driveUrl?: string | null;
   filesUrl?: string | null;
+  /** Include the Drive URL. Leave false when Drive does not send CORS. */
+  includeDrive?: boolean;
   origins?: readonly string[];
 }): string[] {
   const urls: string[] = [];
-  const drive = options.driveUrl ? stripPdfUrlHash(options.driveUrl) : "";
-  if (drive) urls.push(drive);
   if (options.filesUrl) {
     for (const url of candidateFileUrls(options.filesUrl, options.origins)) {
       if (!urls.includes(url)) urls.push(url);
     }
+  }
+  if (options.includeDrive && options.driveUrl) {
+    const drive = stripPdfUrlHash(options.driveUrl);
+    if (drive && !urls.includes(drive)) urls.push(drive);
   }
   return urls;
 }
