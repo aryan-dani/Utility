@@ -13,7 +13,7 @@ import {
 import { ExternalLink } from "lucide-react";
 import { matchCachedDriveFile } from "@/lib/driveFileCache";
 import { pageAtScrollTop } from "@/lib/pdfPageLayout";
-import { candidateFileUrls } from "@/lib/resources/pdfSource";
+import { preferredPdfRangeUrls } from "@/lib/resources/pdfSource";
 import { setReadingProgress } from "@/lib/readingProgress";
 import { updateRecentPage } from "@/lib/recentResources";
 import { PdfPage, type PdfDocument, type PdfModule } from "@/components/pdf/PdfPage";
@@ -34,6 +34,8 @@ interface PdfPreviewProps {
   fallbackUrl: string;
   resourceId?: string;
   sourceUrl?: string | null;
+  /** Direct Drive download. Tried before the files hosts. */
+  driveUrl?: string | null;
   /** Known file size. Lets pdf.js range-read without a full download. */
   byteLength?: number | null;
   /** 1-based page to restore once the document opens. */
@@ -96,39 +98,40 @@ async function probeContentLength(urls: string[]): Promise<number | null> {
 }
 
 /**
- * Fetch only the ranges pdf.js asks for, on whichever files host answers
- * first. Avoids the full-file GET that pdf.js otherwise starts.
+ * Fetch only the ranges pdf.js asks for. Tries urls in order and stays on
+ * the first host that returns the requested slice.
  */
 function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
-  let host: string | null = null;
+  let hostIndex = 0;
   const transport = new mod.PDFDataRangeTransport(length, null);
-  transport.requestDataRange = (begin, end) => {
-    const targets = host ? [host] : urls;
-    const controllers = targets.map(() => new AbortController());
-    let settled = false;
-    targets.forEach((url, index) => {
-      void fetch(url, {
-        headers: { Range: `bytes=${begin}-${end - 1}` },
-        mode: "cors",
-        credentials: "omit",
-        cache: "force-cache",
-        signal: controllers[index]?.signal,
+  const pull = (begin: number, end: number, index: number) => {
+    const url = urls[index];
+    if (!url) return;
+    const expected = end - begin;
+    void fetch(url, {
+      headers: { Range: `bytes=${begin}-${end - 1}` },
+      mode: "cors",
+      credentials: "omit",
+      cache: "force-cache",
+    })
+      .then(async (res) => {
+        const got = Number(res.headers.get("content-length"));
+        const ranged = res.status === 206 || (res.ok && got === expected);
+        if (!ranged) {
+          await res.body?.cancel();
+          throw new Error(String(res.status));
+        }
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        if (bytes.byteLength === 0) throw new Error("empty");
+        hostIndex = index;
+        transport.onDataRange(begin, bytes);
       })
-        .then(async (res) => {
-          if (settled || (res.status !== 206 && !res.ok)) {
-            await res.body?.cancel();
-            return;
-          }
-          settled = true;
-          host = url;
-          controllers.forEach((controller, i) => {
-            if (i !== index) controller.abort();
-          });
-          const bytes = new Uint8Array(await res.arrayBuffer());
-          transport.onDataRange(begin, bytes);
-        })
-        .catch(() => {});
-    });
+      .catch(() => {
+        if (index < urls.length - 1) pull(begin, end, index + 1);
+      });
+  };
+  transport.requestDataRange = (begin, end) => {
+    pull(begin, end, hostIndex);
   };
   return mod.getDocument({
     range: transport,
@@ -156,6 +159,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       fallbackUrl,
       resourceId,
       sourceUrl,
+      driveUrl = null,
       byteLength = null,
       initialPage = null,
       onReady,
@@ -359,8 +363,11 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         try {
           const mod = await getPdfjs();
           let doc: PdfDocument | null = null;
-          if (sourceUrl) {
-            const urls = candidateFileUrls(sourceUrl);
+          const urls = preferredPdfRangeUrls({
+            driveUrl,
+            filesUrl: sourceUrl,
+          });
+          if (urls.length > 0) {
             const length =
               byteLength && byteLength > 0
                 ? byteLength
@@ -456,7 +463,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           docRef.current = null;
         }
       };
-    }, [driveId, ext, sourceUrl, byteLength, initialPage]);
+    }, [driveId, ext, sourceUrl, driveUrl, byteLength, initialPage]);
 
     const onHeight = useCallback(
       (pageNum: number, height: number) => {

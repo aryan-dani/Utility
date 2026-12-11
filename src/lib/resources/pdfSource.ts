@@ -7,8 +7,7 @@ export function stripPdfUrlHash(url: string): string {
 }
 
 /**
- * Same mirror path on every files host. The viewer races them and keeps the
- * first one that can open the document.
+ * Same mirror path on every files host, used when the Drive download is unavailable.
  */
 export function candidateFileUrls(
   sourceUrl: string,
@@ -33,4 +32,24 @@ export function candidateFileUrls(
   } catch {
     return [clean];
   }
+}
+
+/**
+ * Drive first, then the files-host mirrors. The viewer tries them in order
+ * and stays on the first one that answers a range.
+ */
+export function preferredPdfRangeUrls(options: {
+  driveUrl?: string | null;
+  filesUrl?: string | null;
+  origins?: readonly string[];
+}): string[] {
+  const urls: string[] = [];
+  const drive = options.driveUrl ? stripPdfUrlHash(options.driveUrl) : "";
+  if (drive) urls.push(drive);
+  if (options.filesUrl) {
+    for (const url of candidateFileUrls(options.filesUrl, options.origins)) {
+      if (!urls.includes(url)) urls.push(url);
+    }
+  }
+  return urls;
 }

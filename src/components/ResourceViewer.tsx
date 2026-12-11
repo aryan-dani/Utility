@@ -612,6 +612,7 @@ export default function ResourceViewer({
                 fallbackUrl={driveViewUrl}
                 resourceId={resource.id}
                 sourceUrl={nativePdfUrl}
+                driveUrl={driveId ? getDirectDownloadUrl(driveId) : null}
                 byteLength={nativeMeta?.bytes ?? null}
                 initialPage={initialPage}
                 onReady={() => {
