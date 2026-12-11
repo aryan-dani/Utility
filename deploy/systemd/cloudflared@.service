@@ -6,7 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=root
-ExecStart=/usr/bin/cloudflared --no-autoupdate --config /etc/cloudflared/%i.yml tunnel run %i
+# TCP HTTP/2 to the edge. QUIC on UDP 7844 connected, then stalled and moved file bytes at about 1-2 Mbps.
+ExecStart=/usr/bin/cloudflared --no-autoupdate --protocol http2 --edge-ip-version 4 --config /etc/cloudflared/%i.yml tunnel run %i
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=1048576
