@@ -13,6 +13,7 @@ import {
 import { ExternalLink } from "lucide-react";
 import { matchCachedDriveFile } from "@/lib/driveFileCache";
 import { pageAtScrollTop } from "@/lib/pdfPageLayout";
+import { candidateFileUrls } from "@/lib/resources/pdfSource";
 import { setReadingProgress } from "@/lib/readingProgress";
 import { updateRecentPage } from "@/lib/recentResources";
 import { PdfPage, type PdfDocument, type PdfModule } from "@/components/pdf/PdfPage";
@@ -33,6 +34,8 @@ interface PdfPreviewProps {
   fallbackUrl: string;
   resourceId?: string;
   sourceUrl?: string | null;
+  /** Known file size. Lets pdf.js range-read without a full download. */
+  byteLength?: number | null;
   /** 1-based page to restore once the document opens. */
   initialPage?: number | null;
   onReady?: () => void;
@@ -45,14 +48,95 @@ const BUFFER_PAGES = 3;
 /** Matches `mb-4` on painted pages / placeholders. */
 const PAGE_GAP_PX = 16;
 
+const PDF_WORKER_URL = "/pdf.worker.min.mjs";
+
 let cachedPdfjsModule: PdfModule | null = null;
+let workerPrefetched = false;
+
+function prefetchPdfWorker() {
+  if (workerPrefetched || typeof document === "undefined") return;
+  workerPrefetched = true;
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "fetch";
+  link.href = PDF_WORKER_URL;
+  link.crossOrigin = "anonymous";
+  document.head.appendChild(link);
+}
+
 async function getPdfjs(): Promise<PdfModule> {
+  prefetchPdfWorker();
   if (!cachedPdfjsModule) {
     const mod = await import("pdfjs-dist");
-    mod.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+    mod.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
     cachedPdfjsModule = mod;
   }
   return cachedPdfjsModule;
+}
+
+async function probeContentLength(urls: string[]): Promise<number | null> {
+  try {
+    return await Promise.any(
+      urls.map(async (url) => {
+        const res = await fetch(url, {
+          method: "HEAD",
+          mode: "cors",
+          credentials: "omit",
+          cache: "force-cache",
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const length = Number(res.headers.get("content-length"));
+        if (!Number.isInteger(length) || length <= 0) throw new Error("length");
+        return length;
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch only the ranges pdf.js asks for, on whichever files host answers
+ * first. Avoids the full-file GET that pdf.js otherwise starts.
+ */
+function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
+  let host: string | null = null;
+  const transport = new mod.PDFDataRangeTransport(length, null);
+  transport.requestDataRange = (begin, end) => {
+    const targets = host ? [host] : urls;
+    const controllers = targets.map(() => new AbortController());
+    let settled = false;
+    targets.forEach((url, index) => {
+      void fetch(url, {
+        headers: { Range: `bytes=${begin}-${end - 1}` },
+        mode: "cors",
+        credentials: "omit",
+        cache: "force-cache",
+        signal: controllers[index]?.signal,
+      })
+        .then(async (res) => {
+          if (settled || (res.status !== 206 && !res.ok)) {
+            await res.body?.cancel();
+            return;
+          }
+          settled = true;
+          host = url;
+          controllers.forEach((controller, i) => {
+            if (i !== index) controller.abort();
+          });
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          transport.onDataRange(begin, bytes);
+        })
+        .catch(() => {});
+    });
+  };
+  return mod.getDocument({
+    range: transport,
+    length,
+    disableAutoFetch: true,
+    disableStream: true,
+    rangeChunkSize: 65536,
+  });
 }
 
 function visibleWindow(center: number, pageCount: number): Set<number> {
@@ -72,6 +156,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       fallbackUrl,
       resourceId,
       sourceUrl,
+      byteLength = null,
       initialPage = null,
       onReady,
       onFail,
@@ -273,24 +358,28 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       (async () => {
         try {
           const mod = await getPdfjs();
-          let data: ArrayBuffer | null = null;
+          let doc: PdfDocument | null = null;
           if (sourceUrl) {
-            const res = await fetch(sourceUrl, {
-              mode: "cors",
-              credentials: "omit",
-              cache: "force-cache",
-            });
-            if (res.ok) {
-              data = await res.arrayBuffer();
+            const urls = candidateFileUrls(sourceUrl);
+            const length =
+              byteLength && byteLength > 0
+                ? byteLength
+                : await probeContentLength(urls);
+            if (length) {
+              try {
+                doc = await openRangedPdf(mod, urls, length).promise;
+              } catch {
+                doc = null;
+              }
             }
           }
-          if (!data) {
+          if (!doc) {
             const blob = await matchCachedDriveFile(driveId);
             if (!blob) throw new Error("not cached");
-            data = await blob.arrayBuffer();
+            const data = await blob.arrayBuffer();
+            if (cancelled || gen !== genRef.current) return;
+            doc = await mod.getDocument({ data }).promise;
           }
-          if (cancelled || gen !== genRef.current) return;
-          const doc = await mod.getDocument({ data }).promise;
           if (cancelled || gen !== genRef.current) {
             void doc.destroy().catch(() => {});
             return;
@@ -309,6 +398,9 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           setVisible(visibleWindow(resume, doc.numPages));
           setLoading(false);
           onReadyRef.current?.();
+          // Let page 1 take the worker before the rest of the file is indexed.
+          await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+          if (cancelled || gen !== genRef.current) return;
 
           if (resume > 1) {
             // Defer until slots exist in the DOM.
@@ -364,7 +456,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           docRef.current = null;
         }
       };
-    }, [driveId, ext, sourceUrl, initialPage]);
+    }, [driveId, ext, sourceUrl, byteLength, initialPage]);
 
     const onHeight = useCallback(
       (pageNum: number, height: number) => {

@@ -198,10 +198,6 @@ export default function ResourceViewer({
       !!nativeMeta.convertedFrom)
       ? nativeFileUrl(resource.id, nativeMeta.hash, "pdf")
       : null;
-  const nativePdfWithPage =
-    nativePdfUrl && initialPage && initialPage > 0
-      ? `${nativePdfUrl}#page=${initialPage}`
-      : nativePdfUrl;
 
   const needsCacheProbe =
     !nativePdfUrl && Boolean(driveId) && (isPdf || Boolean(nativeMeta?.convertedFrom));
@@ -615,7 +611,8 @@ export default function ResourceViewer({
                 title={cleanResourceTitle(resource.title)}
                 fallbackUrl={driveViewUrl}
                 resourceId={resource.id}
-                sourceUrl={nativePdfWithPage}
+                sourceUrl={nativePdfUrl}
+                byteLength={nativeMeta?.bytes ?? null}
                 initialPage={initialPage}
                 onReady={() => {
                   setNonTextLoading(false);
