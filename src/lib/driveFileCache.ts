@@ -27,6 +27,15 @@ export function getDirectDownloadUrl(driveId: string): string {
   return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t`;
 }
 
+export function driveIdFromDownloadUrl(url: string): string | null {
+  try {
+    const id = new URL(url).searchParams.get("id");
+    return id && id.length > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 function cacheKey(driveId: string): string {
   return getDirectDownloadUrl(driveId);
 }
@@ -89,6 +98,88 @@ export async function listCachedDriveFileIds(): Promise<Set<string>> {
     }
   }
   return ids;
+}
+
+const storingIds = new Set<string>();
+
+async function putCachedBlob(driveId: string, blob: Blob): Promise<void> {
+  const cache = await openCache();
+  if (!cache) return;
+  await cache.put(
+    cacheKey(driveId),
+    new Response(blob, {
+      status: 200,
+      headers: {
+        "Content-Type": blob.type || "application/pdf",
+        [CACHED_AT_HEADER]: String(Date.now()),
+        [CACHED_BYTES_HEADER]: String(blob.size),
+      },
+    }),
+  );
+  await evictIfNeeded(cache);
+}
+
+/**
+ * Save a file the user already opened so the next open can skip the network.
+ * `sourceUrl` is the host that actually served the bytes.
+ */
+export async function storeOpenedDriveFile(
+  driveId: string,
+  sourceUrl: string,
+  expectedBytes?: number | null,
+): Promise<void> {
+  if (!driveId || !sourceUrl || storingIds.has(driveId)) return;
+  const maxBytes = CLIENT_SOFT_CAP_BYTES;
+  const expected =
+    expectedBytes && expectedBytes > 0 ? expectedBytes : null;
+  if (expected !== null && expected > maxBytes) return;
+
+  const existing = await matchCachedDriveFile(driveId);
+  if (existing && existing.size > 0 && (expected === null || existing.size === expected)) {
+    return;
+  }
+
+  storingIds.add(driveId);
+  try {
+    const res = await fetch(sourceUrl, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      redirect: "follow",
+      cache: "no-store",
+    });
+    if (!res.ok || !res.body) return;
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    if (contentType.includes("text/html")) return;
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      loaded += value.byteLength;
+      if (loaded > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return;
+      }
+      chunks.push(value);
+    }
+    if (expected !== null && loaded !== expected) return;
+    if (loaded < 5) return;
+    const blob = new Blob(chunks as BlobPart[], {
+      type: contentType || "application/pdf",
+    });
+    const signature = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+    const head = String.fromCharCode(...signature);
+    if (!head.startsWith("%PDF")) return;
+    await putCachedBlob(driveId, blob);
+  } catch {
+    /* leave the cache empty; the next open tries again */
+  } finally {
+    storingIds.delete(driveId);
+  }
 }
 
 /** Read a previously cached Drive file. Never hits the network (avoids CORS 403). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDirectDownloadUrl } from "@/lib/driveFileCache";
+import { driveIdFromDownloadUrl, getDirectDownloadUrl } from "@/lib/driveFileCache";
 
 describe("getDirectDownloadUrl", () => {
   it("encodes drive id with special characters", () => {
@@ -10,5 +10,11 @@ describe("getDirectDownloadUrl", () => {
     );
     expect(url).toContain(encodeURIComponent(id));
     expect(url).not.toContain("abc/def");
+  });
+
+  it("reads the id back out of the download url", () => {
+    const id = "1kj0zPw7zvfw-Is_Z6iVef6Vfl45izYGY";
+    expect(driveIdFromDownloadUrl(getDirectDownloadUrl(id))).toBe(id);
+    expect(driveIdFromDownloadUrl("not a url")).toBeNull();
   });
 });

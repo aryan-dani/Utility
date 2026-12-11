@@ -11,7 +11,11 @@ import {
   useState,
 } from "react";
 import { ExternalLink } from "lucide-react";
-import { matchCachedDriveFile } from "@/lib/driveFileCache";
+import {
+  driveIdFromDownloadUrl,
+  matchCachedDriveFile,
+  storeOpenedDriveFile,
+} from "@/lib/driveFileCache";
 import { pageAtScrollTop } from "@/lib/pdfPageLayout";
 import { preferredPdfRangeUrls } from "@/lib/resources/pdfSource";
 import { setReadingProgress } from "@/lib/readingProgress";
@@ -103,6 +107,7 @@ async function probeContentLength(urls: string[]): Promise<number | null> {
  */
 function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
   let hostIndex = 0;
+  let servedUrl = "";
   const transport = new mod.PDFDataRangeTransport(length, null);
   const pull = (begin: number, end: number, index: number) => {
     const url = urls[index];
@@ -124,6 +129,7 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (bytes.byteLength === 0) throw new Error("empty");
         hostIndex = index;
+        servedUrl = url;
         transport.onDataRange(begin, bytes);
       })
       .catch(() => {
@@ -133,13 +139,16 @@ function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
   transport.requestDataRange = (begin, end) => {
     pull(begin, end, hostIndex);
   };
-  return mod.getDocument({
-    range: transport,
-    length,
-    disableAutoFetch: true,
-    disableStream: true,
-    rangeChunkSize: 65536,
-  });
+  return {
+    servedUrl: () => servedUrl,
+    task: mod.getDocument({
+      range: transport,
+      length,
+      disableAutoFetch: true,
+      disableStream: true,
+      rangeChunkSize: 65536,
+    }),
+  };
 }
 
 function visibleWindow(center: number, pageCount: number): Set<number> {
@@ -363,29 +372,44 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         try {
           const mod = await getPdfjs();
           let doc: PdfDocument | null = null;
-          const urls = preferredPdfRangeUrls({
-            driveUrl,
-            filesUrl: sourceUrl,
-          });
-          if (urls.length > 0) {
-            const length =
-              byteLength && byteLength > 0
-                ? byteLength
-                : await probeContentLength(urls);
-            if (length) {
-              try {
-                doc = await openRangedPdf(mod, urls, length).promise;
-              } catch {
-                doc = null;
-              }
+          let servedUrl = "";
+          const cacheId = driveIdFromDownloadUrl(driveUrl || "") || driveId;
+          if (cacheId) {
+            const cached = await matchCachedDriveFile(cacheId);
+            const complete =
+              !!cached &&
+              cached.size > 0 &&
+              (!byteLength || cached.size === byteLength);
+            if (complete && cached) {
+              const data = await cached.arrayBuffer();
+              if (cancelled || gen !== genRef.current) return;
+              doc = await mod.getDocument({ data }).promise;
             }
           }
           if (!doc) {
-            const blob = await matchCachedDriveFile(driveId);
-            if (!blob) throw new Error("not cached");
-            const data = await blob.arrayBuffer();
-            if (cancelled || gen !== genRef.current) return;
-            doc = await mod.getDocument({ data }).promise;
+            const urls = preferredPdfRangeUrls({
+              driveUrl,
+              filesUrl: sourceUrl,
+            });
+            if (urls.length > 0) {
+              const length =
+                byteLength && byteLength > 0
+                  ? byteLength
+                  : await probeContentLength(urls);
+              if (length) {
+                try {
+                  const opened = openRangedPdf(mod, urls, length);
+                  doc = await opened.task.promise;
+                  servedUrl = opened.servedUrl();
+                } catch {
+                  doc = null;
+                }
+              }
+            }
+          }
+          if (!doc) throw new Error("not cached");
+          if (cacheId && servedUrl) {
+            void storeOpenedDriveFile(cacheId, servedUrl, byteLength).catch(() => {});
           }
           if (cancelled || gen !== genRef.current) {
             void doc.destroy().catch(() => {});
