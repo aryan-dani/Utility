@@ -24,8 +24,9 @@ type CacheEntry = {
   savedAt?: number;
 };
 
-/** Soft paint cache only; network always revalidates in the background. */
+/** Paint saved catalogs immediately, with a short freshness window between reads. */
 const STORAGE_TTL_MS = 1000 * 60 * 60 * 24 * 7;
+const FRESH_CATALOG_MS = 30_000;
 const STORAGE_PREFIX = "utility.workspace.v6:";
 
 const cache = new Map<string, CacheEntry>();
@@ -147,6 +148,7 @@ async function fetchWorkspaceFromNetwork(
     // revalidates in the background and compares updatedAt.
     const res = await fetch(
       `/api/resources/list?year=${encodeURIComponent(academicYear)}&branch=${encodeURIComponent(branch)}&semester=${semester}`,
+      { signal: AbortSignal.timeout(12_000) },
     );
     if (!res.ok) throw new Error("Failed to load resources");
     const data = await res.json();
@@ -185,8 +187,7 @@ export async function loadWorkspaceResources(
   semester: number,
 ): Promise<CacheEntry> {
   const cached = getCachedEntry(cacheKey(academicYear, branch, semester));
-  if (cached && isFresh(cached, 60_000)) {
-    void fetchWorkspaceFromNetwork(academicYear, branch, semester).catch(() => {});
+  if (cached && isFresh(cached, FRESH_CATALOG_MS)) {
     return cached;
   }
   return fetchWorkspaceFromNetwork(academicYear, branch, semester);
@@ -254,11 +255,15 @@ export function useWorkspaceResources(): WorkspaceResourcesState & {
         setSubjects(painted.subjects);
         setSyllabusUrl(painted.syllabusUrl);
         setLoading(false);
+        setError(null);
       });
     }
 
-    // Stale-while-revalidate: paint cache immediately, always hit the network
-    // so Drive uploads appear without bumping a manual ?v= cache key.
+    if (painted && (isFresh(painted, FRESH_CATALOG_MS) || navigator.onLine === false)) {
+      return () => { cancelled = true; };
+    }
+
+    // Revalidate older catalogs in the background while their saved copy stays visible.
     fetchWorkspaceFromNetwork(academicYear, branch, semester)
       .then((entry) => {
         if (cancelled) return;

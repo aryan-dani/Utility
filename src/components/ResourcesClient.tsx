@@ -78,6 +78,7 @@ import { SubjectSidebar } from "@/components/resources/SubjectSidebar";
 import { QuickAccessStrips } from "@/components/resources/QuickAccessStrips";
 import { VaultFilterHeader } from "@/components/resources/VaultFilterHeader";
 import { ContentMatchGrid } from "@/components/resources/ContentMatchGrid";
+import { loadPdfRuntime } from "@/lib/resources/pdfRuntime";
 
 const ResourceViewer = dynamic(() => import("./ResourceViewer"), { ssr: false });
 const SummaryModal = dynamic(() => import("./SummaryModal"), { ssr: false });
@@ -563,6 +564,7 @@ export default function ResourcesClient() {
 
   const openResource = useCallback(
     (item: ResourceItem, page?: number | null) => {
+      if (item.native?.ext === "pdf") void loadPdfRuntime().catch(() => {});
       lastUserSubjectRef.current = item.subject_name;
       setSelectedSubject(item.subject_name);
       const folder = folderIdForResource(item);

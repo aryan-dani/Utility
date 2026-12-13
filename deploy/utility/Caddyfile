@@ -34,6 +34,7 @@
 		header @allowed_origin Access-Control-Expose-Headers "Accept-Ranges, Content-Range, Content-Length, Content-Type"
 		header @allowed_origin Vary Origin
 		header Cache-Control "public, max-age=604800, s-maxage=2592000, immutable"
+		header Timing-Allow-Origin "*"
 		header Accept-Ranges bytes
 	}
 

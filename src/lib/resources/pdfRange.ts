@@ -1,7 +1,39 @@
+import { raceMirrors } from "@/lib/raceMirrors";
+
 const RANGE_TIMEOUT_MS = 7_000;
+const RANGE_HEDGE_MS = 700;
 const MAX_CONCURRENT_RANGES = 3;
+export const PDF_RANGE_CHUNK_SIZE = 256 * 1024;
 
 type Range = { begin: number; end: number };
+
+export function pdfTailRange(prefix: Uint8Array, length: number): Range | null {
+  if (length <= PDF_RANGE_CHUNK_SIZE || new TextDecoder().decode(prefix.subarray(0, 1024)).includes("/Linearized")) return null;
+  return { begin: Math.floor((length - 1) / PDF_RANGE_CHUNK_SIZE) * PDF_RANGE_CHUNK_SIZE, end: length };
+}
+
+/** The first request supplies both the PDF header and its length. */
+export async function readPdfPrefix(urls: string[], knownLength: number | null, signal: AbortSignal) {
+  const size = Math.min(knownLength || PDF_RANGE_CHUNK_SIZE, PDF_RANGE_CHUNK_SIZE);
+  const { value, index } = await raceMirrors(urls, async (url, requestSignal) => {
+    const response = await fetch(url, {
+      headers: { Range: `bytes=0-${size - 1}` },
+      credentials: "omit",
+      signal: requestSignal,
+    });
+    const range = /^bytes 0-(\d+)\/(\d+)$/.exec(response.headers.get("Content-Range") ?? "");
+    const length = Number(range?.[2]);
+    if (response.status !== 206 || !Number.isSafeInteger(length) || length < 1 ||
+        (knownLength && length !== knownLength) || Number(range?.[1]) + 1 !== Math.min(size, length)) {
+      void response.body?.cancel().catch(() => {});
+      throw new Error("Unexpected PDF prefix");
+    }
+    const data = new Uint8Array(await response.arrayBuffer());
+    if (data.byteLength !== Math.min(size, length)) throw new Error("Incomplete PDF prefix");
+    return { length, data };
+  }, AbortSignal.any([signal, AbortSignal.timeout(RANGE_TIMEOUT_MS)]), RANGE_HEDGE_MS);
+  return { ...value, urls: [urls[index], ...urls.filter((_, candidate) => candidate !== index)] };
+}
 
 export async function fetchPdfRange(
   url: string,
@@ -41,31 +73,41 @@ export function createPdfRangeLoader({
   const pending = new Set<string>();
   let active = 0;
   let preferred = 0;
+  let warm: { key: string; data: Promise<Uint8Array | null> } | undefined;
   const keyFor = ({ begin, end }: Range) => `${begin}:${end}`;
 
   function abort() {
     controller.abort();
     queued.length = 0;
     pending.clear();
+    warm = undefined;
   }
 
   async function deliver(range: Range) {
+    if (warm?.key === keyFor(range)) {
+      const data = await warm.data;
+      warm = undefined;
+      if (controller.signal.aborted) return;
+      if (data) {
+        onData(range.begin, data);
+        return;
+      }
+    }
     const start = preferred;
-    // Try every origin once, then retry the original origin once.
-    for (let offset = 0; offset <= urls.length && !controller.signal.aborted; offset++) {
-      const index = (start + offset) % urls.length;
-      const url = urls[index];
-      if (!url) break;
+    const ordered = [...urls.slice(start), ...urls.slice(0, start)];
+    // Retry the preferred origin once if all mirrors fail.
+    for (const mirrors of [ordered, ordered.slice(0, 1)]) {
+      if (controller.signal.aborted || !mirrors.length) break;
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(RANGE_TIMEOUT_MS)]);
-      let bytes: Uint8Array;
+      let result;
       try {
-        bytes = await fetchPdfRange(url, range, length, signal);
+        result = await raceMirrors(mirrors, (url, attempt) => fetchPdfRange(url, range, length, attempt), signal, RANGE_HEDGE_MS);
       } catch {
         continue;
       }
       if (controller.signal.aborted) return;
-      preferred = index;
-      onData(range.begin, bytes);
+      preferred = (start + result.index) % urls.length;
+      onData(range.begin, result.value);
       return;
     }
     if (!controller.signal.aborted) {
@@ -87,6 +129,12 @@ export function createPdfRangeLoader({
   }
 
   return {
+    prefetchTail(prefix: Uint8Array) {
+      const range = pdfTailRange(prefix, length);
+      if (!range || !urls[0] || controller.signal.aborted) return;
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(RANGE_HEDGE_MS)]);
+      warm = { key: keyFor(range), data: fetchPdfRange(urls[0], range, length, signal).catch(() => null) };
+    },
     request(begin: number, end: number) {
       if (controller.signal.aborted) return;
       const range = { begin, end };

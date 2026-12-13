@@ -17,7 +17,8 @@ import {
   removeOfflinePdf,
   savePdfOffline,
 } from "@/lib/driveFileCache";
-import { createPdfRangeLoader } from "@/lib/resources/pdfRange";
+import { createPdfRangeLoader, PDF_RANGE_CHUNK_SIZE, readPdfPrefix } from "@/lib/resources/pdfRange";
+import { loadPdfRuntime } from "@/lib/resources/pdfRuntime";
 import { pageAtScrollTop } from "@/lib/pdfPageLayout";
 import { preferredPdfRangeUrls } from "@/lib/resources/pdfSource";
 import { setReadingProgress } from "@/lib/readingProgress";
@@ -55,54 +56,6 @@ type FindHit = { page: number; snippet: string; occurrence: number };
 const BUFFER_PAGES = 3;
 /** Matches `mb-4` on painted pages / placeholders. */
 const PAGE_GAP_PX = 16;
-
-const PDF_WORKER_URL = "/pdf.worker.min.mjs";
-
-let cachedPdfjsModule: PdfModule | null = null;
-let workerPrefetched = false;
-
-function prefetchPdfWorker() {
-  if (workerPrefetched || typeof document === "undefined") return;
-  workerPrefetched = true;
-  const link = document.createElement("link");
-  link.rel = "preload";
-  link.as = "fetch";
-  link.href = PDF_WORKER_URL;
-  link.crossOrigin = "anonymous";
-  document.head.appendChild(link);
-}
-
-async function getPdfjs(): Promise<PdfModule> {
-  prefetchPdfWorker();
-  if (!cachedPdfjsModule) {
-    const mod = await import("pdfjs-dist");
-    mod.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
-    cachedPdfjsModule = mod;
-  }
-  return cachedPdfjsModule;
-}
-
-async function probeContentLength(urls: string[], signal: AbortSignal): Promise<number | null> {
-  try {
-    return await Promise.any(
-      urls.map(async (url) => {
-        const res = await fetch(url, {
-          method: "HEAD",
-          mode: "cors",
-          credentials: "omit",
-          cache: "force-cache",
-          signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        const length = Number(res.headers.get("content-length"));
-        if (!Number.isInteger(length) || length <= 0) throw new Error("length");
-        return length;
-      }),
-    );
-  } catch {
-    return null;
-  }
-}
 
 function visibleWindow(center: number, pageCount: number): Set<number> {
   const start = Math.max(1, center - BUFFER_PAGES);
@@ -148,8 +101,12 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       onReadyRef.current = onReady;
     }, [onReady]);
 
-    const [pdfjs, setPdfjs] = useState<PdfModule | null>(cachedPdfjsModule);
+    const [pdfjs, setPdfjs] = useState<PdfModule | null>(null);
     const [pdf, setPdf] = useState<PdfDocument | null>(null);
+    const [paintedDocument, setPaintedDocument] = useState<PdfDocument | null>(null);
+    const onPagePaint = useCallback((document: PdfDocument) => {
+      setPaintedDocument(document);
+    }, []);
     const [pageCount, setPageCount] = useState(0);
     const [page, setPage] = useState(1);
     const [scale, setScale] = useState(1.15);
@@ -334,23 +291,22 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
 
       (async () => {
         try {
-          const mod = await getPdfjs();
-          if (cancelled) return;
           const cacheId = driveIdFromDownloadUrl(driveUrl || "") || driveId;
-          const cached = await matchCachedDriveFile(cacheId, contentVersion).catch(() => null);
+          const [mod, source] = await Promise.all([loadPdfRuntime(), (async () => {
+            const cached = await matchCachedDriveFile(cacheId, contentVersion).catch(() => null);
+            if (cached && cached.size > 0 && (!byteLength || cached.size === byteLength)) {
+              return { cached: true, data: new Uint8Array(await cached.arrayBuffer()) } as const;
+            }
+            const prefix = await readPdfPrefix(preferredPdfRangeUrls({ filesUrl: sourceUrl }), byteLength, controller.signal);
+            return { cached: false, ...prefix } as const;
+          })()]);
           if (cancelled) return;
-          const complete = cached && cached.size > 0 && (!byteLength || cached.size === byteLength);
-          if (complete) {
-            const data = await cached.arrayBuffer();
-            if (cancelled) return;
-            task = mod.getDocument({ data });
-            setOfflineStatus("saved");
+          if (source.cached || source.data.byteLength === source.length) {
+            task = mod.getDocument({ data: source.data });
+            if (source.cached) setOfflineStatus("saved");
           } else {
-            const urls = preferredPdfRangeUrls({ filesUrl: sourceUrl });
-            const length = byteLength || (await probeContentLength(urls, controller.signal));
-            if (cancelled) return;
-            if (!length || urls.length === 0) throw new Error("Missing PDF source");
-            const transport = new mod.PDFDataRangeTransport(length, null);
+            const { length, urls, data } = source;
+            const transport = new mod.PDFDataRangeTransport(length, data);
             rangeLoader = createPdfRangeLoader({
               urls,
               length,
@@ -362,12 +318,13 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
             });
             transport.requestDataRange = rangeLoader.request;
             transport.abort = rangeLoader.abort;
+            rangeLoader.prefetchTail(data);
             task = mod.getDocument({
               range: transport,
               length,
               disableAutoFetch: true,
               disableStream: true,
-              rangeChunkSize: 128 * 1024,
+              rangeChunkSize: PDF_RANGE_CHUNK_SIZE,
             });
           }
           const doc = await task.promise;
@@ -762,7 +719,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
             pdfjs &&
             Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => {
               const h = heights[n] ?? estimatedHeight;
-              const shouldPaint = visible.has(n);
+              const shouldPaint = paintedDocument === pdf ? visible.has(n) : n === page;
               return (
                 <div
                   key={n}
@@ -781,6 +738,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
                         activeHit?.page === n ? activeOccurrenceOnPage : -1
                       }
                       onHeight={onHeight}
+                      onPaint={onPagePaint}
                     />
                   ) : (
                     <div

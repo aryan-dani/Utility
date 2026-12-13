@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPdfRangeLoader, fetchPdfRange } from "./pdfRange";
+import { createPdfRangeLoader, fetchPdfRange, PDF_RANGE_CHUNK_SIZE, readPdfPrefix } from "./pdfRange";
 
 function partial(begin: number, end: number, length: number, bodyLength = end - begin) {
   return new Response(new Uint8Array(bodyLength), {
@@ -11,6 +11,30 @@ function partial(begin: number, end: number, length: number, bodyLength = end - 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("PDF range loading", () => {
+  it("gets a small PDF and discovers its length in one GET", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(partial(0, 20, 20));
+    vi.stubGlobal("fetch", fetch);
+    const prefix = await readPdfPrefix(["https://files.example/file"], null, new AbortController().signal);
+    expect(prefix.length).toBe(20);
+    expect(prefix.data).toHaveLength(20);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][1].headers.Range).toBe("bytes=0-262143");
+  });
+
+  it("uses a responsive mirror and aborts a stalled prefix request", async () => {
+    let primarySignal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", vi.fn((url, { signal }) => {
+      if (url === "primary") {
+        primarySignal = signal;
+        return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+      }
+      return Promise.resolve(partial(0, 20, 20));
+    }));
+    const prefix = await readPdfPrefix(["primary", "mirror"], 20, new AbortController().signal);
+    expect(prefix.urls).toEqual(["mirror", "primary"]);
+    expect(primarySignal?.aborted).toBe(true);
+  });
+
   it("rejects a successful response for a different document or range", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(partial(1, 5, 100))
       .mockResolvedValueOnce(partial(0, 4, 50))
@@ -55,6 +79,20 @@ describe("PDF range loading", () => {
     await vi.waitFor(() => expect(onData).toHaveBeenCalledTimes(1));
     loader.request(4, 8);
     await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
+  });
+
+  it("serves the prefetched final range without another network request", async () => {
+    const begin = PDF_RANGE_CHUNK_SIZE * 2;
+    const length = begin + 37;
+    const fetch = vi.fn().mockResolvedValue(partial(begin, length, length));
+    vi.stubGlobal("fetch", fetch);
+    const onData = vi.fn();
+    const loader = createPdfRangeLoader({ urls: ["mirror"], length, onData, onFailure: vi.fn() });
+    loader.prefetchTail(new TextEncoder().encode("%PDF-1.7"));
+    loader.request(begin, length);
+    await vi.waitFor(() => expect(onData).toHaveBeenCalledWith(begin, new Uint8Array(37)));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    loader.abort();
   });
 
   it("cancels active and queued transfers without reporting a failure", async () => {

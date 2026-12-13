@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { matchesAcademicYear } from "@/lib/academic/scope";
 import type { AcademicYear } from "@/lib/academic/scope";
 import { apiOrigins } from "@/lib/utilityServer";
+import { raceMirrors } from "@/lib/raceMirrors";
 
 /** Home-server catalog read. Keeps the vault responsive; Firestore is only the fallback. */
 const HOME_CATALOG_TIMEOUT_MS = 4000;
@@ -189,25 +190,27 @@ async function requestCatalogFromHome(
     branch,
     semester: String(semester),
   });
-  for (const origin of apiOrigins()) {
-    try {
+  try {
+    const { value } = await raceMirrors(apiOrigins(), async (origin, signal) => {
       const res = await fetch(`${origin}/public/catalog?${query.toString()}`, {
-        signal: AbortSignal.timeout(HOME_CATALOG_TIMEOUT_MS),
+        signal,
       });
-      if (!res.ok) continue;
+      if (!res.ok) throw new Error(`Catalog returned ${res.status}`);
       const body = (await res.json()) as Partial<HomeCatalogPayload> | null;
-      if (!body || !Array.isArray(body.resources)) continue;
+      if (!body || !Array.isArray(body.resources) || (!body.updatedAt && !body.resources.length)) {
+        throw new Error("Unpublished catalog");
+      }
       return {
         resources: body.resources,
         subjects: Array.isArray(body.subjects) ? body.subjects : [],
         syllabusUrl: typeof body.syllabusUrl === "string" ? body.syllabusUrl : null,
         updatedAt: typeof body.updatedAt === "string" ? body.updatedAt : null,
       };
-    } catch (error) {
-      console.warn(`home catalog unavailable at ${origin}:`, error);
-    }
+    }, AbortSignal.timeout(HOME_CATALOG_TIMEOUT_MS), 500);
+    return value;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 /** Vault catalog from the home server (Postgres). Null when no origin answers. */

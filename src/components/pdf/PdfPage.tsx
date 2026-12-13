@@ -13,6 +13,7 @@ export const PdfPage = memo(function PdfPage({
   findQuery,
   activeOccurrence,
   onHeight,
+  onPaint,
 }: {
   pdf: PdfDocument;
   pdfjs: PdfModule;
@@ -21,6 +22,7 @@ export const PdfPage = memo(function PdfPage({
   findQuery: string;
   activeOccurrence: number;
   onHeight: (page: number, height: number) => void;
+  onPaint: (document: PdfDocument) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -60,6 +62,7 @@ export const PdfPage = memo(function PdfPage({
       renderTask = task;
       await task.promise;
       if (cancelled) return;
+      onPaint(pdf);
 
       textEl.replaceChildren();
       const textContent = await page.getTextContent();
@@ -85,7 +88,7 @@ export const PdfPage = memo(function PdfPage({
       }
       layer?.cancel();
     };
-  }, [pdf, pdfjs, pageNumber, scale, onHeight]);
+  }, [pdf, pdfjs, pageNumber, scale, onHeight, onPaint]);
 
   // Apply search hit classes without repainting the PDF canvas on keystrokes.
   useEffect(() => {
