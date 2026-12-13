@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 export const MIN_PREVIEW_PDF_BYTES = 1024 * 1024;
-const MAX_PDF_BYTES = 80 * 1024 * 1024;
+const MAX_PDF_BYTES = 160 * 1024 * 1024;
 const MAX_PREVIEW_BYTES = 96 * 1024;
+const RENDER_ADDRESS_SPACE = 768 * 1024 * 1024;
 const render = promisify(execFile);
 
 /** Publishes a versioned image atomically beside the immutable PDF. */
@@ -21,7 +22,8 @@ export async function ensurePdfFirstPage(root: string, id: string, hash: string,
   const image = `${temporary}.jpg`;
   try {
     for (const settings of [{ size: "960", quality: "66" }, { size: "720", quality: "48" }]) {
-      await render("pdftoppm", ["-f", "1", "-l", "1", "-singlefile", "-scale-to", settings.size,
+      await render("prlimit", [`--as=${RENDER_ADDRESS_SPACE}`, "--", "pdftoppm",
+        "-f", "1", "-l", "1", "-singlefile", "-scale-to", settings.size,
         "-jpeg", "-jpegopt", `quality=${settings.quality},optimize=y`, `${base}.pdf`, temporary], {
         timeout: 8_000, killSignal: "SIGKILL", maxBuffer: 64 * 1024,
       });
