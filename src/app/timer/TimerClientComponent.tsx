@@ -14,6 +14,7 @@ import { TimerStatsCard } from "@/components/timer/TimerStatsCard";
 import { WeeklyFocusChartCard } from "@/components/timer/WeeklyFocusChartCard";
 import { logActivity, localDateKey } from "@/lib/activity";
 import { clearFocusRun } from "@/lib/focusTimer";
+import { auth } from "@/lib/firebase/auth";
 import { incrementTaskFocus } from "@/lib/plannerStorage";
 import type { FocusLog, TimerMode } from "@/lib/timer/types";
 
@@ -225,7 +226,7 @@ export default function TimerClient() {
 
         if (taskId && day) {
           try {
-            incrementTaskFocus(day, taskId, durationMins);
+            incrementTaskFocus(day, taskId, durationMins, auth.currentUser?.uid);
           } catch {
             /* ignore */
           }

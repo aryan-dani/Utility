@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import type { getDb } from "../db/client.js";
 import { resources, subjects, workspaceCatalogs } from "../db/schema.js";
@@ -13,7 +14,13 @@ export type CatalogSyncResult = {
   subjectCount: number;
   branchCount: number;
   semesterCount: number;
+  revision: string;
 };
+
+export function catalogRevision(scopes: readonly { id: string; contentHash: string }[]): string {
+  const entries = scopes.map(({ id, contentHash }) => [id, contentHash]).sort(([a], [b]) => a.localeCompare(b));
+  return createHash("sha256").update(JSON.stringify(entries)).digest("hex");
+}
 
 /** Distinct branch / semester counts for the home-page stats cards. */
 export function catalogCoverageCounts(subjectRows: SubjectRow[]): {
@@ -85,5 +92,6 @@ export async function syncCatalogs(db: Db): Promise<CatalogSyncResult> {
     subjectCount: subjectRows.length,
     branchCount,
     semesterCount,
+    revision: catalogRevision(scopes),
   };
 }

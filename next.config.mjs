@@ -89,6 +89,13 @@ const nextConfig = {
 
     return [
       {
+        source: "/planner/shared/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
         source: "/:path*",
         has: [
           {
@@ -210,6 +217,11 @@ const config = isDev
           }),
         ],
         runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && (url.pathname.startsWith("/planner/shared/") || url.pathname.startsWith("/api/")),
+            handler: "NetworkOnly",
+          },
           // Never cache Firebase Auth handler (same-origin proxy for Store OAuth).
           {
             urlPattern: ({ url, sameOrigin }) =>
@@ -270,14 +282,6 @@ const config = isDev
                 maxEntries: 128,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
               },
-            },
-          },
-          {
-            urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && url.pathname.startsWith("/api/"),
-            handler: "NetworkOnly",
-            options: {
-              cacheName: "apis",
             },
           },
           {

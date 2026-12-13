@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, MoreHorizontal, User } from "lucide-react";
+import { ArrowLeft, Check, MoreHorizontal } from "lucide-react";
 import { PageShell } from "@/components/ui/LayoutPrimitives";
 import {
   DAY_LABELS,
@@ -10,20 +10,10 @@ import {
   MONTH_NAMES,
   todayISO,
 } from "@/lib/planner/calendar";
-import type { PlanData } from "@/lib/planner/types";
-
-interface SharedPlan {
-  id: string;
-  title: string;
-  owner_email: string;
-  month: number;
-  year: number;
-  data: PlanData;
-  is_public: boolean;
-}
+import type { SharedPlan } from "@/lib/planner/sharedPlan.server";
 
 export default function SharedPlanView({ plan }: { plan: SharedPlan }) {
-  const planData = useMemo(() => (plan.data || {}) as PlanData, [plan.data]);
+  const planData = plan.data;
   const calendarDays = useMemo(
     () => getCalendarDays(plan.month, plan.year),
     [plan.month, plan.year],
@@ -77,11 +67,6 @@ export default function SharedPlanView({ plan }: { plan: SharedPlan }) {
             </Link>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{plan.title}</h1>
             <div className="flex items-center gap-2 mt-1">
-              <div className="flex items-center gap-1.5 text-xs text-muted">
-                <User className="w-3.5 h-3.5" />
-                <span>Shared by {plan.owner_email?.split("@")[0] || "Anonymous"}</span>
-              </div>
-              <span className="text-xs text-muted">·</span>
               <span className="text-xs text-muted">
                 {MONTH_NAMES[plan.month - 1]} {plan.year}
               </span>

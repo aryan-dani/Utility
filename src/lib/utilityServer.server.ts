@@ -14,7 +14,7 @@ function apiUrl(): string {
 
 export async function utilityInternalFetch(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; timeoutMs?: number } = {},
 ): Promise<Response | null> {
   const secret = process.env.UTILITY_API_SECRET;
   if (!secret) return null;
@@ -28,7 +28,7 @@ export async function utilityInternalFetch(
           : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(init.timeoutMs ?? TIMEOUT_MS),
       cache: "no-store",
     });
   } catch {
@@ -46,10 +46,13 @@ export async function triggerServerSync(
   return Boolean(res?.ok);
 }
 
-export async function purgeServerUser(uid: string): Promise<boolean> {
-  const res = await utilityInternalFetch("/internal/purge-user", {
+export async function purgeServerUser(uid: string, verifiedEmail?: string): Promise<boolean> {
+  const res = await utilityInternalFetch("/internal/account-purge", {
     method: "POST",
-    body: { uid },
+    body: { uid, verifiedEmail },
+    timeoutMs: 12_000,
   });
-  return Boolean(res?.ok);
+  if (!res?.ok) return false;
+  const result = await res.json().catch(() => null);
+  return result?.ok === true;
 }

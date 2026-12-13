@@ -1,5 +1,7 @@
 "use client";
 
+import { offlineFileKey } from "@/lib/driveFileCache";
+
 import { memo, useEffect, useRef, type MouseEvent } from "react";
 import {
   Code2,
@@ -96,7 +98,8 @@ const ResourceFileRow = memo(function ResourceFileRow({
     !!onSummarize;
   const role = getResourceFileRole(item);
   const driveId = getDriveFileId(item.file_url);
-  const offline = Boolean(driveId && offlineDriveIds?.has(driveId));
+  const pdfVersion = item.native?.kind === "pdf" ? item.native.hash : null;
+  const offline = Boolean(offlineDriveIds?.has(offlineFileKey(driveId || item.id, pdfVersion)));
 
   const FileIcon =
     role === "dataset" || isCsv
@@ -143,14 +146,6 @@ const ResourceFileRow = memo(function ResourceFileRow({
       }`}
       style={{ paddingLeft }}
       onClick={handleOpen}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleOpen();
-        }
-      }}
     >
       <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-surface border border-border text-muted group-hover:text-foreground transition-colors">
         <FileIcon className="w-3.5 h-3.5" />
@@ -210,6 +205,7 @@ const ResourceFileRow = memo(function ResourceFileRow({
           size="sm"
           variant="secondary"
           onClick={(e) => stop(e, handleOpen)}
+          aria-label={`Open ${cleanResourceTitle(item.title)}`}
           className="gap-1"
         >
           <ExternalLink className="w-3 h-3 text-muted" />

@@ -186,6 +186,14 @@ docker compose -f deploy/utility/compose.yml exec -T postgres \
 
 ## Data migration
 
+Deploy the Kuro API before the Vercel release that uses `/internal/planner-share` and `/internal/account-purge`. Shared Planner links check Kuro before serving a legacy copy. Account deletion requires confirmation from both data stores before deleting the Firebase identity. Test both flows against a disposable PostgreSQL database with `npm run test:integration --prefix server` after applying the migrations and building the server. The check uses a separately supplied `UTILITY_TEST_DATABASE_URL` for a `utility_test_*` database.
+
+`npm run reconcile:firestore --prefix server` compares Planner months by owner and calendar period and SRS state by account. It emits aggregate counts using a read-only transaction and caps Firestore reads. Once the R2 rehearsal succeeds, passing `-- --apply` inserts missing private Planner months and nonempty SRS rows for active Firebase users. Review duplicate months, divergent rows and missing shared plans before retiring legacy reads. Existing PostgreSQL records and access grants take precedence.
+
+Re-run the comparison after import. In Vercel, set `NEXT_PUBLIC_UTILITY_LEGACY_SRS=0` after confirming that SRS has canonical rows. Set `NEXT_PUBLIC_UTILITY_LEGACY_PLANNER=0` when the Planner differences have been resolved and legacy public URLs have been checked. Each flag takes effect on the next frontend build and can be reverted independently.
+
+Migration `010_notes_sync.sql` keeps legacy note files available to the new API and stores subsequent revisions in PostgreSQL. Keep migration 010 installed during a frontend rollback. Retain the sync-capable API for a code rollback after students start writing note bodies into PostgreSQL. Keep the verified R2 snapshot for a database recovery.
+
 ```bash
 # On server, with env loaded:
 docker compose -f deploy/utility/compose.yml run --rm -e ... api \

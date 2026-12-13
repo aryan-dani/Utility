@@ -443,8 +443,27 @@ export const userNotes = pgTable("user_notes", {
   userId: text("user_id").notNull(),
   title: text("title").notNull(),
   bytes: integer("bytes").notNull().default(0),
+  body: text("body"),
+  revision: integer("revision").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const userSyncReceipts = pgTable("user_sync_receipts", {
+  userId: text("user_id").notNull(),
+  operationId: text("operation_id").notNull(),
+  kind: text("kind").notNull(),
+  targetId: text("target_id").notNull(),
+  requestHash: text("request_hash").notNull(),
+  revision: integer("revision"),
+  resultUpdatedAt: timestamp("result_updated_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.operationId] })]);
+
+export const deletedNotes = pgTable("deleted_notes", {
+  userId: text("user_id").notNull(),
+  noteId: text("note_id").notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.noteId] })]);
 
 export const studyPacks = pgTable(
   "study_packs",

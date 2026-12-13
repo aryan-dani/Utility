@@ -1,40 +1,23 @@
 import { localDateKey } from "@/lib/dateLocal";
 import { generateId } from "@/lib/id";
-import { appendLocalPlannerTask } from "@/lib/plannerStorage";
+import { parsePlannerDate } from "@/lib/plannerStorage";
 
 /** Append one task. Signed-out stays local. Signed-in merges into the cloud plan. */
 export async function appendTodayTask(text: string, date = localDateKey()): Promise<void> {
   const trimmed = text.trim();
-  if (!trimmed) return;
+  const period = parsePlannerDate(date);
+  if (!trimmed || !period) return;
   const id = generateId();
-  appendLocalPlannerTask(date, trimmed, id);
-
   const { auth } = await import("@/lib/firebase/auth");
-  if (!auth.currentUser) return;
-
-  const [year, month] = date.split("-").map(Number);
-  const { homeOrVercelJson } = await import("@/lib/homeApi");
-  const existing = await homeOrVercelJson(`/api/planner?month=${month}&year=${year}`);
-  if (!existing.ok) return;
-  const body = (await existing.json()) as {
-    plan?: {
-      title?: string;
-      is_public?: boolean;
-      data?: Record<string, Array<{ id: string; text: string; done: boolean }>>;
-    } | null;
-  };
-  const planData = { ...(body.plan?.data || {}) };
-  const day = Array.isArray(planData[date]) ? planData[date] : [];
-  if (day.some((task) => task.id === id)) return;
-  planData[date] = [...day, { id, text: trimmed, done: false }];
-  await homeOrVercelJson("/api/planner", {
-    method: "POST",
-    body: {
-      month,
-      year,
-      title: body.plan?.title || "Study Plan",
-      is_public: !!body.plan?.is_public,
-      data: planData,
-    },
-  });
+  const uid = auth.currentUser?.uid ?? null;
+  const { year, month } = period;
+  const { loadPlannerMonth, savePlannerMonth } = await import("@/lib/plannerLive");
+  if ((auth.currentUser?.uid ?? null) !== uid) return;
+  const existing = await loadPlannerMonth(year, month);
+  if ((auth.currentUser?.uid ?? null) !== uid) return;
+  const day = existing.data[date] ?? [];
+  await savePlannerMonth(year, month, {
+    ...existing,
+    data: { ...existing.data, [date]: [...day, { id, text: trimmed, done: false, subtasks: [] }] },
+  }, uid);
 }

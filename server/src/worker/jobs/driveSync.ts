@@ -25,8 +25,10 @@ import { syncCatalogs } from "../../lib/catalogSync.js";
 import { chunkText } from "../../lib/textChunks.js";
 import { indexPdfBuffer } from "../../lib/pdfIndex.js";
 import { stripPptxEmbeddedFonts } from "../lib/stripPptxEmbeddedFonts.js";
+import { parseDriveCursor, planDriveScan, type DriveCursor } from "../lib/driveChangeFeed.js";
 
 export type DriveSyncPayload = { mode: "incremental" | "full" };
+const DRIVE_CURSOR_KEY = "drive_change_cursor";
 
 function driveAuth() {
   const e = env();
@@ -264,9 +266,13 @@ async function listAllFiles(
  * when a catalog scope changed, so idle syncs avoid CDN churn while still healing
  * stale or negative home-page counters.
  */
-async function publishCatalogSnapshot(): Promise<void> {
+async function publishCatalogSnapshot(repairStats: boolean): Promise<void> {
   const db = getDb();
   const result = await syncCatalogs(db);
+  const key = "published_catalog_revision";
+  const [last] = await db.select({ revision: healthMeta.value }).from(healthMeta)
+    .where(eq(healthMeta.key, key)).limit(1);
+  if (!repairStats && last?.revision === result.revision) return;
 
   // Absolute Postgres coverage counts — never FieldValue.increment deltas.
   await adminDb()
@@ -283,26 +289,27 @@ async function publishCatalogSnapshot(): Promise<void> {
       { merge: true },
     );
 
-  // Always bust home ISR/data-cache after healing stats, even when no catalog
-  // scope hash changed (idle sync still repairs drifted SUBJECTS/RESOURCES cards).
+  // Persist only after the webhook confirms delivery. A failed attempt can
+  // retry even if this catalog revision is already stored in PostgreSQL.
   await revalidateVercel();
+  await db.insert(healthMeta).values({ key, value: result.revision }).onConflictDoUpdate({
+    target: healthMeta.key,
+    set: { value: result.revision, updatedAt: new Date() },
+  });
 }
 async function revalidateVercel(): Promise<void> {
   const url = env().VERCEL_REVALIDATE_URL;
   const secret = env().CRON_SECRET;
   if (!url || !secret) return;
-  try {
-    await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${secret}`,
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (err) {
-    console.warn("revalidate failed", err);
-  }
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secret}`,
+      "Content-Type": "application/json",
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Catalog revalidation returned HTTP ${response.status}`);
 }
 
 type ExistingResource = {
@@ -356,10 +363,42 @@ export async function runDriveSync(payload: DriveSyncPayload): Promise<void> {
     return;
   }
   const drive = driveAuth();
+  const db = getDb();
+  const [prior] = await db.select({ value: syncState.value }).from(syncState)
+    .where(eq(syncState.key, DRIVE_CURSOR_KEY)).limit(1);
+  const plan = await planDriveScan({
+    mode: payload.mode,
+    folderId,
+    cursor: parseDriveCursor(prior?.value),
+    now: Date.now(),
+    feed: {
+      start: async () => (await drive.changes.getStartPageToken({ supportsAllDrives: true })).data.startPageToken,
+      read: async (pageToken) => {
+        const { data } = await drive.changes.list({
+          pageToken,
+          pageSize: 1,
+          fields: "nextPageToken,newStartPageToken,changes(fileId)",
+          includeItemsFromAllDrives: true,
+          supportsAllDrives: true,
+        });
+        return {
+          changeCount: data.changes?.length ?? 0,
+          nextPageToken: data.nextPageToken ?? undefined,
+          newStartPageToken: data.newStartPageToken ?? undefined,
+        };
+      },
+    },
+  });
+  if (!plan.scan) {
+    await publishCatalogSnapshot(false);
+    await completeDriveSync(db, plan.checkpoint, { mode: payload.mode, mirrored: 0, skippedWalk: true });
+    console.log("drive.sync incremental: no Drive changes");
+    return;
+  }
+
   const files = await listAllFiles(drive, folderId);
   const filesRoot = env().FILES_ROOT;
   await mkdir(filesRoot, { recursive: true });
-  const db = getDb();
   // Incremental runs skip files whose Drive version and mirrored copy are unchanged.
   // Full runs reprocess everything (repair mode).
   const existing =
@@ -596,37 +635,34 @@ export async function runDriveSync(payload: DriveSyncPayload): Promise<void> {
     mirrored += 1;
   }
 
-  await db
-    .insert(syncState)
-    .values({
-      key: "drive",
-      value: {
-        mode: payload.mode,
-        mirrored,
-        at: new Date().toISOString(),
-      },
-    })
-    .onConflictDoUpdate({
-      target: syncState.key,
-      set: {
-        value: {
-          mode: payload.mode,
-          mirrored,
-          at: new Date().toISOString(),
-        },
-        updatedAt: new Date(),
-      },
-    });
+  await publishCatalogSnapshot(payload.mode === "full");
+  console.log(
+    `drive.sync ${payload.mode}: listed=${files.length} mirrored=${mirrored} unchanged=${unchanged} pathSkipped=${pathSkipped} downloadFailed=${downloadFailed}`,
+  );
+  if (downloadFailed > 0) throw new Error("Drive sync did not download all files");
+  await completeDriveSync(db, plan.checkpoint, { mode: payload.mode, mirrored, skippedWalk: false });
+}
 
-  await db
-    .insert(healthMeta)
-    .values({ key: "last_sync_at", value: new Date().toISOString() })
-    .onConflictDoUpdate({
-      target: healthMeta.key,
-      set: { value: new Date().toISOString(), updatedAt: new Date() },
+async function completeDriveSync(
+  db: ReturnType<typeof getDb>,
+  checkpoint: DriveCursor | null,
+  summary: { mode: DriveSyncPayload["mode"]; mirrored: number; skippedWalk: boolean },
+): Promise<void> {
+  const at = new Date();
+  const value = { ...summary, at: at.toISOString() };
+  await db.transaction(async (tx) => {
+    await tx.insert(syncState).values({ key: "drive", value }).onConflictDoUpdate({
+      target: syncState.key, set: { value, updatedAt: at },
     });
-
-  await publishCatalogSnapshot();
+    if (checkpoint) {
+      await tx.insert(syncState).values({ key: DRIVE_CURSOR_KEY, value: checkpoint }).onConflictDoUpdate({
+        target: syncState.key, set: { value: checkpoint, updatedAt: at },
+      });
+    }
+    await tx.insert(healthMeta).values({ key: "last_sync_at", value: at.toISOString() }).onConflictDoUpdate({
+      target: healthMeta.key, set: { value: at.toISOString(), updatedAt: at },
+    });
+  });
 
   const ping = env().HEALTHCHECKS_SYNC_URL;
   if (ping) {
@@ -636,8 +672,4 @@ export async function runDriveSync(payload: DriveSyncPayload): Promise<void> {
       /* ignore */
     }
   }
-
-  console.log(
-    `drive.sync ${payload.mode}: listed=${files.length} mirrored=${mirrored} unchanged=${unchanged} pathSkipped=${pathSkipped} downloadFailed=${downloadFailed}`,
-  );
 }

@@ -21,6 +21,7 @@ export function getPool(statementTimeoutMs?: number): pg.Pool {
     pool = new Pool({
       connectionString: env().DATABASE_URL,
       max: 20,
+      connectionTimeoutMillis: 2_000,
       idleTimeoutMillis: 30_000,
       ...(timeout > 0 ? { statement_timeout: timeout } : {}),
     });

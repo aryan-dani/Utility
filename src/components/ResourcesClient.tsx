@@ -189,9 +189,18 @@ export default function ResourcesClient() {
       setRecentResources(getRecentResources());
       setFavoriteResources(getFavoriteResources());
     });
-    void listCachedDriveFileIds()
-      .then(setOfflineDriveIds)
-      .catch(() => {});
+    let cancelled = false;
+    function refreshOfflineFiles() {
+      void listCachedDriveFileIds().then((ids) => {
+        if (!cancelled) setOfflineDriveIds(ids);
+      }).catch(() => {});
+    }
+    refreshOfflineFiles();
+    window.addEventListener("utility-offline-files-changed", refreshOfflineFiles);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("utility-offline-files-changed", refreshOfflineFiles);
+    };
   }, [viewerResource?.id]);
 
   // Reset scope state when workspace scope changes.
@@ -648,26 +657,21 @@ export default function ResourcesClient() {
     const timer = setTimeout(async () => {
       try {
         setIsSearchingContent(true);
-        const [{ auth }, { homeOrVercelSearch }] = await Promise.all([
-          import("@/lib/firebase/auth"),
-          import("@/lib/homeApi"),
-        ]);
-        const user = auth.currentUser;
-        if (!user) {
-          if (searchRequestIdRef.current === requestId) {
-            setContentResults([]);
-            setIsSearchingContent(false);
-            notify.message("Sign in for content search");
-          }
-          return;
-        }
-        const results = await homeOrVercelSearch({
-          q: aiSearchQuery,
+        setContentResults([]);
+        const { utilityFetch } = await import("@/lib/utilityServer");
+        const query = new URLSearchParams({
+          q: aiSearchQuery.slice(0, 120),
           year: academicYear,
           branch,
-          semester,
+          semester: String(semester),
+        });
+        const response = await utilityFetch(`/public/search?${query}`, {
+          public: true,
+          timeoutMs: 4_000,
           signal: abortController.signal,
         });
+        if (!response?.ok) return;
+        const { results } = await response.json() as { results: RAGSearchResult[] };
         if (searchRequestIdRef.current === requestId) {
           setContentResults(results);
         }
@@ -914,15 +918,16 @@ export default function ResourcesClient() {
         onClearFolder={() => setActiveFolderId(null)}
       />
 
-      <NotesDisclaimer className="mb-6" />
-
-      <div className="border-b border-border mb-6" />
+      <details className="mb-4 rounded-lg border border-border px-3 text-sm text-muted">
+        <summary className="min-h-11 cursor-pointer content-center font-medium">Study material is for reference</summary>
+        <NotesDisclaimer compact className="pb-3" />
+      </details>
 
       {catalogError ? (
         !online ? (
           <NeedsConnection
             className="mb-8"
-            description="The vault catalog needs the internet. Files you already opened for offline stay available from this device."
+            description="Connect to refresh the catalog. Files saved for offline use stay available on this device."
           />
         ) : (
           <ErrorState
@@ -943,7 +948,7 @@ export default function ResourcesClient() {
           }
         />
       ) : (
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
           <SubjectSidebar
             filteredSubjectNames={filteredSubjectNames}
             subjectsMap={subjectsMap}
@@ -966,15 +971,17 @@ export default function ResourcesClient() {
             )}
 
             {selectedSubject && subjectsMap[selectedSubject] ? (
-              <div className="space-y-8">
-                <QuickAccessStrips
-                  favoriteResources={favoriteResources}
-                  recentResources={recentResources}
-                  resourceById={resourceById}
-                  onOpenResource={openResource}
-                  onJumpSubject={handleJumpSubject}
-                  onUnfavorite={handleUnfavorite}
-                />
+              <div className="space-y-4 lg:space-y-8">
+                <div className="hidden lg:block">
+                  <QuickAccessStrips
+                    favoriteResources={favoriteResources}
+                    recentResources={recentResources}
+                    resourceById={resourceById}
+                    onOpenResource={openResource}
+                    onJumpSubject={handleJumpSubject}
+                    onUnfavorite={handleUnfavorite}
+                  />
+                </div>
 
                 <VaultFilterHeader
                   selectedSubject={selectedSubject}
@@ -988,6 +995,29 @@ export default function ResourcesClient() {
                   onClearFilters={handleClearFilters}
                 />
 
+                {(favoriteResources.length > 0 || recentResources.length > 0) && (
+                  <details className="lg:hidden rounded-lg border border-border px-3">
+                    <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">Saved and recent files</summary>
+                    <QuickAccessStrips
+                      favoriteResources={favoriteResources}
+                      recentResources={recentResources}
+                      resourceById={resourceById}
+                      onOpenResource={openResource}
+                      onJumpSubject={handleJumpSubject}
+                      onUnfavorite={handleUnfavorite}
+                    />
+                  </details>
+                )}
+
+                {effectiveSelectedFilter !== "social" && (
+                  <ContentMatchGrid
+                    results={visibleContentResults.filter((result) => result.resource_id && resourceById.has(result.resource_id))}
+                    searching={visibleSearchingContent}
+                    resourceById={resourceById}
+                    onOpenResource={openResource}
+                  />
+                )}
+
                 {effectiveSelectedFilter === "social" ? (
                   <QASubjectTab subjectName={selectedSubject} />
                 ) : filteredResources.length === 0 ? (
@@ -996,19 +1026,12 @@ export default function ResourcesClient() {
                     title="No matching files"
                     description={
                       searchQuery
-                        ? `No files match "${searchQuery}" in this subject.`
+                        ? `No file names match "${searchQuery}" in this subject.`
                         : "No files match the selected filter."
                     }
                   />
                 ) : (
                   <div className="space-y-8 [overflow-anchor:none]">
-                    <ContentMatchGrid
-                      results={visibleContentResults}
-                      searching={visibleSearchingContent}
-                      resourceById={resourceById}
-                      onOpenResource={openResource}
-                    />
-
                     {showNotes && (
                       <ResourceSection
                         title="Notes"

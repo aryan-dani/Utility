@@ -31,7 +31,7 @@ export async function warmOfflineLocalToolPages(): Promise<void> {
 
   try {
     const cache = await caches.open(PAGES_CACHE);
-    await Promise.allSettled(
+    const results = await Promise.allSettled(
       OFFLINE_WARM_PATHS.map(async (path) => {
         const url = new URL(path, window.location.origin).href;
         // Default HTTP cache — ISR HTML can be a CDN hit. Do not cache: "reload"
@@ -39,10 +39,12 @@ export async function warmOfflineLocalToolPages(): Promise<void> {
         const res = await fetch(url, {
           credentials: "same-origin",
         });
-        if (!res.ok) return;
+        if (!res.ok || /\b(no-store|private)\b/i.test(res.headers.get("Cache-Control") || "")) return false;
         await cache.put(url, res);
+        return true;
       }),
     );
+    if (!results.every((result) => result.status === "fulfilled" && result.value)) return;
     try {
       localStorage.setItem(key, "1");
     } catch {

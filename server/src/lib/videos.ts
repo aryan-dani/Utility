@@ -212,7 +212,7 @@ export async function listVideoActorIds(db: Db, limit: number): Promise<string[]
  * Delete a person's votes, saves, reports, and requests.
  * Recompute counters. Anonymise added_by. Keep the video row and its status.
  */
-export async function purgeUserVideoRows(db: Db, uid: string): Promise<void> {
+export async function purgeUserVideoRows(db: Pick<Db, "select" | "delete" | "execute" | "update">, uid: string): Promise<void> {
   const [voteRows, reportRows] = await Promise.all([
     db.select({ videoId: videoVotes.videoId }).from(videoVotes).where(eq(videoVotes.userId, uid)),
     db

@@ -2,9 +2,51 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../db/client.js";
 import { clipboardShares, clipboards, workspaceCatalogs } from "../../db/schema.js";
+import { retrieve } from "../../lib/retrieve.js";
+import { rateIpOr429 } from "../middleware/rateLimit.js";
+import { z } from "zod";
 
 /** Unauthenticated reads. Share ids are unguessable; rows expire in 24h. */
 export const publicRoutes = new Hono();
+const searchParams = z.object({
+  q: z.string().trim().min(3).max(120),
+  year: z.string().regex(/^\d{4}-\d{4}$/),
+  branch: z.string().regex(/^[A-Z]{2,12}$/),
+  semester: z.coerce.number().int().min(1).max(8),
+});
+
+publicRoutes.get("/search", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const parsed = searchParams.safeParse(c.req.query());
+  if (!parsed.success) return c.json({ error: "Invalid search or academic scope" }, 400);
+  const limited = rateIpOr429(c, "vault-search", 60);
+  if (limited) return limited;
+  const { q, year, branch, semester } = parsed.data;
+  const [catalog] = await getDb()
+    .select({ payload: workspaceCatalogs.payload })
+    .from(workspaceCatalogs)
+    .where(eq(workspaceCatalogs.id, `${year}__${branch}__${semester}`))
+    .limit(1);
+  const published = new Map(catalog?.payload.resources.map((item) => [item.id, item]));
+  if (!published.size) return c.json({ results: [] });
+  const { sources } = await retrieve({
+    query: q, academicYear: year, branch, semester, resourceIds: [...published.keys()], lexicalOnly: true,
+  });
+  const seen = new Set<string>();
+  const results = sources.flatMap((source) => {
+    const item = published.get(source.resourceId);
+    if (!item || seen.has(item.id)) return [];
+    seen.add(item.id);
+    return [{
+      resource_id: item.id,
+      title: item.title,
+      subject_name: item.subject_name,
+      section_label: source.sectionLabel ?? undefined,
+      snippet: source.text.slice(0, 400),
+    }];
+  });
+  return c.json({ results: results.slice(0, 8) });
+});
 
 /** Vault list for one academic scope (public, same data for every visitor). */
 publicRoutes.get("/catalog", async (c) => {

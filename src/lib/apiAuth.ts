@@ -49,6 +49,7 @@ export function isAuthFailure(
 
 async function verifyBearerToken(
   request: Request,
+  checkRevoked = false,
 ): Promise<AuthedUser | null> {
   const authHeader = request.headers.get("authorization");
   if (!authHeader?.startsWith("Bearer ")) return null;
@@ -57,7 +58,7 @@ async function verifyBearerToken(
   if (!token) return null;
 
   try {
-    const decoded = await adminAuth().verifyIdToken(token);
+    const decoded = await adminAuth().verifyIdToken(token, checkRevoked);
     return {
       uid: decoded.uid,
       email: decoded.email ?? null,
@@ -91,8 +92,8 @@ export async function optionalUser(
 export async function requireRecentUser(
   request: Request,
 ): Promise<AuthedUser | NextResponse> {
-  const user = await requireUser(request);
-  if (isAuthFailure(user)) return user;
+  const user = await verifyBearerToken(request, true);
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const nowSec = Math.floor(Date.now() / 1000);
   if (!user.authTime || nowSec - user.authTime > RECENT_LOGIN_WINDOW_SEC) {

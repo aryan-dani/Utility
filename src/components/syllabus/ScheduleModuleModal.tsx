@@ -61,7 +61,8 @@ export function ScheduleModuleModal({
       status: "todo",
     };
 
-    const key = plannerStorageKey(year, month);
+    const user = auth.currentUser;
+    const key = plannerStorageKey(year, month, user?.uid);
     const rememberLocally = (
       planData: Record<string, Task[]>,
       meta: {
@@ -71,6 +72,7 @@ export function ScheduleModuleModal({
         is_public: boolean;
         id?: string;
         updated_at?: string;
+        server_updated_at?: string;
       },
     ) => {
       try {
@@ -82,7 +84,6 @@ export function ScheduleModuleModal({
 
     setSaving(true);
     try {
-      const user = auth.currentUser;
       if (!user) {
         let planData: Record<string, Task[]> = {};
         let planMeta = { title: "Study Plan", month, year, is_public: false };
@@ -107,7 +108,7 @@ export function ScheduleModuleModal({
         return;
       }
 
-      const existing = await homeOrVercelJson(`/api/planner?month=${month}&year=${year}`);
+      const existing = await homeOrVercelJson(`/api/planner?month=${month}&year=${year}`, { expectedUid: user.uid });
       if (!existing.ok) throw new Error("Could not load the cloud plan");
       const body = (await existing.json()) as {
         plan?: {
@@ -115,6 +116,7 @@ export function ScheduleModuleModal({
           title?: string;
           is_public?: boolean;
           data?: Record<string, Task[]>;
+          updated_at?: string;
         } | null;
       };
       const cloud = body.plan;
@@ -126,6 +128,7 @@ export function ScheduleModuleModal({
 
       const saved = await homeOrVercelJson("/api/planner", {
         method: "POST",
+        expectedUid: user.uid,
         body: {
           month,
           year,
@@ -133,10 +136,11 @@ export function ScheduleModuleModal({
           is_public: isPublic,
           data: planData,
           ...(cloud?.id ? { planId: cloud.id } : {}),
+          ...(cloud?.id && cloud.updated_at ? { baseUpdatedAt: cloud.updated_at } : {}),
         },
       });
       if (!saved.ok) throw new Error("Could not save the cloud plan");
-      const savedBody = (await saved.json()) as { id?: string };
+      const savedBody = (await saved.json()) as { id?: string; updated_at?: string };
 
       rememberLocally(planData, {
         title,
@@ -145,6 +149,7 @@ export function ScheduleModuleModal({
         is_public: isPublic,
         id: savedBody.id || cloud?.id,
         updated_at: new Date().toISOString(),
+        server_updated_at: savedBody.updated_at,
       });
       notify.success(`Scheduled task on ${scheduleDate}`);
       onClose();

@@ -10,6 +10,8 @@ const CLIENT_SOFT_CAP_BYTES = 120 * 1024 * 1024; // 120 MB
 
 const CACHED_AT_HEADER = "x-cached-at";
 const CACHED_BYTES_HEADER = "x-cached-bytes";
+const PINNED_HEADER = "x-offline-download";
+const CONTENT_VERSION_HEADER = "x-content-version";
 
 export type DriveFetchProgress = {
   loaded: number;
@@ -45,37 +47,38 @@ async function openCache(): Promise<Cache | null> {
   return caches.open(CACHE_NAME);
 }
 
-async function evictIfNeeded(cache: Cache): Promise<void> {
-  const keys = await cache.keys();
-  if (keys.length === 0) return;
+async function makeRoom(cache: Cache, replacingUrl: string, incomingBytes: number): Promise<boolean> {
+  const entries: Array<{ request: Request; cachedAt: number; size: number; pinned: boolean }> = [];
+  let totalBytes = incomingBytes;
 
-  type Entry = { request: Request; cachedAt: number; size: number };
-  const entries: Entry[] = [];
-  let totalBytes = 0;
-
-  for (const request of keys) {
+  for (const request of await cache.keys()) {
+    if (request.url === replacingUrl) continue;
     const res = await cache.match(request);
     if (!res) continue;
-    const cachedAt = Number(res.headers.get(CACHED_AT_HEADER) || "0");
-    const sizeHeader = Number(res.headers.get(CACHED_BYTES_HEADER) || "NaN");
-    const size = Number.isFinite(sizeHeader)
-      ? sizeHeader
-      : (await res.clone().arrayBuffer()).byteLength;
+    const bytes = res.headers.get(CACHED_BYTES_HEADER);
+    const size = bytes !== null && Number.isFinite(Number(bytes))
+      ? Number(bytes) : (await res.blob()).size;
+    entries.push({
+      request,
+      size,
+      cachedAt: Number(res.headers.get(CACHED_AT_HEADER) || "0"),
+      pinned: res.headers.get(PINNED_HEADER) === "1",
+    });
     totalBytes += size;
-    entries.push({ request, cachedAt, size });
   }
 
-  entries.sort((a, b) => a.cachedAt - b.cachedAt);
-
-  while (
-    entries.length > MAX_ENTRIES ||
-    totalBytes > MAX_TOTAL_BYTES
-  ) {
-    const oldest = entries.shift();
-    if (!oldest) break;
-    await cache.delete(oldest.request);
-    totalBytes -= oldest.size;
+  const candidates = entries.filter((entry) => !entry.pinned).sort((a, b) => a.cachedAt - b.cachedAt);
+  let count = entries.length + 1;
+  const evict: Request[] = [];
+  for (const candidate of candidates) {
+    if (count <= MAX_ENTRIES && totalBytes <= MAX_TOTAL_BYTES) break;
+    evict.push(candidate.request);
+    count--;
+    totalBytes -= candidate.size;
   }
+  if (count > MAX_ENTRIES || totalBytes > MAX_TOTAL_BYTES) return false;
+  for (const request of evict) await cache.delete(request);
+  return true;
 }
 
 export async function clearDriveFileCache(): Promise<void> {
@@ -83,7 +86,11 @@ export async function clearDriveFileCache(): Promise<void> {
   await caches.delete(CACHE_NAME);
 }
 
-/** Return cached Google Drive file IDs from the local Cache API without network traffic. */
+export function offlineFileKey(id: string, version?: string | null): string {
+  return version ? `${id}:${version}` : id;
+}
+
+/** List cached file versions without opening the file bodies. */
 export async function listCachedDriveFileIds(): Promise<Set<string>> {
   const ids = new Set<string>();
   const cache = await openCache();
@@ -92,7 +99,10 @@ export async function listCachedDriveFileIds(): Promise<Set<string>> {
   for (const req of requests) {
     try {
       const id = new URL(req.url).searchParams.get("id");
-      if (id) ids.add(id);
+      if (id) {
+        const response = await cache.match(req);
+        if (response) ids.add(offlineFileKey(id, response.headers.get(CONTENT_VERSION_HEADER)));
+      }
     } catch {
       /* ignore */
     }
@@ -102,81 +112,86 @@ export async function listCachedDriveFileIds(): Promise<Set<string>> {
 
 const storingIds = new Set<string>();
 
-async function putCachedBlob(driveId: string, blob: Blob): Promise<void> {
+async function putCachedBlob(
+  driveId: string,
+  blob: Blob,
+  options: { version?: string | null; pinned?: boolean } = {},
+): Promise<boolean> {
   const cache = await openCache();
-  if (!cache) return;
-  await cache.put(
-    cacheKey(driveId),
-    new Response(blob, {
-      status: 200,
-      headers: {
-        "Content-Type": blob.type || "application/pdf",
-        [CACHED_AT_HEADER]: String(Date.now()),
-        [CACHED_BYTES_HEADER]: String(blob.size),
-      },
-    }),
-  );
-  await evictIfNeeded(cache);
+  const key = cacheKey(driveId);
+  if (!cache || !(await makeRoom(cache, key, blob.size))) return false;
+  await cache.put(key, new Response(blob, {
+    headers: {
+      "Content-Type": blob.type || "application/octet-stream",
+      [CACHED_AT_HEADER]: String(Date.now()),
+      [CACHED_BYTES_HEADER]: String(blob.size),
+      ...(options.version ? { [CONTENT_VERSION_HEADER]: options.version } : {}),
+      ...(options.pinned ? { [PINNED_HEADER]: "1" } : {}),
+    },
+  }));
+  window.dispatchEvent(new Event("utility-offline-files-changed"));
+  return true;
 }
 
-/**
- * Save a file the user already opened so the next open can skip the network.
- * `sourceUrl` is the host that actually served the bytes.
- */
-export async function storeOpenedDriveFile(
+export async function removeOfflinePdf(driveId: string, version?: string | null): Promise<void> {
+  const cache = await openCache();
+  const key = cacheKey(driveId);
+  if (version && (await cache?.match(key))?.headers.get(CONTENT_VERSION_HEADER) !== version) return;
+  await cache?.delete(key);
+  window.dispatchEvent(new Event("utility-offline-files-changed"));
+}
+
+/** Download a complete PDF on explicit request, separate from viewer range requests. */
+export async function savePdfOffline(
   driveId: string,
   sourceUrl: string,
-  expectedBytes?: number | null,
+  options: { version?: string | null; expectedBytes?: number | null; signal: AbortSignal },
 ): Promise<void> {
-  if (!driveId || !sourceUrl || storingIds.has(driveId)) return;
-  const maxBytes = CLIENT_SOFT_CAP_BYTES;
-  const expected =
-    expectedBytes && expectedBytes > 0 ? expectedBytes : null;
-  if (expected !== null && expected > maxBytes) return;
-
-  const existing = await matchCachedDriveFile(driveId);
-  if (existing && existing.size > 0 && (expected === null || existing.size === expected)) {
-    return;
-  }
-
+  const { version, expectedBytes, signal } = options;
+  if (!driveId || !sourceUrl || storingIds.has(driveId)) throw new Error("PDF download unavailable");
+  if (expectedBytes && expectedBytes > CLIENT_SOFT_CAP_BYTES) throw new Error("PDF exceeds the offline size limit");
   storingIds.add(driveId);
   try {
+    const existing = await matchCachedDriveFile(driveId, version);
+    if (existing && (!expectedBytes || existing.size === expectedBytes)) {
+      if (!(await putCachedBlob(driveId, existing, { version, pinned: true }))) {
+        throw new Error("Device storage limit reached");
+      }
+      return;
+    }
     const res = await fetch(sourceUrl, {
-      method: "GET",
       mode: "cors",
       credentials: "omit",
-      redirect: "follow",
-      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
     });
-    if (!res.ok || !res.body) return;
-    const contentType = (res.headers.get("content-type") || "").toLowerCase();
-    if (contentType.includes("text/html")) return;
-
+    if (res.status !== 200 || !res.body) throw new Error("PDF download failed");
     const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
+    const chunks: BlobPart[] = [];
     let loaded = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (!value) continue;
       loaded += value.byteLength;
-      if (loaded > maxBytes) {
-        await reader.cancel().catch(() => {});
-        return;
+      if (loaded > CLIENT_SOFT_CAP_BYTES || (expectedBytes && loaded > expectedBytes)) {
+        await reader.cancel();
+        throw new Error("Unexpected PDF size");
       }
-      chunks.push(value);
+      chunks.push(value as BlobPart);
     }
-    if (expected !== null && loaded !== expected) return;
-    if (loaded < 5) return;
-    const blob = new Blob(chunks as BlobPart[], {
-      type: contentType || "application/pdf",
-    });
+    if (expectedBytes && loaded !== expectedBytes) throw new Error("PDF download was incomplete");
+    const blob = new Blob(chunks, { type: "application/pdf" });
     const signature = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
-    const head = String.fromCharCode(...signature);
-    if (!head.startsWith("%PDF")) return;
-    await putCachedBlob(driveId, blob);
-  } catch {
-    /* leave the cache empty; the next open tries again */
+    if (String.fromCharCode(...signature) !== "%PDF-") throw new Error("Invalid PDF");
+    if (version && /^[a-f0-9]{32}$/.test(version)) {
+      const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+      const prefix = Array.from(new Uint8Array(digest).slice(0, 16))
+        .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      if (prefix !== version) throw new Error("PDF version did not match the catalog");
+    }
+    signal.throwIfAborted();
+    if (!(await putCachedBlob(driveId, blob, { version, pinned: true }))) {
+      throw new Error("Device storage limit reached");
+    }
   } finally {
     storingIds.delete(driveId);
   }
@@ -185,12 +200,13 @@ export async function storeOpenedDriveFile(
 /** Read a previously cached Drive file. Never hits the network (avoids CORS 403). */
 export async function matchCachedDriveFile(
   driveId: string,
+  version?: string | null,
 ): Promise<Blob | null> {
   if (!driveId) return null;
   const cache = await openCache();
   if (!cache) return null;
   const hit = await cache.match(cacheKey(driveId));
-  if (!hit) return null;
+  if (!hit || (version && hit.headers.get(CONTENT_VERSION_HEADER) !== version)) return null;
   return hit.blob();
 }
 
@@ -210,9 +226,7 @@ export async function fetchCachedDriveFile(
 
   const url = cacheKey(driveId);
   const maxBytes = opts.maxBytes ?? CLIENT_SOFT_CAP_BYTES;
-  const cache = await openCache();
-
-  const cached = await matchCachedDriveFile(driveId);
+  const cached = await matchCachedDriveFile(driveId).catch(() => null);
   if (cached) {
     opts.onProgress?.({ loaded: cached.size, total: cached.size });
     return cached;
@@ -245,20 +259,7 @@ export async function fetchCachedDriveFile(
   if (!res.body) {
     const blob = await res.blob();
     if (blob.size > maxBytes) throw new Error("too large");
-    if (cache) {
-      await cache.put(
-        url,
-        new Response(blob, {
-          status: 200,
-          headers: {
-            "Content-Type": contentType || "application/octet-stream",
-            [CACHED_AT_HEADER]: String(Date.now()),
-            [CACHED_BYTES_HEADER]: String(blob.size),
-          },
-        }),
-      );
-      await evictIfNeeded(cache);
-    }
+    await putCachedBlob(driveId, blob).catch(() => false);
     opts.onProgress?.({ loaded: blob.size, total: blob.size });
     return blob;
   }
@@ -289,20 +290,7 @@ export async function fetchCachedDriveFile(
     type: contentType || "application/octet-stream",
   });
 
-  if (cache) {
-    await cache.put(
-      url,
-      new Response(blob, {
-        status: 200,
-        headers: {
-          "Content-Type": contentType || "application/octet-stream",
-          [CACHED_AT_HEADER]: String(Date.now()),
-          [CACHED_BYTES_HEADER]: String(blob.size),
-        },
-      }),
-    );
-    await evictIfNeeded(cache);
-  }
+  await putCachedBlob(driveId, blob).catch(() => false);
 
   opts.onProgress?.({ loaded: blob.size, total: blob.size });
   return blob;

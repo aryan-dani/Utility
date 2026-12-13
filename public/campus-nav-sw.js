@@ -30,6 +30,7 @@
 
   function shouldBypass(pathname) {
     if (pathname.indexOf("/__/auth") === 0) return true;
+    if (pathname.indexOf("/planner/shared/") === 0 || pathname.indexOf("/api/") === 0) return true;
     if (pathname === "/login" || pathname === "/signup") return true;
     return false;
   }
@@ -60,7 +61,7 @@
       return;
     }
     if (!CANONICAL[url.hostname]) return;
-    // Let Workbox NetworkOnly (or the browser) own OAuth — do not respondWith.
+    // Let Workbox NetworkOnly own OAuth, APIs, and shared Planner documents.
     // Intercepting /__/auth/handler delays/breaks the popup close handshake while
     // IndexedDB already signed the opener in (blank window that hangs for seconds).
     if (shouldBypass(url.pathname)) return;
@@ -75,6 +76,7 @@
           var res = await fetch(req, { signal: controller.signal });
           clearTimeout(timer);
           if (res && res.ok) {
+            if (/\b(no-store|private)\b/i.test(res.headers.get("Cache-Control") || "")) return res;
             // Return immediately; do not await cache.put (that delayed OAuth pages).
             try {
               var copy = res.clone();

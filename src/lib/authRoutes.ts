@@ -55,6 +55,7 @@ export function isPublicPath(pathname: string): boolean {
   if (path === "/mit-wpu" || path.startsWith("/mit-wpu/")) return true;
   if (path.startsWith("/account/delete")) return true;
   if (path.startsWith("/clipboard/s/")) return true;
+  if (path.startsWith("/planner/shared/")) return true;
   if (path.startsWith("/c/")) return true;
   if (path.startsWith("/campus/")) return true;
   return false;

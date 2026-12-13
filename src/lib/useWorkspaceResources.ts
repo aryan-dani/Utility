@@ -25,7 +25,7 @@ type CacheEntry = {
 };
 
 /** Soft paint cache only; network always revalidates in the background. */
-const STORAGE_TTL_MS = 1000 * 60 * 30;
+const STORAGE_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const STORAGE_PREFIX = "utility.workspace.v6:";
 
 const cache = new Map<string, CacheEntry>();
@@ -217,16 +217,11 @@ export function useWorkspaceResources(): WorkspaceResourcesState & {
   const semester = useAcademicStore((s) => s.semester);
   const key = cacheKey(academicYear, branch, semester);
 
-  const [resources, setResources] = useState<ResourceItem[]>(
-    () => getCachedEntry(key)?.resources ?? [],
-  );
-  const [subjects, setSubjects] = useState<string[]>(
-    () => getCachedEntry(key)?.subjects ?? [],
-  );
-  const [syllabusUrl, setSyllabusUrl] = useState<string | null>(
-    () => getCachedEntry(key)?.syllabusUrl ?? null,
-  );
-  const [loading, setLoading] = useState(() => !getCachedEntry(key));
+  // Render the same first frame on the server and in the browser.
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [subjects, setSubjects] = useState<string[]>([]);
+  const [syllabusUrl, setSyllabusUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
 
@@ -252,6 +247,15 @@ export function useWorkspaceResources(): WorkspaceResourcesState & {
   useEffect(() => {
     let cancelled = false;
     const painted = getCachedEntry(key);
+    if (painted) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setResources(painted.resources);
+        setSubjects(painted.subjects);
+        setSyllabusUrl(painted.syllabusUrl);
+        setLoading(false);
+      });
+    }
 
     // Stale-while-revalidate: paint cache immediately, always hit the network
     // so Drive uploads appear without bumping a manual ?v= cache key.

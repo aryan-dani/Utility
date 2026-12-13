@@ -85,15 +85,7 @@ const ResourceCard = memo(function ResourceCard({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
       onClick={handleOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleOpen();
-        }
-      }}
       className="group bg-card hover:bg-surface/50 p-5 flex flex-col gap-3.5 text-left cursor-pointer relative overflow-hidden h-full transition-colors duration-200 w-full focus-visible:outline-offset-2 focus-visible:z-10 content-visibility-auto"
       style={
         {
@@ -219,6 +211,7 @@ const ResourceCard = memo(function ResourceCard({
           size="sm"
           variant="secondary"
           onClick={(e) => stop(e, handleOpen)}
+          aria-label={`Open ${cleanResourceTitle(item.title)}`}
           className="w-full gap-1.5"
         >
           <ExternalLink className="w-3.5 h-3.5 text-muted" />

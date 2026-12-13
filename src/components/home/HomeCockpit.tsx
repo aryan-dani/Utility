@@ -68,6 +68,11 @@ const TILE =
   "bg-card px-4 sm:px-5 flex items-center gap-3 text-sm font-medium h-14 hover:bg-surface/60 transition-colors focus-visible:outline-offset-[-2px]";
 
 export function HomeCockpit() {
+  const session = useNavUserSession();
+  return <HomeWorkspace key={session.user?.uid ?? "guest"} session={session} />;
+}
+
+function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSession> }) {
   const router = useRouter();
   const academicYear = useAcademicStore((s) => s.academicYear);
   const branch = useAcademicStore((s) => s.branch);
@@ -75,7 +80,7 @@ export function HomeCockpit() {
   const qs = workspaceQuery(academicYear, branch, semester);
   const [prompt, setPrompt] = useState("");
   const [code, setCode] = useState("");
-  const { user, authResolved } = useNavUserSession();
+  const { user, authResolved } = session;
   const snapRaw = useSyncExternalStore(subscribeCockpit, cockpitSnapshot, () => EMPTY_SNAP);
   const snap = useMemo(
     () =>
@@ -152,7 +157,7 @@ export function HomeCockpit() {
       ]);
       if (cancelled) return;
       setPlan(current);
-      setExam(getSoonestUpcomingExam());
+      setExam(getSoonestUpcomingExam(new Date(), user.uid));
     })();
 
     return () => {
@@ -177,10 +182,13 @@ export function HomeCockpit() {
     const next = { ...plan, data };
     setPlan(next);
     setSavingId(task.id);
-    const saved = await savePlannerMonth(year, month, next);
-    setPlan(saved);
-    setExam(getSoonestUpcomingExam());
-    setSavingId(null);
+    try {
+      const saved = await savePlannerMonth(year, month, next, user?.uid ?? null);
+      setPlan(saved);
+      setExam(getSoonestUpcomingExam(new Date(), user?.uid));
+    } finally {
+      setSavingId(null);
+    }
   };
 
   const recentHref = snap.recentId

@@ -22,9 +22,24 @@ export const SubjectSidebar = memo(function SubjectSidebar({
   const { reduce, spring } = useMotionSafe();
 
   return (
+    <>
+    <label className="flex w-full items-center gap-3 text-sm font-medium lg:hidden">
+      Subject
+      <select
+        className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 text-foreground"
+        value={selectedSubject ?? ""}
+        onChange={(event) => onSelectSubject(event.target.value)}
+        disabled={filteredSubjectNames.length === 0}
+      >
+        {!selectedSubject && <option value="" disabled>Choose a subject</option>}
+        {filteredSubjectNames.map((name) => (
+          <option key={name} value={name}>{name} ({subjectsMap[name]?.length ?? 0})</option>
+        ))}
+      </select>
+    </label>
     <Card
       padding="none"
-      className="w-full lg:w-60 shrink-0 shadow-sm overflow-hidden lg:sticky lg:top-24 z-10"
+      className="hidden lg:block lg:w-60 shrink-0 shadow-sm overflow-hidden lg:sticky lg:top-24 z-10"
     >
       <div className="px-4 py-3 border-b border-border bg-surface/50 flex items-center justify-between">
         <h3 className="font-semibold text-xs uppercase tracking-wider text-muted">
@@ -40,6 +55,7 @@ export const SubjectSidebar = memo(function SubjectSidebar({
             <button
               key={subjectName}
               type="button"
+              aria-pressed={isActive}
               onClick={() => onSelectSubject(subjectName)}
               className={`group flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors text-sm rounded-lg relative ${
                 isActive
@@ -84,5 +100,6 @@ export const SubjectSidebar = memo(function SubjectSidebar({
         )}
       </div>
     </Card>
+    </>
   );
 });

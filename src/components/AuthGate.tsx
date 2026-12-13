@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -18,9 +18,6 @@ const OnboardingStory = dynamic(
   { ssr: false },
 );
 
-/** Offline auth resolve — long enough for IndexedDB, short enough to feel usable. */
-const AUTH_OFFLINE_TIMEOUT_MS = 2500;
-
 /**
  * Gate write / accountability surfaces (QA, Ask, planner, notes, clipboard,
  * SRS, community, profile, admin). Read-only vault tools stay public and never
@@ -33,22 +30,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   /** Until the App Router publishes a real path, do not treat the page as `/`. */
   const pathReady = navigationPathname(rawPathname) != null;
   const publicPage = isPublicPath(pathname) || isAuthPage(pathname);
-  /** `undefined` = still resolving; only used on private routes. */
+  // Undefined means Firebase has yet to resolve its persisted session.
   const [uid, setUid] = useState<string | null | undefined>(undefined);
+  const [authUnavailable, setAuthUnavailable] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!pathReady || publicPage) return;
-
     let cancelled = false;
-    let finished = false;
     let unsub = () => {};
-    let timer = 0;
-
-    const finish = (nextUid: string | null) => {
-      if (cancelled || finished) return;
-      finished = true;
-      setUid(nextUid);
-    };
 
     void (async () => {
       const [{ auth }, { onAuthStateChanged }] = await Promise.all([
@@ -58,31 +47,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (cancelled) return;
 
       unsub = onAuthStateChanged(auth, (user) => {
-        finish(user?.uid ?? null);
+        if (!cancelled) setUid(user?.uid ?? null);
       });
-
-      void auth.authStateReady().then(() => {
-        if (cancelled || finished) return;
-        finish(auth.currentUser?.uid ?? null);
-      });
-
-      timer = window.setTimeout(() => {
-        if (cancelled || finished) return;
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
-          finish(auth.currentUser?.uid ?? null);
-        }
-      }, AUTH_OFFLINE_TIMEOUT_MS);
-    })();
+      await auth.authStateReady();
+    })().catch(() => {
+      if (!cancelled) setAuthUnavailable(true);
+    });
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
       unsub();
     };
-  }, [pathReady, publicPage]);
+  }, [retry]);
 
-  const ready = !pathReady || publicPage || uid !== undefined;
-  const locked = pathReady && ready && !publicPage && !uid;
+  const locked = pathReady && !publicPage && uid === null;
 
   useEffect(() => {
     if (!locked) return;
@@ -91,15 +69,27 @@ export function AuthGate({ children }: { children: ReactNode }) {
     router.replace(`/login?redirectTo=${encodeURIComponent(next)}`);
   }, [locked, pathname, rawPathname, router]);
 
-  const onboarding =
-    pathReady && !publicPage && typeof uid === "string" ? (
-      <OnboardingStory />
-    ) : null;
+  if (pathReady && publicPage) return children;
 
+  if (pathReady && uid) {
+    return (
+      <Fragment key={uid}>
+        <OnboardingStory />
+        {children}
+      </Fragment>
+    );
+  }
   return (
-    <>
-      {onboarding}
-      {children}
-    </>
+    <div className="p-6 text-sm text-muted" role="status">
+      {authUnavailable ? (
+        <>
+          <p>Couldn’t load your session.</p>
+          <button className="min-h-11 underline" type="button" onClick={() => {
+            setAuthUnavailable(false);
+            setRetry((value) => value + 1);
+          }}>Try again</button>
+        </>
+      ) : locked ? "Opening sign-in…" : "Checking your session…"}
+    </div>
   );
 }

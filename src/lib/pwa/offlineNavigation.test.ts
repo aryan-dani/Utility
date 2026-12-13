@@ -43,12 +43,18 @@ describe("shouldBypassCampusNavigation", () => {
     expect(shouldBypassCampusNavigation("/")).toBe(false);
     expect(shouldBypassCampusNavigation("/login/extra")).toBe(false);
   });
+
+  it("keeps APIs and shared plans out of the offline document cache", () => {
+    expect(shouldBypassCampusNavigation("/api/planner")).toBe(true);
+    expect(shouldBypassCampusNavigation("/planner/shared/plan-id")).toBe(true);
+    expect(shouldBypassCampusNavigation("/notes")).toBe(false);
+  });
 });
 
 describe("offline shell warm", () => {
   it("keys warm state to the controlling service worker URL", () => {
     expect(offlineWarmStorageKey("https://utilityos.tech/sw.js")).toBe(
-      "utility-offline-warm:https://utilityos.tech/sw.js",
+      "utility-offline-warm:v2:https://utilityos.tech/sw.js",
     );
   });
 

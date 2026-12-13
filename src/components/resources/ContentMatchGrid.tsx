@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { Brain, Loader2 } from "lucide-react";
+import { FileSearch, Loader2 } from "lucide-react";
 import type { ResourceItem } from "@/lib/dataFetcher";
 import type { RAGSearchResult } from "@/lib/ragSearch";
 import { pageFromSectionLabel } from "@/lib/resourceUrl";
@@ -39,7 +39,7 @@ export const ContentMatchGrid = memo(function ContentMatchGrid({
           {searching ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : (
-            <Brain className="w-3.5 h-3.5" />
+            <FileSearch className="w-3.5 h-3.5" />
           )}
         </div>
         <div>
@@ -47,7 +47,7 @@ export const ContentMatchGrid = memo(function ContentMatchGrid({
             Content Matches
           </h3>
           <p className="text-[10px] font-medium text-muted">
-            AI Semantic Search
+            Matches inside documents
             {results.length > 0 ? ` · ${results.length} snippets` : ""}
             {searching ? " · searching…" : ""}
           </p>

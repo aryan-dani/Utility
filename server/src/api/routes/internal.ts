@@ -1,16 +1,6 @@
-import { Hono } from "hono";
-import { eq, inArray } from "drizzle-orm";
+import { Hono, type Context } from "hono";
 import { getDb } from "../../db/client.js";
-import {
-  activityLogs,
-  qaAnswers,
-  qaQuestions,
-  qaSaved,
-  qaVotes,
-  resourceUsage,
-  userProfiles,
-  visualizeTelemetry,
-} from "../../db/schema.js";
+import { resourceUsage } from "../../db/schema.js";
 import { requireInternalKey } from "../middleware/auth.js";
 import { getBoss } from "../../worker/boss.js";
 import { ingestDriveFile } from "../../lib/catalogIngest.js";
@@ -21,11 +11,15 @@ import {
 } from "../../lib/profiles.js";
 import { importProductState } from "../../lib/productImport.js";
 import { importQa } from "../../lib/qaImport.js";
-import { purgeUserVideoRows } from "../../lib/videos.js";
+import { isPurgeableUserId, purgeUserData } from "../../lib/purgeUser.js";
+import { plannerShareRoutes } from "./plannerShare.js";
+import { env } from "../../lib/env.js";
+import { z } from "zod";
 
 export const internalRoutes = new Hono();
 
 internalRoutes.use("*", requireInternalKey);
+internalRoutes.route("/", plannerShareRoutes);
 
 internalRoutes.post("/sync", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { mode?: string };
@@ -44,11 +38,15 @@ internalRoutes.post("/sync", async (c) => {
 
 /** Indexes mirrored PDFs that have no search text yet (see worker pdf.backfill). */
 internalRoutes.post("/pdf-backfill", async (c) => {
-  const body = (await c.req.json().catch(() => ({}))) as { limit?: number };
+  const body = await c.req.json().catch(() => ({}));
+  const limit = body?.limit;
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 500)) {
+    return c.json({ error: "Limit must be between 1 and 500" }, 400);
+  }
   const boss = await getBoss();
   const id = await boss.send(
     "pdf.backfill",
-    { limit: body.limit },
+    { limit, addPageLabels: body?.addPageLabels === true },
     { expireInSeconds: 2 * 60 * 60 },
   );
   return c.json({ ok: true, jobId: id });
@@ -69,30 +67,19 @@ internalRoutes.post("/catalog/ingest", async (c) => {
   return c.json({ ok: true, resourceId: result.resourceId, catalogChanged: result.catalog.changed });
 });
 
-internalRoutes.post("/purge-user", async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { uid?: string } | null;
-  if (!body?.uid) return c.json({ error: "uid required" }, 400);
-  const uid = body.uid;
-  const db = getDb();
-  await db.delete(activityLogs).where(eq(activityLogs.userId, uid));
-  await db.delete(resourceUsage).where(eq(resourceUsage.userId, uid));
-  await db.delete(userProfiles).where(eq(userProfiles.uid, uid));
-  await db.delete(visualizeTelemetry).where(eq(visualizeTelemetry.userId, uid));
-  await db.delete(qaVotes).where(eq(qaVotes.userId, uid));
-  await db.delete(qaSaved).where(eq(qaSaved.userId, uid));
-  const ownedQ = await db
-    .select({ id: qaQuestions.id })
-    .from(qaQuestions)
-    .where(eq(qaQuestions.userId, uid));
-  const qids = ownedQ.map((q) => q.id);
-  if (qids.length) {
-    await db.delete(qaAnswers).where(inArray(qaAnswers.questionId, qids));
-    await db.delete(qaQuestions).where(inArray(qaQuestions.id, qids));
-  }
-  await db.delete(qaAnswers).where(eq(qaAnswers.userId, uid));
-  await purgeUserVideoRows(db, uid);
-  return c.json({ ok: true });
+const purgeInput = z.object({
+  uid: z.string().refine(isPurgeableUserId),
+  verifiedEmail: z.string().email().max(254).optional(),
 });
+async function purgeAccount(c: Context) {
+  const input = purgeInput.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: "Invalid account identifier" }, 400);
+  await purgeUserData(getDb(), env().FILES_ROOT, input.data.uid, input.data.verifiedEmail);
+  return c.json({ ok: true });
+}
+
+internalRoutes.post("/account-purge", purgeAccount);
+internalRoutes.post("/purge-user", purgeAccount);
 
 /** One-time: planner, clipboard, and community data from Firestore. Refuses to run twice. */
 internalRoutes.post("/product-state/import", async (c) => {

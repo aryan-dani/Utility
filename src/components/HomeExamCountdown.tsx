@@ -30,7 +30,7 @@ export default function HomeExamCountdown() {
       loadPlannerMonth(now.getFullYear(), now.getMonth() + 1),
       loadPlannerMonth(next.getFullYear(), next.getMonth() + 1),
     ]).then(() => {
-      if (!cancelled) setExam(getSoonestUpcomingExam());
+      if (!cancelled) setExam(getSoonestUpcomingExam(new Date(), user.uid));
     });
 
     return () => {

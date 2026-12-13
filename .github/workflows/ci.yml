@@ -16,6 +16,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: utility
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: utility_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U utility -d utility_test_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
@@ -30,5 +44,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run server:build
+      - name: Check migration, sharing and deletion against PostgreSQL
+        env:
+          DATABASE_URL: postgres://utility:fixture@127.0.0.1:5432/utility_test_ci
+          UTILITY_TEST_DATABASE_URL: postgres://utility:fixture@127.0.0.1:5432/utility_test_ci
+          UTILITY_API_SECRET: integration-fixture-secret
+          FIREBASE_PROJECT_ID: utility-integration-fixture
+          FIREBASE_CLIENT_EMAIL: fixture@example.invalid
+          FIREBASE_PRIVATE_KEY: unused-in-integration-tests
+        run: |
+          npm run migrate --prefix server
+          npm run test:integration --prefix server
       # Same credential-less Next build as local `npm run ci` / husky pre-push.
       - run: npm run ci:build

@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
 import { z } from "zod";
+import { legacyPlannerEnabled } from "@/lib/legacyWorkspace";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ const emailSchema = z.string().email().max(200);
 const roleSchema = z.enum(["viewer", "editor"]);
 
 export async function POST(request: Request) {
+  if (!legacyPlannerEnabled) return NextResponse.json({ error: "Legacy Planner is retired" }, { status: 410 });
   try {
     const auth = await requireUser(request);
     if (isAuthFailure(auth)) return auth;
@@ -88,6 +90,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!legacyPlannerEnabled) return NextResponse.json({ error: "Legacy Planner is retired" }, { status: 410 });
   try {
     const auth = await requireUser(request);
     if (isAuthFailure(auth)) return auth;

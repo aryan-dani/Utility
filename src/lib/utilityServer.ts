@@ -3,10 +3,20 @@
  * Attaches Firebase ID token. Uses a 5-minute circuit breaker in sessionStorage.
  */
 
+import { requestToken } from "@/lib/firebase/requestToken";
+
 const BREAKER_KEY = "utility_server_breaker";
 const BREAKER_MS = 5 * 60 * 1000;
 const HEALTH_TIMEOUT_MS = 2500;
 const JSON_TIMEOUT_MS = 8000;
+let preferredApiOrigin: string | undefined;
+
+function orderedApiOrigins() {
+  const origins = apiOrigins();
+  return preferredApiOrigin && origins.includes(preferredApiOrigin)
+    ? [preferredApiOrigin, ...origins.filter((origin) => origin !== preferredApiOrigin)]
+    : origins;
+}
 
 export function apiOrigins(): string[] {
   const raw =
@@ -50,13 +60,14 @@ export function isUtilityServerLikelyDown(): boolean {
 
 export async function probeUtilityServer(): Promise<boolean> {
   if (breakerOpen()) return false;
-  for (const origin of apiOrigins()) {
+  for (const origin of orderedApiOrigins()) {
     try {
       const res = await fetch(`${origin}/health`, {
         signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
         cache: "no-store",
       });
       if (res.ok) {
+        preferredApiOrigin = origin;
         clearBreaker();
         return true;
       }
@@ -68,12 +79,13 @@ export async function probeUtilityServer(): Promise<boolean> {
   return false;
 }
 
-async function getIdToken(): Promise<string | null> {
+async function getIdToken(expectedUid?: string): Promise<string | null> {
   try {
     const { auth } = await import("@/lib/firebase/auth");
     const user = auth.currentUser;
-    if (!user) return null;
-    return user.getIdToken();
+    if (!user || (expectedUid && user.uid !== expectedUid)) return null;
+    const token = await requestToken(user);
+    return auth.currentUser === user ? token : null;
   } catch {
     return null;
   }
@@ -83,6 +95,9 @@ export type UtilityFetchOptions = {
   method?: string;
   body?: unknown;
   timeoutMs?: number;
+  signal?: AbortSignal;
+  /** Bind delayed operations to the account that created them. */
+  expectedUid?: string;
   /** Skip auth header (unused for /v1; reserved). */
   public?: boolean;
 };
@@ -91,37 +106,60 @@ export async function utilityFetch(
   path: string,
   opts: UtilityFetchOptions = {},
 ): Promise<Response | null> {
+  opts.signal?.throwIfAborted();
   if (breakerOpen()) return null;
-  const token = opts.public ? null : await getIdToken();
+  const token = opts.public ? null : await getIdToken(opts.expectedUid);
+  opts.signal?.throwIfAborted();
   if (!opts.public && !token) return null;
 
   const timeoutMs = opts.timeoutMs ?? JSON_TIMEOUT_MS;
   let lastResponse: Response | null = null;
-  for (const origin of apiOrigins()) {
+  const method = (opts.method || (opts.body !== undefined ? "POST" : "GET")).toUpperCase();
+  const read = method === "GET" || method === "HEAD";
+  // Discover a reachable origin before sending a write when this tab has none.
+  const primary = orderedApiOrigins()[0];
+  if (!read && !preferredApiOrigin && primary && !(await probeUtilityServer())) return null;
+  opts.signal?.throwIfAborted();
+  const origins = orderedApiOrigins();
+  const deadline = AbortSignal.timeout(timeoutMs);
+  for (const [index, origin] of origins.entries()) {
+    if (deadline.aborted) break;
     try {
       const headers: Record<string, string> = {};
       if (token) headers.Authorization = `Bearer ${token}`;
       if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+      const signals = [deadline];
+      if (opts.signal) signals.push(opts.signal);
+      if (read && index < origins.length - 1) {
+        signals.push(AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs / 2))));
+      }
       const res = await fetch(`${origin}${path}`, {
-        method: opts.method || (opts.body !== undefined ? "POST" : "GET"),
+        method,
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.any(signals),
         cache: "no-store",
       });
       // Try the campus fallback when the primary host is sick.
-      if (res.status >= 500) {
+      if (res.status >= 500 && read) {
+        if (lastResponse) void lastResponse.body?.cancel().catch(() => {});
         lastResponse = res;
         continue;
       }
+      if (res.status < 500) preferredApiOrigin = origin;
       clearBreaker();
       return res;
     } catch {
+      opts.signal?.throwIfAborted();
+      if (!read) {
+        // A lost response is ambiguous. Repeating a mutation can commit it twice.
+        preferredApiOrigin = undefined;
+        return Response.json({ error: "The server did not confirm this change." }, { status: 503 });
+      }
       /* try next origin */
     }
   }
   if (lastResponse) {
-    clearBreaker();
     return lastResponse;
   }
   tripBreaker();

@@ -1,10 +1,11 @@
 import { Hono } from "hono";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { getDb } from "../../../db/client.js";
 import { plannerCollaborators, plannerPlans, plannerPresence } from "../../../db/schema.js";
 import type { AppVars } from "../../middleware/auth.js";
 import { rateOr429 } from "../../middleware/rateLimit.js";
+import { plannerDraftRoutes } from "./plannerDrafts.js";
 
 const PLAN_MAX = 400_000;
 
@@ -27,6 +28,7 @@ async function canAccessPlan(planId: string, uid: string, email: string): Promis
 }
 
 export const plannerRoutes = new Hono<AppVars>();
+plannerRoutes.route("/", plannerDraftRoutes);
 
 plannerRoutes.get("/planner", async (c) => {
   const user = c.get("user");
@@ -109,8 +111,15 @@ plannerRoutes.post("/planner", async (c) => {
     is_public?: boolean;
     data?: unknown;
     planId?: string;
+    baseUpdatedAt?: string;
   } | null;
   if (!body?.month || !body.year || !body.title) return c.json({ error: "Invalid plan payload" }, 400);
+  const baseUpdatedAt = body.baseUpdatedAt;
+  if (baseUpdatedAt !== undefined && (!body.planId || typeof baseUpdatedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(baseUpdatedAt) ||
+      !Number.isFinite(Date.parse(baseUpdatedAt)))) {
+    return c.json({ error: "Invalid plan revision" }, 400);
+  }
   const raw = JSON.stringify(body.data ?? {});
   if (raw.length > PLAN_MAX) return c.json({ error: "Plan data exceeds size limit" }, 413);
   const now = new Date();
@@ -132,15 +141,26 @@ plannerRoutes.post("/planner", async (c) => {
       editor = col[0]?.role === "editor";
     }
     if (!editor) return c.json({ error: "Forbidden" }, 403);
-    await db
+    const [saved] = await db
       .update(plannerPlans)
       .set({
         title: body.title.slice(0, 200),
         isPublic: owner ? Boolean(body.is_public) : row.isPublic,
         data: body.data ?? {},
-        updatedAt: now,
+        updatedAt: sql`greatest(${now.toISOString()}::timestamptz, date_trunc('milliseconds', ${plannerPlans.updatedAt}) + interval '1 millisecond')`,
       })
-      .where(eq(plannerPlans.id, id));
+      .where(and(
+        eq(plannerPlans.id, id),
+        baseUpdatedAt === undefined ? undefined
+          : sql`date_trunc('milliseconds', ${plannerPlans.updatedAt}) = ${baseUpdatedAt}::timestamptz`,
+        owner ? eq(plannerPlans.ownerId, uid) : sql`exists (
+          select 1 from planner_collaborators pc where pc.plan_id = ${plannerPlans.id}
+             and pc.user_email = ${verifiedEmail} and pc.role = 'editor'
+        )`,
+      ))
+      .returning({ id: plannerPlans.id, updatedAt: plannerPlans.updatedAt });
+    if (!saved) return c.json({ error: "Plan changed or access was removed", code: "plan-conflict" }, 409);
+    return c.json({ id: saved.id, updated_at: saved.updatedAt.toISOString() });
   } else {
     const owned = await db
       .select({ id: plannerPlans.id })

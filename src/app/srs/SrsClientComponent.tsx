@@ -32,6 +32,9 @@ export default function SrsClient() {
   const decks = useSRSStore((s) => s.decks);
   const cards = useSRSStore((s) => s.cards);
   const initialized = useSRSStore((s) => s.initialized);
+  const syncing = useSRSStore((s) => s.syncing);
+  const syncConflict = useSRSStore((s) => s.syncConflict);
+  const pullFromCloud = useSRSStore((s) => s.pullFromCloud);
   const initStore = useSRSStore((s) => s.initStore);
   const createDeck = useSRSStore((s) => s.createDeck);
   const deleteDeck = useSRSStore((s) => s.deleteDeck);
@@ -46,6 +49,7 @@ export default function SrsClient() {
   );
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
   const [showCreateDeckModal, setShowCreateDeckModal] = useState(false);
+  const [legacyImported, setLegacyImported] = useState(false);
 
   const [reviewQueue, setReviewQueue] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -234,6 +238,44 @@ export default function SrsClient() {
 
   return (
     <PageShell>
+      {syncConflict && (
+        <div role="alert" className="mb-4 space-y-2 rounded-lg border border-border p-3 text-sm">
+          <p className="font-medium">Your flashcards changed in another session.</p>
+          <p>Export the decks you want to keep before loading the server version.</p>
+          <button
+            type="button"
+            disabled={syncing}
+            className="min-h-11 px-2 font-medium underline underline-offset-2"
+            onClick={() => {
+              if (window.confirm("Replace the flashcards on this device with the server version?")) {
+                void pullFromCloud(true);
+              }
+            }}
+          >
+            Load server version
+          </button>
+        </div>
+      )}
+      {!legacyImported && view === "dashboard" && useSRSStore.getState().hasLegacyCards() && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
+          <p>Flashcards from an earlier version are saved on this device.</p>
+          <button
+            type="button"
+            disabled={syncing}
+            className="min-h-11 px-2 font-medium underline underline-offset-2"
+            onClick={() => {
+              if (useSRSStore.getState().importLegacyCards()) {
+                setLegacyImported(true);
+                notify.success("Flashcards imported on this device.");
+              } else {
+                notify.error("Import unavailable. Wait for sync to finish and try again.");
+              }
+            }}
+          >
+            Import my flashcards
+          </button>
+        </div>
+      )}
       <SrsSyncBadge />
 
       {view === "dashboard" && (

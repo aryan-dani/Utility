@@ -12,6 +12,16 @@ healthRoutes.get("/health", (c) =>
   c.json({ ok: true, service: "utility-api", ts: new Date().toISOString() }),
 );
 
+healthRoutes.get("/health/core", async (c) => {
+  c.header("Cache-Control", "no-store");
+  try {
+    await getPool().query("SELECT 1");
+    return c.json({ ready: true });
+  } catch {
+    return c.json({ ready: false }, 503);
+  }
+});
+
 healthRoutes.get("/health/ready", async (c) => {
   const checks: Record<string, unknown> = {};
   let ready = true;
@@ -19,9 +29,9 @@ healthRoutes.get("/health/ready", async (c) => {
   try {
     await getPool().query("SELECT 1");
     checks.db = "ok";
-  } catch (err) {
+  } catch {
     ready = false;
-    checks.db = err instanceof Error ? err.message : "fail";
+    checks.db = "fail";
   }
 
   try {

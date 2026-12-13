@@ -1,5 +1,5 @@
 import {
-  PLANNER_STORAGE_KEY_PREFIX,
+  plannerStoragePrefix,
   readPlannerMonth,
   type PlannerTask,
 } from "@/lib/plannerStorage";
@@ -29,14 +29,15 @@ function isExamTask(task: PlannerTask): boolean {
   return false;
 }
 
-function listStoredMonthKeys(): Array<{ year: number; month: number }> {
+function listStoredMonthKeys(uid?: string | null): Array<{ year: number; month: number }> {
   if (typeof window === "undefined") return [];
   const out: Array<{ year: number; month: number }> = [];
+  const prefix = plannerStoragePrefix(uid);
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key?.startsWith(PLANNER_STORAGE_KEY_PREFIX)) continue;
-      const rest = key.slice(PLANNER_STORAGE_KEY_PREFIX.length);
+      if (!key?.startsWith(prefix)) continue;
+      const rest = key.slice(prefix.length);
       const m = /^(\d+)_(\d+)$/.exec(rest);
       if (!m) continue;
       out.push({ year: Number(m[1]), month: Number(m[2]) });
@@ -82,10 +83,11 @@ export function soonestExamFromRecords(
 /** Soonest future planner task whose category (or text) matches /exam/i. */
 export function getSoonestUpcomingExam(
   now: Date = new Date(),
+  uid?: string | null,
 ): UpcomingExam | null {
   if (typeof window === "undefined") return null;
 
-  const keys = listStoredMonthKeys();
+  const keys = listStoredMonthKeys(uid);
   const curY = now.getFullYear();
   const curM = now.getMonth() + 1;
   if (!keys.some((k) => k.year === curY && k.month === curM)) {
@@ -93,7 +95,7 @@ export function getSoonestUpcomingExam(
   }
 
   return soonestExamFromRecords(
-    keys.map(({ year, month }) => readPlannerMonth(year, month)?.data),
+    keys.map(({ year, month }) => readPlannerMonth(year, month, uid)?.data),
     now,
   );
 }

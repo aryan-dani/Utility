@@ -3,6 +3,7 @@ import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireRecentUser } from "@/lib/apiAuth";
 import { deleteUserFirestoreData } from "@/lib/accountDeletion";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { purgeServerUser } from "@/lib/utilityServer.server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,19 +20,18 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const db = adminDb();
-    await deleteUserFirestoreData(db, user.uid, user.email);
+    const verifiedEmail = user.emailVerified ? user.email ?? undefined : undefined;
+    await deleteUserFirestoreData(adminDb(), user.uid, verifiedEmail ?? null);
+    if (!(await purgeServerUser(user.uid, verifiedEmail))) {
+      return NextResponse.json(
+        { error: "We couldn’t confirm deletion from the home server. Please try again shortly." },
+        { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
+      );
+    }
+    // Keep the identity available to retry if any step above fails.
     await adminAuth().deleteUser(user.uid);
 
-    // Best-effort purge of home-server Postgres rows (nightly reconcile catches misses).
-    try {
-      const { purgeServerUser } = await import("@/lib/utilityServer.server");
-      await purgeServerUser(user.uid);
-    } catch {
-      /* ignore — server may be offline */
-    }
-
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("account DELETE", error);
     return NextResponse.json(

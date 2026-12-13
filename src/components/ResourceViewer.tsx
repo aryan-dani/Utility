@@ -176,7 +176,6 @@ export default function ResourceViewer({
   const imageSrc =
     imageFallbackId === resource.id ? driveImageUrl : preferredImageUrl;
   const [nonTextError, setNonTextError] = useState(false);
-  const [pdfDirectFailed, setPdfDirectFailed] = useState(false);
   const [hasCachedPdf, setHasCachedPdf] = useState(false);
   const [cacheProbeDone, setCacheProbeDone] = useState(
     !(isPdf && Boolean(driveId)),
@@ -202,10 +201,9 @@ export default function ResourceViewer({
   const needsCacheProbe =
     !nativePdfUrl && Boolean(driveId) && (isPdf || Boolean(nativeMeta?.convertedFrom));
   const usePdfJs =
-    !pdfDirectFailed &&
     (Boolean(nativePdfUrl) || (isPdf && Boolean(driveId) && hasCachedPdf));
   // Avoid flash-mounting Drive embed iframe while probing local Cache API for cached PDFs.
-  const waitingForCacheProbe = needsCacheProbe && !cacheProbeDone && !pdfDirectFailed;
+  const waitingForCacheProbe = needsCacheProbe && !cacheProbeDone;
   const usesIframePreview =
     !!embedUrl && !usePdfJs && !waitingForCacheProbe && !isImage && !isTextFetch;
   const activeIframeSrc = embedUrl;
@@ -495,7 +493,7 @@ export default function ResourceViewer({
 
         <div className="relative flex-1 min-h-0 overflow-hidden bg-card flex items-stretch">
           <div className="relative flex-1 min-h-0 overflow-hidden">
-            {isLoading && (
+            {isLoading && !usePdfJs && (
               <ViewerLoadingOverlay
                 label={loadingLabel}
                 loadError={loadError}
@@ -615,13 +613,9 @@ export default function ResourceViewer({
                 driveUrl={driveId ? getDirectDownloadUrl(driveId) : null}
                 byteLength={nativeMeta?.bytes ?? null}
                 initialPage={initialPage}
+                contentVersion={nativePdfUrl ? nativeMeta?.hash : null}
                 onReady={() => {
                   setNonTextLoading(false);
-                  setNonTextError(false);
-                }}
-                onFail={() => {
-                  setPdfDirectFailed(true);
-                  setNonTextLoading(true);
                   setNonTextError(false);
                 }}
               />

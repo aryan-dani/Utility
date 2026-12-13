@@ -69,8 +69,8 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search files… (3+ chars for content match)"
-            className="pl-9"
+            placeholder="Search files and topics…"
+            className="min-h-11 pl-9"
             aria-label="Search vault"
           />
         </div>

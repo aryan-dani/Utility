@@ -43,6 +43,7 @@ import { homeOrVercelJson } from "@/lib/homeApi";
 import { generateId } from "@/lib/id";
 import { getCalendarDays, MONTH_NAMES, todayISO } from "@/lib/planner/calendar";
 import { normalizeImportedPlan } from "@/lib/planner/importPlan";
+import { clearPrivatePlanOperation, planSnapshot, queuePrivatePlanOperation, readPrivatePlanOperation } from "@/lib/planner/privateDraft";
 import { toggleTaskRecurring as applyRecurringToggle } from "@/lib/planner/recurrence";
 import type {
   Collaborator,
@@ -52,7 +53,7 @@ import type {
   TaskCategory,
   TaskStatus,
 } from "@/lib/planner/types";
-import { plannerStorageKey } from "@/lib/plannerStorage";
+import { hasLegacyPlannerMonth, importLegacyPlannerMonth, plannerStorageKey } from "@/lib/plannerStorage";
 import { mergeEntries, type parsePrompt } from "@/lib/promptParser";
 import { notify } from "@/lib/toast";
 import { utilityFetch } from "@/lib/utilityServer";
@@ -66,6 +67,8 @@ const ShareModal = dynamic(
   () => import("@/components/planner/ShareModal").then((m) => m.ShareModal),
   { ssr: false },
 );
+
+const PRIVATE_SYNC_INTERVAL_MS = 30_000;
 
 function escapeIcs(text: string): string {
   return text
@@ -82,9 +85,10 @@ function defaultMeta(month: number, year: number): PlanMeta {
 function readLocalMonth(
   month: number,
   year: number,
+  ownerUid: string | null,
 ): { data: PlanData; meta: PlanMeta } | null {
   try {
-    const saved = localStorage.getItem(plannerStorageKey(year, month));
+    const saved = localStorage.getItem(plannerStorageKey(year, month, ownerUid));
     if (!saved) return null;
     const parsed = JSON.parse(saved) as { data?: PlanData; meta?: PlanMeta };
     return {
@@ -109,8 +113,12 @@ export default function PlannerClient() {
 
   const mounted = useIsClient();
   const { user: sessionUser } = useNavUserSession();
+  const ownerUid = auth.currentUser?.uid ?? null;
+  const [legacyAvailable, setLegacyAvailable] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastSynced, setLastSynced] = useState<Date | null>(null);
+  const [planConflict, setPlanConflict] = useState(false);
+  const [syncFailed, setSyncFailed] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [promptOpen, setPromptOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -125,6 +133,9 @@ export default function PlannerClient() {
   const skipLocalStampRef = useRef(false);
   const lastWrittenDataRef = useRef<string>("");
   const lastPushedSnapshotRef = useRef<string | null>(null);
+  const attemptedSnapshot = useRef<string | null>(null);
+  const activeSave = useRef<string | null>(null);
+  const latestSnapshot = useRef("");
   const undoStackRef = useRef<PlanData[]>([]);
   const planDataRef = useRef(planData);
 
@@ -137,14 +148,12 @@ export default function PlannerClient() {
 
   // Single memoized snapshot string shared across localStorage save + cloud sync comparison
   const currentSnapshot = useMemo(
-    () =>
-      JSON.stringify({
-        data: planData,
-        title: planMeta.title,
-        is_public: planMeta.is_public,
-      }),
+    () => planSnapshot(planData, { title: planMeta.title, is_public: planMeta.is_public }),
     [planData, planMeta.title, planMeta.is_public],
   );
+  useEffect(() => {
+    latestSnapshot.current = currentSnapshot;
+  }, [currentSnapshot]);
 
   // Presence heartbeat
   useEffect(() => {
@@ -194,7 +203,27 @@ export default function PlannerClient() {
       if (cancelled) return;
       lastWrittenDataRef.current = "";
       skipLocalStampRef.current = true;
-      const local = readLocalMonth(month, year);
+      setPlanConflict(false);
+      setSyncFailed(false);
+      attemptedSnapshot.current = null;
+      let local = readLocalMonth(month, year, ownerUid);
+      if (ownerUid) {
+        try {
+          const pending = readPrivatePlanOperation(ownerUid, year, month);
+          if (!local && pending) {
+            local = { data: pending.data as PlanData, meta: { ...defaultMeta(month, year), title: pending.title,
+              id: pending.base?.id, server_updated_at: pending.base?.updatedAt, private_owner: true, local_dirty: true } };
+          } else if (local && pending) {
+            local.meta.local_dirty = true;
+          }
+        } catch {
+          setSyncFailed(true);
+        }
+      }
+      lastPushedSnapshotRef.current = local && !local.meta.local_dirty
+        ? planSnapshot(local.data, local.meta) : null;
+      setCollaborators([]);
+      setLegacyAvailable(hasLegacyPlannerMonth(year, month));
       if (local) {
         setPlanData(local.data);
         setPlanMeta(local.meta);
@@ -206,12 +235,12 @@ export default function PlannerClient() {
     return () => {
       cancelled = true;
     };
-  }, [mounted, month, year]);
+  }, [mounted, month, year, ownerUid]);
 
   // Debounced localStorage write (avoids rewriting JSON synchronously on every keystroke)
   useEffect(() => {
-    if (!mounted) return;
-    const key = plannerStorageKey(year, month);
+    if (!mounted || planMeta.month !== month || planMeta.year !== year) return;
+    const key = plannerStorageKey(year, month, ownerUid);
     const metaSnap = `${currentSnapshot}|${planMeta.id ?? ""}`;
 
     if (skipLocalStampRef.current) {
@@ -227,7 +256,8 @@ export default function PlannerClient() {
 
     const writeTimer = setTimeout(() => {
       let updated_at = planMeta.updated_at;
-      if (lastWrittenDataRef.current && metaSnap !== lastWrittenDataRef.current) {
+      const changed = Boolean(lastWrittenDataRef.current && metaSnap !== lastWrittenDataRef.current);
+      if (changed) {
         updated_at = new Date().toISOString();
       }
       lastWrittenDataRef.current = metaSnap;
@@ -236,7 +266,7 @@ export default function PlannerClient() {
           key,
           JSON.stringify({
             data: planData,
-            meta: { ...planMeta, updated_at },
+            meta: { ...planMeta, updated_at, local_dirty: changed || planMeta.local_dirty },
           }),
         );
       } catch {
@@ -245,29 +275,34 @@ export default function PlannerClient() {
     }, 250);
 
     return () => clearTimeout(writeTimer);
-  }, [currentSnapshot, mounted, month, planData, planMeta, year]);
+  }, [currentSnapshot, mounted, month, ownerUid, planData, planMeta, year]);
 
   // Debounced upcoming exam recalculation (avoids rescanning all localStorage keys per keystroke)
   useEffect(() => {
     if (!mounted) return;
     const timer = setTimeout(() => {
-      setUpcomingExam(getSoonestUpcomingExam());
+      setUpcomingExam(getSoonestUpcomingExam(new Date(), ownerUid));
     }, 300);
     return () => clearTimeout(timer);
-  }, [mounted, planData]);
+  }, [mounted, ownerUid, planData]);
 
   // Cloud pull
   const pullFromCloud = useCallback(
-    async (signal?: { cancelled: boolean }) => {
+    async (signal?: { cancelled: boolean }, replaceLocal = false) => {
       if (!sessionUser) return;
       cloudHydratingRef.current = true;
       setSyncing(true);
       try {
-        if (!auth.currentUser) return;
+        if (!ownerUid || auth.currentUser?.uid !== ownerUid) return;
+        const pending = readPrivatePlanOperation(ownerUid, year, month);
+        if (!replaceLocal && (pending || navigator.onLine === false)) return;
 
-        const res = await homeOrVercelJson(`/api/planner?month=${month}&year=${year}`);
+        const query = `?month=${month}&year=${year}`;
+        const res = replaceLocal
+          ? await utilityFetch(`/v1/planner${query}`, { expectedUid: ownerUid })
+          : await homeOrVercelJson(`/api/planner${query}`, { expectedUid: ownerUid });
         if (signal?.cancelled) return;
-        if (!res.ok) throw new Error(await res.text());
+        if (!res?.ok) throw new Error("The server plan could not be loaded");
         const resData = await res.json();
         if (signal?.cancelled) return;
 
@@ -277,7 +312,7 @@ export default function PlannerClient() {
 
           let localUpdatedMs = 0;
           try {
-            const raw = localStorage.getItem(plannerStorageKey(year, month));
+            const raw = localStorage.getItem(plannerStorageKey(year, month, ownerUid));
             if (raw) {
               const parsed = JSON.parse(raw);
               const ts = parsed?.meta?.updated_at || parsed?.updated_at;
@@ -287,10 +322,15 @@ export default function PlannerClient() {
             /* ignore */
           }
 
-          if (localUpdatedMs > cloudUpdatedMs) {
+          const previous = readLocalMonth(month, year, ownerUid);
+          const privateOwner = !p.is_public && !resData.isCollaborator && (resData.collaborators || []).length === 0;
+          if (!replaceLocal && (previous?.meta.local_dirty || localUpdatedMs > cloudUpdatedMs)) {
+            if (previous?.meta.server_updated_at !== p.updated_at) {
+              setPlanConflict(true);
+            }
             if (p.id) {
               skipLocalStampRef.current = true;
-              setPlanMeta((prev) => ({ ...prev, id: prev.id || p.id }));
+              setPlanMeta((prev) => ({ ...prev, id: prev.id || p.id, private_owner: privateOwner }));
             }
             setCollaborators(resData.collaborators || []);
             if (cloudUpdatedMs) setLastSynced(new Date(cloudUpdatedMs));
@@ -307,26 +347,38 @@ export default function PlannerClient() {
             year,
             is_public: !!p.is_public,
             updated_at: p.updated_at || undefined,
+            server_updated_at: p.updated_at || undefined,
+            private_owner: privateOwner,
           };
+          if (replaceLocal && pending) clearPrivatePlanOperation(ownerUid, pending);
           skipLocalStampRef.current = true;
           setPlanData(nextData);
           setPlanMeta(nextMeta);
           setLastSynced(p.updated_at ? new Date(p.updated_at) : new Date());
           try {
             localStorage.setItem(
-              plannerStorageKey(year, month),
+              plannerStorageKey(year, month, ownerUid),
               JSON.stringify({ data: nextData, meta: nextMeta }),
             );
           } catch {
             /* ignore */
           }
 
-          lastPushedSnapshotRef.current = JSON.stringify({
-            data: nextData,
-            title: nextMeta.title,
-            is_public: nextMeta.is_public,
-          });
+          lastPushedSnapshotRef.current = planSnapshot(nextData, nextMeta);
           setCollaborators(resData.collaborators || []);
+          setPlanConflict(false);
+          setSyncFailed(false);
+          attemptedSnapshot.current = null;
+        } else if (replaceLocal) {
+          if (pending) clearPrivatePlanOperation(ownerUid, pending);
+          const clean = defaultMeta(month, year);
+          skipLocalStampRef.current = true;
+          setPlanData({});
+          setPlanMeta(clean);
+          lastPushedSnapshotRef.current = planSnapshot({}, clean);
+          attemptedSnapshot.current = null;
+          setSyncFailed(false);
+          setPlanConflict(false);
         }
       } catch (e) {
         if (!signal?.cancelled) {
@@ -340,11 +392,13 @@ export default function PlannerClient() {
         }
       }
     },
-    [sessionUser, month, year],
+    [sessionUser, month, year, ownerUid],
   );
 
   const cloudPullKey = sessionUser && mounted ? `${sessionUser.uid}:${month}:${year}` : "";
+  const activePeriod = useRef(cloudPullKey);
   useEffect(() => {
+    activePeriod.current = cloudPullKey;
     if (!cloudPullKey) return;
     const signal = { cancelled: false };
     queueMicrotask(() => {
@@ -356,12 +410,28 @@ export default function PlannerClient() {
   }, [cloudPullKey, pullFromCloud]);
 
   // Debounced cloud push
-  const pushToCloud = useCallback(async () => {
-    if (!sessionUser || !auth.currentUser) return;
+  const pushToCloud = useCallback(async (manual = false) => {
+    if (!sessionUser || !ownerUid || auth.currentUser?.uid !== ownerUid || cloudHydratingRef.current) return;
+    if (planMeta.month !== month || planMeta.year !== year) return;
+    if (activeSave.current === cloudPullKey || attemptedSnapshot.current === currentSnapshot) return;
+    activeSave.current = cloudPullKey;
+    attemptedSnapshot.current = currentSnapshot;
     setSyncing(true);
     try {
-      const res = await homeOrVercelJson("/api/planner", {
+      let operation = readPrivatePlanOperation(ownerUid, year, month);
+      if (!operation && !planMeta.is_public && (planMeta.private_owner || !planMeta.id)) {
+        operation = queuePrivatePlanOperation(ownerUid, planData, planMeta);
+      }
+      if (navigator.onLine === false || (!operation && syncFailed && !manual)) {
+        setSyncFailed(true);
+        return;
+      }
+      setSyncFailed(false);
+      const res = operation ? await utilityFetch("/v1/planner/private-draft", {
+        method: "PUT", expectedUid: ownerUid, body: operation,
+      }) : await utilityFetch("/v1/planner", {
         method: "POST",
+        expectedUid: ownerUid,
         body: {
           month,
           year,
@@ -369,32 +439,84 @@ export default function PlannerClient() {
           title: planMeta.title,
           is_public: planMeta.is_public,
           ...(planMeta.id ? { planId: planMeta.id } : {}),
+          ...(planMeta.id && planMeta.server_updated_at ? { baseUpdatedAt: planMeta.server_updated_at } : {}),
         },
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (activePeriod.current !== cloudPullKey) return;
+      if (res?.status === 409) {
+        setPlanConflict(true);
+        return;
+      }
+      if (operation && (res?.status === 400 || res?.status === 413)) {
+        clearPrivatePlanOperation(ownerUid, operation);
+        notify.error("The server could not accept this draft. Shorten the title or split the plan before retrying.");
+      }
+      if (!res?.ok) throw new Error("The cloud save was not confirmed");
       const resData = await res.json();
-      skipLocalStampRef.current = true;
+      if (activePeriod.current !== cloudPullKey) return;
+      if (operation && (resData.operationId !== operation.operationId || typeof resData.id !== "string" ||
+          !Number.isFinite(Date.parse(resData.updated_at)))) throw new Error("Invalid plan sync receipt");
+      const savedSnapshot = operation ? planSnapshot(operation.data, { title: operation.title, is_public: false }) : currentSnapshot;
+      const editedDuringSave = latestSnapshot.current !== savedSnapshot;
+      if (operation) {
+        const local = readLocalMonth(month, year, ownerUid);
+        if (local) {
+          localStorage.setItem(plannerStorageKey(year, month, ownerUid), JSON.stringify({
+            data: local.data,
+            meta: { ...local.meta, id: resData.id, server_updated_at: resData.updated_at,
+              local_dirty: planSnapshot(local.data, local.meta) !== savedSnapshot, private_owner: true },
+          }));
+        }
+        clearPrivatePlanOperation(ownerUid, operation);
+      }
+      skipLocalStampRef.current = !editedDuringSave;
       setPlanMeta((prev) => ({
         ...prev,
         id: resData.id,
         updated_at: new Date().toISOString(),
+        server_updated_at: resData.updated_at ?? prev.server_updated_at,
+        local_dirty: editedDuringSave,
+        private_owner: operation ? true : prev.private_owner,
       }));
-      lastPushedSnapshotRef.current = currentSnapshot;
+      lastPushedSnapshotRef.current = savedSnapshot;
       setLastSynced(new Date());
     } catch (e) {
+      if (activePeriod.current !== cloudPullKey) return;
       console.error("Sync error:", e);
-      notify.error("Cloud sync failed. Changes are still saved locally.");
+      setSyncFailed(true);
     } finally {
-      setSyncing(false);
+      if (activeSave.current === cloudPullKey) activeSave.current = null;
+      if (activePeriod.current === cloudPullKey) setSyncing(false);
     }
-  }, [sessionUser, month, year, planData, planMeta.title, planMeta.is_public, planMeta.id, currentSnapshot]);
+  }, [sessionUser, ownerUid, month, year, planData, planMeta, currentSnapshot, cloudPullKey, syncFailed]);
 
   useEffect(() => {
-    if (!sessionUser || !mounted || cloudHydratingRef.current) return;
+    if (!ownerUid || !syncFailed || planConflict) return;
+    const retry = () => {
+      if (document.hidden || navigator.onLine === false) return;
+      try {
+        if (!readPrivatePlanOperation(ownerUid, year, month)) return;
+      } catch {
+        return;
+      }
+      attemptedSnapshot.current = null;
+      void pushToCloud();
+    };
+    window.addEventListener("online", retry);
+    const interval = window.setInterval(retry, PRIVATE_SYNC_INTERVAL_MS);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.clearInterval(interval);
+    };
+  }, [ownerUid, month, year, planConflict, pushToCloud, syncFailed]);
+
+  useEffect(() => {
+    if (!sessionUser || !mounted || syncing || planConflict || cloudHydratingRef.current) return;
     if (currentSnapshot === lastPushedSnapshotRef.current) return;
+    if (!planMeta.id && Object.keys(planData).length === 0 && !planMeta.local_dirty) return;
     const timer = setTimeout(() => void pushToCloud(), 2000);
     return () => clearTimeout(timer);
-  }, [currentSnapshot, mounted, pushToCloud, sessionUser]);
+  }, [currentSnapshot, mounted, planConflict, planData, planMeta.id, planMeta.local_dirty, pushToCloud, sessionUser, syncing]);
 
   // Undo helpers
   const pushUndoSnapshot = useCallback(() => {
@@ -612,10 +734,12 @@ export default function PlannerClient() {
 
   // Share / Collaboration
   const togglePublic = useCallback(() => {
-    const nextVal = !planMeta.is_public;
-    setPlanMeta((prev) => ({ ...prev, is_public: nextVal }));
-    notify.success(nextVal ? "Plan is now public" : "Plan is now private");
-  }, [planMeta.is_public]);
+    if (navigator.onLine === false || syncing || syncFailed || planConflict || !planMeta.id) {
+      notify.error("Connect and finish syncing before changing visibility.");
+      return;
+    }
+    setPlanMeta((prev) => ({ ...prev, is_public: !prev.is_public, private_owner: false }));
+  }, [planConflict, planMeta.id, syncFailed, syncing]);
 
   const addCollaborator = useCallback(
     async (email: string, role: "editor" | "viewer") => {
@@ -623,16 +747,20 @@ export default function PlannerClient() {
         notify.error("Save your plan to the cloud first");
         return;
       }
-      if (!auth.currentUser) return;
+      if (!ownerUid || navigator.onLine === false || syncing || syncFailed || planConflict) {
+        notify.error("Connect and finish syncing before inviting a collaborator.");
+        return;
+      }
       try {
         await notify.promise(
           (async () => {
-            const res = await homeOrVercelJson("/api/planner/collaborators", {
+            const res = await utilityFetch("/v1/planner/collaborators", {
               method: "POST",
+              expectedUid: ownerUid,
               body: { planId: planMeta.id, email, role },
             });
-            if (!res.ok) {
-              const errText = await res.text();
+            if (!res?.ok) {
+              const errText = await res?.text() ?? "Planner is unavailable";
               let parsedErr: { error?: string } | undefined;
               try {
                 parsedErr = JSON.parse(errText) as { error?: string };
@@ -643,6 +771,7 @@ export default function PlannerClient() {
             }
             const resData = await res.json();
             setCollaborators((prev) => [...prev, resData.collaborator]);
+            setPlanMeta((prev) => ({ ...prev, private_owner: false }));
           })(),
           {
             loading: "Inviting collaborator…",
@@ -655,18 +784,21 @@ export default function PlannerClient() {
         /* surfaced by notify.promise */
       }
     },
-    [planMeta.id],
+    [ownerUid, planConflict, planMeta.id, syncFailed, syncing],
   );
 
   const removeCollaborator = useCallback(async (id: string) => {
-    if (!auth.currentUser) return;
+    if (!ownerUid || navigator.onLine === false || syncing || syncFailed || planConflict) {
+      notify.error("Connect and finish syncing before removing a collaborator.");
+      return;
+    }
     try {
       await notify.promise(
         (async () => {
-          const res = await homeOrVercelJson(`/api/planner/collaborators?id=${id}`, {
-            method: "DELETE",
+          const res = await utilityFetch(`/v1/planner/collaborators?id=${encodeURIComponent(id)}`, {
+            method: "DELETE", expectedUid: ownerUid,
           });
-          if (!res.ok) throw new Error(await res.text());
+          if (!res?.ok) throw new Error("The server did not confirm this change.");
           setCollaborators((prev) => prev.filter((c) => c.id !== id));
         })(),
         {
@@ -679,7 +811,7 @@ export default function PlannerClient() {
     } catch {
       /* surfaced by notify.promise */
     }
-  }, []);
+  }, [ownerUid, planConflict, syncFailed, syncing]);
 
   // Export / Import
   const exportData = () => {
@@ -780,6 +912,51 @@ export default function PlannerClient() {
 
   return (
     <PageShell width="narrow" className="min-w-0 flex flex-col gap-3 sm:gap-4">
+      {syncFailed && !planConflict && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
+          <p>Cloud sync is paused. Private drafts retry when the connection returns.</p>
+          <Button type="button" variant="secondary" onClick={() => {
+            attemptedSnapshot.current = null;
+            void pushToCloud(true);
+          }}>Retry sync</Button>
+        </div>
+      )}
+      {planConflict && (
+        <div role="alert" className="space-y-3 rounded-lg border border-border bg-card p-4 text-sm">
+          <p className="font-medium">The plan changed on another device or your access changed.</p>
+          <p className="text-muted">Your edits are still on this device. Download a copy before loading the current server version.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={exportData}>Download my draft</Button>
+            <Button type="button" variant="secondary" onClick={() => {
+              if (window.confirm("Replace the local draft with the current server version?")) {
+                void pullFromCloud(undefined, true);
+              }
+            }}>Load server version</Button>
+          </div>
+        </div>
+      )}
+      {legacyAvailable && ownerUid && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-sm">
+          <p>This month has local tasks from an earlier version.</p>
+          <Button
+            variant="secondary"
+            disabled={syncing}
+            onClick={() => {
+              const imported = importLegacyPlannerMonth(year, month, ownerUid);
+              if (!imported) {
+                notify.error("Could not import the stored tasks.");
+                return;
+              }
+              setPlanData(imported.data as PlanData);
+              setLegacyAvailable(false);
+              notify.success("Tasks imported on this device.");
+            }}
+          >
+            Import my tasks
+          </Button>
+        </div>
+      )}
+
       {/* Header toolkit */}
       <Card className="rounded-2xl" padding="md">
         <PageHeader

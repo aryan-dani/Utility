@@ -45,6 +45,7 @@ const ScheduleModuleModal = dynamic(
     ),
   { ssr: false },
 );
+const ExamRevision = dynamic(() => import("@/components/syllabus/ExamRevision"), { ssr: false });
 
 const STORAGE_KEY = "utility_syllabus_progress";
 
@@ -75,6 +76,7 @@ export default function SyllabusClient() {
   );
 
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
+  const [examRevisionOpen, setExamRevisionOpen] = useState(false);
   const [progressMap, setProgressMap] = useState<Record<string, boolean | string>>({});
   const [schedulingModule, setSchedulingModule] = useState<{
     subjectName: string;
@@ -219,8 +221,12 @@ export default function SyllabusClient() {
         <PageHeader
           title="Syllabus"
           description={`${filtered.length} course${filtered.length !== 1 ? "s" : ""} · units link into the Resource Vault`}
-          actions={
-            syllabusUrl ? (
+          actions={(
+            <div className="flex flex-wrap gap-2">
+              {displaySubjects.some((subject) => subject.modules.length > 0) && (
+                <Button variant="secondary" onClick={() => setExamRevisionOpen(true)}>Exam revision</Button>
+              )}
+              {syllabusUrl && (
               <Button
                 variant="primary"
                 size="md"
@@ -230,8 +236,9 @@ export default function SyllabusClient() {
                 <FileText className="w-4 h-4" />
                 Open PDF
               </Button>
-            ) : undefined
-          }
+              )}
+            </div>
+          )}
         />
         <AcademicBreadcrumb
           branch={branch}
@@ -339,6 +346,17 @@ export default function SyllabusClient() {
             <ArrowRight className="w-4 h-4 text-muted group-hover:text-foreground group-hover:translate-x-1 transition-transform" />
           </Button>
         </div>
+      )}
+
+      {examRevisionOpen && (
+        <ExamRevision
+          subjects={displaySubjects.filter((subject) => subject.modules.length > 0)}
+          resources={resources}
+          progress={progressMap}
+          scope={{ academicYear, branch, semester }}
+          onStatus={updateModuleStatus}
+          onClose={() => setExamRevisionOpen(false)}
+        />
       )}
 
       {schedulingModule && (

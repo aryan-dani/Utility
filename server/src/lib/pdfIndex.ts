@@ -19,11 +19,11 @@ export type PdfResourceRef = {
 };
 
 /** Plain text for every page of a PDF. Scanned PDFs without a text layer return "". */
-export async function extractPdfText(data: Buffer): Promise<string> {
+export async function extractPdfPages(data: Buffer): Promise<Array<{ num: number; text: string }>> {
   const parser = new PDFParse({ data: new Uint8Array(data) });
   try {
     const result = await parser.getText();
-    return (result.text || "").replace(/\u0000/g, "").trim();
+    return result.pages.map(({ num, text }) => ({ num, text: text.replace(/\u0000/g, "").trim() }));
   } finally {
     await parser.destroy();
   }
@@ -34,8 +34,12 @@ export async function extractPdfText(data: Buffer): Promise<string> {
  * PDF chunks are lexical only (no embedding), which matches what the Vercel index held.
  * An empty text still writes a summary row, so the resource is not retried forever.
  */
-export async function writePdfIndex(db: Db, ref: PdfResourceRef, text: string): Promise<number> {
-  const chunks = chunkText(text);
+export async function writePdfIndex(
+  db: Db,
+  ref: PdfResourceRef,
+  pages: readonly { num: number; text: string }[],
+): Promise<number> {
+  const chunks = pages.flatMap(({ num, text }) => chunkText(text).map((chunk) => ({ ...chunk, page: num })));
   await db.transaction(async (tx) => {
     await tx.delete(resourceChunks).where(eq(resourceChunks.resourceId, ref.id));
     for (let start = 0; start < chunks.length; start += INSERT_BATCH) {
@@ -46,6 +50,8 @@ export async function writePdfIndex(db: Db, ref: PdfResourceRef, text: string): 
           resourceId: ref.id,
           chunkIndex: idx,
           text: ch.text,
+          sectionLabel: `Page ${ch.page}`,
+          sectionIndex: ch.page,
           chunkTokens: ch.tokens.slice(0, 200),
           tokenCount: ch.tokens.length,
           academicYear: ref.academicYear,
@@ -56,13 +62,13 @@ export async function writePdfIndex(db: Db, ref: PdfResourceRef, text: string): 
       });
       await tx.insert(resourceChunks).values(rows);
     }
-    const summary = text.slice(0, SUMMARY_MAX_CHARS);
+    const summary = pages.map((page) => page.text).join("\n\n").slice(0, SUMMARY_MAX_CHARS);
     await tx
       .insert(resourceContent)
       .values({ resourceId: ref.id, content: summary })
       .onConflictDoUpdate({
         target: resourceContent.resourceId,
-        set: { content: summary, updatedAt: new Date() },
+        set: { content: summary, aiSummary: null, updatedAt: new Date() },
       });
   });
   return chunks.length;
@@ -70,13 +76,8 @@ export async function writePdfIndex(db: Db, ref: PdfResourceRef, text: string): 
 
 /** Extracts and indexes one PDF buffer. Returns the number of chunks written (0 = no text). */
 export async function indexPdfBuffer(db: Db, ref: PdfResourceRef, data: Buffer): Promise<number> {
-  let text = "";
-  try {
-    text = await extractPdfText(data);
-  } catch (err) {
-    console.warn("pdf text extraction failed", ref.id, err);
-  }
-  return writePdfIndex(db, ref, text);
+  const pages = await extractPdfPages(data);
+  return writePdfIndex(db, ref, pages);
 }
 
 /** Reads a mirrored PDF from the files volume and indexes it. */

@@ -1,14 +1,15 @@
 "use client";
 
 import { auth } from "@/lib/firebase/auth";
+import { requestToken } from "@/lib/firebase/requestToken";
 
 /** Attach a fresh Bearer token when a user is signed in. */
 export async function getAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) return {};
   try {
-    const idToken = await user.getIdToken();
-    return { Authorization: `Bearer ${idToken}` };
+    const idToken = await requestToken(user);
+    return auth.currentUser === user ? { Authorization: `Bearer ${idToken}` } : {};
   } catch {
     return {};
   }
@@ -21,27 +22,31 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
  */
 export async function authFetch(
   input: RequestInfo | URL,
-  init?: RequestInit,
+  init?: RequestInit & { expectedUid?: string },
 ): Promise<Response> {
   const user = auth.currentUser;
-  const headers = new Headers(init?.headers);
+  const { expectedUid, ...requestInit } = init ?? {};
+  if (expectedUid && user?.uid !== expectedUid) throw new DOMException("Session changed", "AbortError");
+  const headers = new Headers(requestInit.headers);
 
   if (user) {
     try {
-      const idToken = await user.getIdToken();
+      const idToken = await requestToken(user);
       headers.set("Authorization", `Bearer ${idToken}`);
     } catch {
       // proceed without auth header
     }
   }
 
-  const res = await fetch(input, { ...init, headers });
+  if (auth.currentUser !== user) throw new DOMException("Session changed", "AbortError");
+  const res = await fetch(input, { ...requestInit, headers });
 
-  if (res.status === 401 && user) {
+  if (res.status === 401 && user && auth.currentUser === user && !init?.signal?.aborted) {
     try {
-      const fresh = await user.getIdToken(true);
+      const fresh = await requestToken(user, true);
+      if (auth.currentUser !== user || init?.signal?.aborted) return res;
       headers.set("Authorization", `Bearer ${fresh}`);
-      return fetch(input, { ...init, headers });
+      return fetch(input, { ...requestInit, headers });
     } catch {
       return res;
     }

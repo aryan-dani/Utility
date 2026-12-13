@@ -1,8 +1,9 @@
-import { adminDb } from "@/lib/firebaseAdmin";
 import { notFound } from "next/navigation";
-import SharedPlanView from "@/app/planner/shared/[planId]/SharedPlanView";
 import type { Metadata } from "next";
 import { cache } from "react";
+import SharedPlanView from "@/app/planner/shared/[planId]/SharedPlanView";
+import { PageShell } from "@/components/ui/LayoutPrimitives";
+import { readPublicSharedPlan } from "@/lib/planner/sharedPlan.server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,25 +22,8 @@ const MONTHS = [
   "December",
 ];
 
-const getPublicPlan = cache(async (planId: string) => {
-  const db = adminDb();
-  const docSnap = await db.collection("planner_plans").doc(planId).get();
-  if (!docSnap.exists) return null;
-  const data = docSnap.data();
-  if (!data || !data.is_public) return null;
-  return {
-    id: docSnap.id,
-    title: String(data.title || "Study Plan"),
-    owner_email: String(data.owner_email || ""),
-    month: Number(data.month || 1),
-    year: Number(data.year || new Date().getFullYear()),
-    data: (data.data || {}) as Record<
-      string,
-      { id: string; text: string; done: boolean; subtasks: { id: string; text: string; done: boolean }[] }[]
-    >,
-    is_public: true as const,
-  };
-});
+const getPublicPlan = cache(readPublicSharedPlan);
+const robots = { index: false, follow: false };
 
 export async function generateMetadata({
   params,
@@ -48,22 +32,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { planId } = await params;
 
-  try {
-    const plan = await getPublicPlan(planId);
-    if (!plan) return { title: "Plan Not Found" };
-
-    const monthIndex = Number(plan.month) - 1;
-    const monthLabel =
-      monthIndex >= 0 && monthIndex < 12 ? MONTHS[monthIndex] : "";
-
-    return {
-      title: `${plan.title} | ${monthLabel} ${plan.year}`,
-      description: `Shared study plan by ${String(plan.owner_email || "").split("@")[0] || "a student"}`,
-      robots: { index: false, follow: false },
-    };
-  } catch {
-    return { title: "Plan Not Found" };
-  }
+  const result = await getPublicPlan(planId);
+  if (result.state !== "public") return { title: "Shared study plan", robots };
+  const { plan } = result;
+  return { title: `${plan.title} | ${MONTHS[plan.month - 1]} ${plan.year}`, robots };
 }
 
 export default async function SharedPlanPage({
@@ -73,12 +45,15 @@ export default async function SharedPlanPage({
 }) {
   const { planId } = await params;
 
-  let plan: Awaited<ReturnType<typeof getPublicPlan>> = null;
-  try {
-    plan = await getPublicPlan(planId);
-  } catch {
-    notFound();
+  const result = await getPublicPlan(planId);
+  if (result.state === "unavailable") {
+    return (
+      <PageShell>
+        <h1 className="text-2xl font-semibold">Shared plan temporarily unavailable</h1>
+        <p className="mt-2 text-sm text-muted">Reload this page to check whether the plan is still shared.</p>
+      </PageShell>
+    );
   }
-  if (!plan) notFound();
-  return <SharedPlanView plan={plan} />;
+  if (result.state !== "public") notFound();
+  return <SharedPlanView plan={result.plan} />;
 }

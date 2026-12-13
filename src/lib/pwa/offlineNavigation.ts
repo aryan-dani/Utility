@@ -22,12 +22,14 @@ export function decideOfflineNavigation(input: {
  */
 export function shouldBypassCampusNavigation(pathname: string): boolean {
   if (pathname.startsWith("/__/auth")) return true;
+  if (pathname.startsWith("/planner/shared/") || pathname.startsWith("/api/")) return true;
   if (pathname === "/login" || pathname === "/signup") return true;
   return false;
 }
 
 /** HTML routes to warm once per service worker so they open offline. */
 export const OFFLINE_WARM_PATHS = [
+  "/notes",
   "/planner",
   "/timer",
   "/gpa",
@@ -36,7 +38,7 @@ export const OFFLINE_WARM_PATHS = [
   "/visualize",
 ] as const;
 
-export const OFFLINE_WARM_STORAGE_PREFIX = "utility-offline-warm:";
+export const OFFLINE_WARM_STORAGE_PREFIX = "utility-offline-warm:v2:";
 
 export function offlineWarmStorageKey(scriptUrl: string): string {
   return `${OFFLINE_WARM_STORAGE_PREFIX}${scriptUrl}`;

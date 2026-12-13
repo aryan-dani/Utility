@@ -10,12 +10,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Download } from "lucide-react";
 import {
   driveIdFromDownloadUrl,
   matchCachedDriveFile,
-  storeOpenedDriveFile,
+  removeOfflinePdf,
+  savePdfOffline,
 } from "@/lib/driveFileCache";
+import { createPdfRangeLoader } from "@/lib/resources/pdfRange";
 import { pageAtScrollTop } from "@/lib/pdfPageLayout";
 import { preferredPdfRangeUrls } from "@/lib/resources/pdfSource";
 import { setReadingProgress } from "@/lib/readingProgress";
@@ -38,14 +40,14 @@ interface PdfPreviewProps {
   fallbackUrl: string;
   resourceId?: string;
   sourceUrl?: string | null;
-  /** Direct Drive download. Tried before the files hosts. */
+  /** Drive identifier for matching existing offline copies. */
   driveUrl?: string | null;
   /** Known file size. Lets pdf.js range-read without a full download. */
   byteLength?: number | null;
+  contentVersion?: string | null;
   /** 1-based page to restore once the document opens. */
   initialPage?: number | null;
   onReady?: () => void;
-  onFail?: () => void;
 }
 
 type FindHit = { page: number; snippet: string; occurrence: number };
@@ -80,7 +82,7 @@ async function getPdfjs(): Promise<PdfModule> {
   return cachedPdfjsModule;
 }
 
-async function probeContentLength(urls: string[]): Promise<number | null> {
+async function probeContentLength(urls: string[], signal: AbortSignal): Promise<number | null> {
   try {
     return await Promise.any(
       urls.map(async (url) => {
@@ -89,6 +91,7 @@ async function probeContentLength(urls: string[]): Promise<number | null> {
           mode: "cors",
           credentials: "omit",
           cache: "force-cache",
+          signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
         });
         if (!res.ok) throw new Error(String(res.status));
         const length = Number(res.headers.get("content-length"));
@@ -99,75 +102,6 @@ async function probeContentLength(urls: string[]): Promise<number | null> {
   } catch {
     return null;
   }
-}
-
-/**
- * Fetch only the ranges pdf.js asks for. Tries urls in order and stays on
- * the first host that returns the requested slice.
- */
-function openRangedPdf(mod: PdfModule, urls: string[], length: number) {
-  let hostIndex = 0;
-  let servedUrl = "";
-  let anyServed = false;
-  const transport = new mod.PDFDataRangeTransport(length, null);
-  let task: ReturnType<PdfModule["getDocument"]> | null = null;
-  const giveUp = () => {
-    if (anyServed) return;
-    void task?.destroy().catch(() => {});
-  };
-  const pull = (begin: number, end: number, index: number, retriesLeft = 1) => {
-    const url = urls[index];
-    if (!url) {
-      if (retriesLeft > 0) pull(begin, end, 0, retriesLeft - 1);
-      else giveUp();
-      return;
-    }
-    const expected = end - begin;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25000);
-    void fetch(url, {
-      headers: { Range: `bytes=${begin}-${end - 1}` },
-      mode: "cors",
-      credentials: "omit",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const got = Number(res.headers.get("content-length"));
-        const ranged = res.status === 206 || (res.ok && got === expected);
-        if (!ranged) {
-          await res.body?.cancel();
-          throw new Error(String(res.status));
-        }
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        if (bytes.byteLength === 0) throw new Error("empty");
-        clearTimeout(timer);
-        hostIndex = index;
-        servedUrl = url;
-        anyServed = true;
-        transport.onDataRange(begin, bytes);
-      })
-      .catch(() => {
-        clearTimeout(timer);
-        if (index < urls.length - 1) pull(begin, end, index + 1, retriesLeft);
-        else if (retriesLeft > 0) pull(begin, end, 0, retriesLeft - 1);
-        else giveUp();
-      });
-  };
-  transport.requestDataRange = (begin, end) => {
-    pull(begin, end, hostIndex);
-  };
-  task = mod.getDocument({
-    range: transport,
-    length,
-    disableAutoFetch: true,
-    disableStream: true,
-    rangeChunkSize: 65536,
-  });
-  return {
-    servedUrl: () => servedUrl,
-    task,
-  };
 }
 
 function visibleWindow(center: number, pageCount: number): Set<number> {
@@ -189,9 +123,9 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       sourceUrl,
       driveUrl = null,
       byteLength = null,
+      contentVersion = null,
       initialPage = null,
       onReady,
-      onFail,
     },
     ref,
   ) {
@@ -200,7 +134,6 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const genRef = useRef(0);
     const docRef = useRef<PdfDocument | null>(null);
     const onReadyRef = useRef(onReady);
-    const onFailRef = useRef(onFail);
     /** While set, scroll is locked to this page index through height settle. */
     const anchorPageRef = useRef<number | null>(null);
     const anchorGenRef = useRef(0);
@@ -213,8 +146,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
 
     useEffect(() => {
       onReadyRef.current = onReady;
-      onFailRef.current = onFail;
-    }, [onReady, onFail]);
+    }, [onReady]);
 
     const [pdfjs, setPdfjs] = useState<PdfModule | null>(cachedPdfjsModule);
     const [pdf, setPdf] = useState<PdfDocument | null>(null);
@@ -226,6 +158,9 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const [textReady, setTextReady] = useState(false);
     const [heights, setHeights] = useState<Record<number, number>>({});
     const [visible, setVisible] = useState<Set<number>>(() => new Set([1, 2, 3, 4]));
+    const [retry, setRetry] = useState(0);
+    const [offlineStatus, setOfflineStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+    const downloadControllerRef = useRef<AbortController | null>(null);
     const [findOpen, setFindOpen] = useState(false);
     const [findQuery, setFindQuery] = useState("");
     const [hitIndex, setHitIndex] = useState(0);
@@ -369,6 +304,15 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     useEffect(() => {
       const gen = ++genRef.current;
       let cancelled = false;
+      const controller = new AbortController();
+      let task: ReturnType<PdfModule["getDocument"]> | undefined;
+      let rangeLoader: ReturnType<typeof createPdfRangeLoader> | undefined;
+      const fail = () => {
+        if (cancelled || gen !== genRef.current) return;
+        setPdf(null);
+        setFailed(true);
+        setLoading(false);
+      };
       anchorPageRef.current = null;
       suppressProgressRef.current = false;
 
@@ -376,6 +320,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         if (cancelled) return;
         setLoading(true);
         setFailed(false);
+        setOfflineStatus("idle");
         setTextReady(false);
         setPdf(null);
         setPageCount(0);
@@ -390,50 +335,43 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       (async () => {
         try {
           const mod = await getPdfjs();
-          let doc: PdfDocument | null = null;
-          let servedUrl = "";
+          if (cancelled) return;
           const cacheId = driveIdFromDownloadUrl(driveUrl || "") || driveId;
-          if (cacheId) {
-            const cached = await matchCachedDriveFile(cacheId);
-            const complete =
-              !!cached &&
-              cached.size > 0 &&
-              (!byteLength || cached.size === byteLength);
-            if (complete && cached) {
-              const data = await cached.arrayBuffer();
-              if (cancelled || gen !== genRef.current) return;
-              doc = await mod.getDocument({ data }).promise;
-            }
-          }
-          if (!doc) {
-            const urls = preferredPdfRangeUrls({
-              driveUrl,
-              filesUrl: sourceUrl,
+          const cached = await matchCachedDriveFile(cacheId, contentVersion).catch(() => null);
+          if (cancelled) return;
+          const complete = cached && cached.size > 0 && (!byteLength || cached.size === byteLength);
+          if (complete) {
+            const data = await cached.arrayBuffer();
+            if (cancelled) return;
+            task = mod.getDocument({ data });
+            setOfflineStatus("saved");
+          } else {
+            const urls = preferredPdfRangeUrls({ filesUrl: sourceUrl });
+            const length = byteLength || (await probeContentLength(urls, controller.signal));
+            if (cancelled) return;
+            if (!length || urls.length === 0) throw new Error("Missing PDF source");
+            const transport = new mod.PDFDataRangeTransport(length, null);
+            rangeLoader = createPdfRangeLoader({
+              urls,
+              length,
+              onData: (begin, bytes) => transport.onDataRange(begin, bytes),
+              onFailure: () => {
+                fail();
+                void task?.destroy().catch(() => {});
+              },
             });
-            if (urls.length > 0) {
-              const length =
-                byteLength && byteLength > 0
-                  ? byteLength
-                  : await probeContentLength(urls);
-              if (length) {
-                try {
-                  const opened = openRangedPdf(mod, urls, length);
-                  doc = await opened.task.promise;
-                  servedUrl = opened.servedUrl();
-                } catch {
-                  doc = null;
-                }
-              }
-            }
+            transport.requestDataRange = rangeLoader.request;
+            transport.abort = rangeLoader.abort;
+            task = mod.getDocument({
+              range: transport,
+              length,
+              disableAutoFetch: true,
+              disableStream: true,
+              rangeChunkSize: 128 * 1024,
+            });
           }
-          if (!doc) throw new Error("not cached");
-          if (cacheId && servedUrl) {
-            void storeOpenedDriveFile(cacheId, servedUrl, byteLength).catch(() => {});
-          }
-          if (cancelled || gen !== genRef.current) {
-            void doc.destroy().catch(() => {});
-            return;
-          }
+          const doc = await task.promise;
+          if (cancelled || gen !== genRef.current) return;
           docRef.current = doc;
           setPdfjs(mod);
           setPdf(doc);
@@ -460,53 +398,63 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
             });
           }
 
-          // Extract text incrementally in small yielded chunks so first-page interaction stays smooth.
-          const texts: string[] = [];
-          const BATCH = 4;
-          for (let i = 1; i <= doc.numPages; i += BATCH) {
-            if (cancelled || gen !== genRef.current) return;
-            const end = Math.min(doc.numPages, i + BATCH - 1);
-            await Promise.all(
-              Array.from({ length: end - i + 1 }, async (_, offset) => {
-                const pageNum = i + offset;
-                const p = await doc.getPage(pageNum);
-                const tc = await p.getTextContent();
-                texts[pageNum] = tc.items
-                  .map((item) => ("str" in item ? item.str : ""))
-                  .join(" ");
-              }),
-            );
-            if (cancelled || gen !== genRef.current) return;
-            // Flush snapshots periodically so Cmd+F returns hits as indexing finishes.
-            if (i === 1 || end === doc.numPages || end % 20 === 0) {
-              setPageTexts(texts.slice());
-            }
-            await new Promise((r) => setTimeout(r, 0));
-          }
-          if (cancelled || gen !== genRef.current) return;
-          setTextReady(true);
         } catch {
-          if (cancelled) return;
-          if (gen === genRef.current) {
-            setFailed(true);
-            setLoading(false);
-            onFailRef.current?.();
-          }
+          fail();
         }
       })();
 
       return () => {
         cancelled = true;
+        controller.abort();
+        rangeLoader?.abort();
+        downloadControllerRef.current?.abort();
         if (anchorClearTimerRef.current != null) {
           window.clearTimeout(anchorClearTimerRef.current);
           anchorClearTimerRef.current = null;
         }
-        if (docRef.current) {
-          void docRef.current.destroy().catch(() => {});
-          docRef.current = null;
-        }
+        docRef.current = null;
+        void task?.destroy().catch(() => {});
       };
-    }, [driveId, ext, sourceUrl, driveUrl, byteLength, initialPage]);
+    }, [driveId, ext, sourceUrl, driveUrl, byteLength, initialPage, contentVersion, retry]);
+
+    // Reading only fetches visible pages. Index the whole document when Find is used.
+    useEffect(() => {
+      if (!findOpen || !pdf || textReady) return;
+      let cancelled = false;
+      const texts: string[] = [];
+      void (async () => {
+        for (let n = 1; n <= pdf.numPages && !cancelled; n++) {
+          const page = await pdf.getPage(n);
+          const content = await page.getTextContent();
+          if (cancelled) return;
+          texts[n] = content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
+          if (n === 1 || n % 10 === 0 || n === pdf.numPages) setPageTexts(texts.slice());
+        }
+        if (!cancelled) setTextReady(true);
+      })().catch(() => {
+        if (!cancelled) setTextReady(true);
+      });
+      return () => { cancelled = true; };
+    }, [findOpen, pdf, textReady]);
+
+    async function saveOffline() {
+      if (!sourceUrl || downloadControllerRef.current) return;
+      const controller = new AbortController();
+      downloadControllerRef.current = controller;
+      setOfflineStatus("saving");
+      try {
+        await savePdfOffline(driveId, sourceUrl, {
+          version: contentVersion,
+          expectedBytes: byteLength,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setOfflineStatus("saved");
+      } catch {
+        if (!controller.signal.aborted) setOfflineStatus("failed");
+      } finally {
+        if (downloadControllerRef.current === controller) downloadControllerRef.current = null;
+      }
+    }
 
     const onHeight = useCallback(
       (pageNum: number, height: number) => {
@@ -737,6 +685,41 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           onOpenFind={openFindBar}
         />
 
+        {sourceUrl && (
+          <div className="flex items-center gap-3 border-b border-border px-3 py-1 text-xs">
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center gap-2 text-foreground"
+              disabled={offlineStatus === "saved"}
+              onClick={() => {
+                if (offlineStatus === "saving") {
+                  downloadControllerRef.current?.abort();
+                  setOfflineStatus("idle");
+                } else {
+                  void saveOffline();
+                }
+              }}
+            >
+              <Download aria-hidden="true" className="h-4 w-4" />
+              {offlineStatus === "saving" ? "Cancel download" : offlineStatus === "saved" ? "Available offline" : "Save offline"}
+            </button>
+            {offlineStatus === "saved" && (
+              <button
+                type="button"
+                className="min-h-11 text-muted underline underline-offset-2"
+                onClick={() => {
+                  void removeOfflinePdf(driveId, contentVersion)
+                    .then(() => setOfflineStatus("idle"))
+                    .catch(() => setOfflineStatus("failed"));
+                }}
+              >
+                Remove offline copy
+              </button>
+            )}
+            {offlineStatus === "failed" && <span role="status">Couldn’t update the offline copy. Check your connection or device storage.</span>}
+          </div>
+        )}
+
         {findOpen && (
           <PdfFindBar
             inputRef={findInputRef}
@@ -760,7 +743,10 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
 
           {failed && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-muted">
-              <p className="text-sm">Could not render this PDF in-app.</p>
+              <p role="status" className="text-sm">Could not load this PDF.</p>
+              <button type="button" className="min-h-11 px-3 underline" onClick={() => setRetry((value) => value + 1)}>
+                Try again
+              </button>
               <a
                 href={fallbackUrl}
                 target="_blank"

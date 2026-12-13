@@ -49,4 +49,20 @@ describe("homeOrVercelJson", () => {
       expect(authFetchMock).not.toHaveBeenCalled();
     }
   });
+
+  it("never sends an unconfirmed write to Firestore", async () => {
+    for (const response of [null, Response.json({ error: "No confirmation" }, { status: 503 })]) {
+      utilityFetchMock.mockResolvedValueOnce(response);
+      const result = await homeOrVercelJson("/api/planner", { method: "POST", body: { title: "Draft" } });
+      expect(result.status).toBe(503);
+    }
+    expect(authFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("retains the legacy path for a record Kuro confirms is missing", async () => {
+    utilityFetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    authFetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const result = await homeOrVercelJson("/api/planner", { method: "POST", body: { planId: "legacy" } });
+    expect(result.status).toBe(204);
+  });
 });

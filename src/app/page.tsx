@@ -54,9 +54,12 @@ export default async function Home() {
           <Link href="/visualize" className="text-foreground underline-offset-2 hover:underline">
             algorithm visualizer
           </Link>
-          , plus a signed-in vault and Ask AI for AIDS, CSE, and ECE.
+          , plus a public resource vault and a source-based AI tutor for AIDS, CSE, and ECE.
         </p>
         <div className="flex flex-col items-center gap-3">
+          <Link href="/resources" className="inline-flex min-h-11 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background">
+            Browse course material
+          </Link>
           <AuthButtons />
           <HomeExamCountdown />
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -36,6 +36,7 @@ export function Modal({
   className,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   const motionSafe = useMotionSafe();
 
   useFocusTrapDialog({
@@ -50,12 +51,11 @@ export function Modal({
       {open && (
         <div
           className="fixed inset-0 z-modal flex items-center justify-center p-4 sm:p-6"
-          role="dialog"
-          aria-modal="true"
         >
           <m.button
             type="button"
-            aria-label="Close dialog"
+            aria-hidden="true"
+            tabIndex={-1}
             {...motionSafe.fade}
             transition={{ duration: motionSafe.duration }}
             onClick={onClose}
@@ -64,6 +64,10 @@ export function Modal({
 
           <m.div
             ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
+            aria-label={title ? undefined : "Dialog"}
             {...motionSafe.pop}
             transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
             className={cn(
@@ -76,7 +80,7 @@ export function Modal({
             {(title || showClose) && (
               <div className="flex items-center justify-between gap-3 border-b border-border px-4 sm:px-5 py-3 shrink-0">
                 {title ? (
-                  <h2 className="text-sm font-semibold text-foreground truncate">
+                  <h2 id={titleId} className="text-sm font-semibold text-foreground truncate">
                     {title}
                   </h2>
                 ) : (

@@ -4,6 +4,7 @@
  */
 
 import { authFetch } from "@/lib/authFetch";
+import { legacyPlannerEnabled } from "@/lib/legacyWorkspace";
 import { utilityFetch } from "@/lib/utilityServer";
 import type { RAGSearchResult } from "@/lib/ragSearch";
 
@@ -48,6 +49,7 @@ export async function homeOrVercelSearch(params: {
 
   const home = await utilityFetch(`/v1/search?${qs.toString()}`, {
     timeoutMs: 15_000,
+    signal: params.signal,
   });
   if (home?.ok) {
     const data = (await home.json()) as {
@@ -188,7 +190,7 @@ export async function homeOrVercelSummarize(
 ): Promise<{ summary?: string; error?: string; ok: boolean }> {
   const home = await utilityFetch(
     `/v1/resources/${encodeURIComponent(resourceId)}/summarize`,
-    { timeoutMs: 60_000 },
+    { timeoutMs: 60_000, signal },
   );
   if (home) {
     const data = (await home.json()) as { summary?: string; error?: string };
@@ -238,32 +240,37 @@ export function homePayloadIsEmpty(path: string, data: unknown): boolean {
  */
 export async function homeOrVercelJson(
   vercelPath: string,
-  init: { method?: string; body?: unknown; timeoutMs?: number } = {},
+  init: { method?: string; body?: unknown; timeoutMs?: number; signal?: AbortSignal; expectedUid?: string } = {},
 ): Promise<Response> {
-  const method = init.method || (init.body !== undefined ? "POST" : "GET");
+  const method = (init.method || (init.body !== undefined ? "POST" : "GET")).toUpperCase();
   const homePath = vercelPath.replace(/^\/api/, "/v1");
   const home = await utilityFetch(homePath, {
     method,
     body: init.body,
     timeoutMs: init.timeoutMs ?? 20_000,
+    signal: init.signal,
+    expectedUid: init.expectedUid,
   });
-  if (home && (home.ok || home.status === 400 || home.status === 401 || home.status === 403 || home.status === 413 || home.status === 429)) {
-    if (home.ok && method === "GET") {
-      const data = await home.clone().json().catch(() => null);
-      if (!homePayloadIsEmpty(homePath.split("?")[0] || homePath, data)) return home;
-    } else if (
-      home.ok ||
-      home.status === 400 ||
-      home.status === 401 ||
-      home.status === 403 ||
-      home.status === 413 ||
-      home.status === 429
-    ) {
-      return home;
-    }
+  const write = method !== "GET" && method !== "HEAD";
+  if (!legacyPlannerEnabled && /^\/v1\/planner(?:[/?]|$)/.test(homePath)) {
+    return home ?? Response.json({ error: "Planner is unavailable. Try again when connected." }, { status: 503 });
+  }
+  // A 404 means Kuro did not find the requested record. Preserve the legacy
+  // path until the data is reconciled. A timeout or server error is ambiguous.
+  if (write && home?.status !== 404) {
+    return home ?? Response.json({ error: "The server is unavailable. Try again when connected." }, { status: 503 });
+  }
+  if (home?.ok && method === "GET") {
+    // Read-only compatibility until each existing collection is reconciled.
+    const data = await home.clone().json().catch(() => null);
+    if (!homePayloadIsEmpty(homePath.split("?")[0] || homePath, data)) return home;
+  } else if (home && (home.ok || [400, 401, 403, 413, 429].includes(home.status))) {
+    return home;
   }
   return authFetch(vercelPath, {
     method,
+    signal: init.signal,
+    expectedUid: init.expectedUid,
     headers: init.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
@@ -280,7 +287,7 @@ export async function qaFetch(vercelPath: string, init?: RequestInit): Promise<R
       body = undefined;
     }
   }
-  return homeOrVercelJson(vercelPath, { method, body });
+  return homeOrVercelJson(vercelPath, { method, body, signal: init?.signal ?? undefined });
 }
 
 /** Heatmap counts: home logs → date→count, else Vercel /api/activity. */

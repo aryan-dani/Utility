@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogCoverageCounts } from "./catalogSync.js";
+import { catalogCoverageCounts, catalogRevision } from "./catalogSync.js";
 import type { SubjectRow } from "./catalogBuild.js";
 
 describe("catalogCoverageCounts", () => {
@@ -38,5 +38,16 @@ describe("catalogCoverageCounts", () => {
       branchCount: 0,
       semesterCount: 0,
     });
+  });
+});
+
+describe("catalogRevision", () => {
+  it("is independent of scope order and detects changed or removed scopes", () => {
+    const first = { id: "AIDS", contentHash: "first" };
+    const second = { id: "ECE", contentHash: "second" };
+    const initial = catalogRevision([first, second]);
+    expect(catalogRevision([second, first])).toBe(initial);
+    expect(catalogRevision([first, { ...second, contentHash: "new" }])).not.toBe(initial);
+    expect(catalogRevision([first])).not.toBe(initial);
   });
 });

@@ -15,9 +15,11 @@
     "start:worker": "node dist/worker/index.js",
     "start:scheduler": "node dist/scheduler/index.js",
     "migrate": "tsx src/db/migrate.ts",
+    "reconcile:firestore": "tsx src/migrate/firestore-reconcile.ts",
     "lint": "tsc -p tsconfig.json --noEmit",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:integration": "node --test integration/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^5.0.148",

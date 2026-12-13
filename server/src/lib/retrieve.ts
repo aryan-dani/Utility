@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import { getPool } from "../db/client.js";
 import { embedQuery } from "./embed.js";
 import {
@@ -25,6 +24,8 @@ export type RetrieveParams = {
   branch?: string;
   semester?: number;
   resourceId?: string;
+  resourceIds?: readonly string[];
+  lexicalOnly?: boolean;
 };
 
 function rrfMerge(
@@ -45,7 +46,7 @@ export async function retrieve(
 ): Promise<{ sources: RetrievalSource[]; context: string }> {
   const pool = getPool();
   const q = params.query.trim();
-  if (!q) return { sources: [], context: "" };
+  if (!q || params.resourceIds?.length === 0) return { sources: [], context: "" };
 
   const scopeParts: string[] = [];
   const scopeVals: unknown[] = [];
@@ -66,6 +67,10 @@ export async function retrieve(
       scopeParts.push(`c.semester = $${i++}`);
       scopeVals.push(params.semester);
     }
+  }
+  if (params.resourceIds) {
+    scopeParts.push(`c.resource_id = ANY($${i++}::text[])`);
+    scopeVals.push(params.resourceIds);
   }
   const whereScope = scopeParts.length
     ? `AND ${scopeParts.join(" AND ")}`
@@ -88,7 +93,7 @@ export async function retrieve(
   // Fetch FTS candidates and query embedding in parallel — zero dependency between them.
   const [lexRes, embedding] = await Promise.all([
     pool.query(lexSql, lexVals),
-    embedQuery(q),
+    params.lexicalOnly ? null : embedQuery(q).catch(() => null),
   ]);
 
   // Vector
@@ -115,8 +120,12 @@ export async function retrieve(
       LIMIT ${VECTOR_CANDIDATE_LIMIT}
     `;
     const vecVals = [vecLiteral, ...scopeVals];
-    const vecRes = await pool.query(vecSql, vecVals);
-    vecRows = vecRes.rows;
+    try {
+      const vecRes = await pool.query(vecSql, vecVals);
+      vecRows = vecRes.rows;
+    } catch {
+      console.warn("Vector retrieval unavailable; using full-text search");
+    }
   }
 
   const lexList = lexRes.rows.map(
@@ -172,6 +181,3 @@ export async function retrieve(
 
   return { sources, context };
 }
-
-/** Keep unused drizzle sql import from being tree-shaken oddly in some builds. */
-void sql;

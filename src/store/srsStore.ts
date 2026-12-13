@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { auth } from '@/lib/firebase/auth';
-import { db } from '@/lib/firebase/db';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
 import { logActivity } from '@/lib/activity';
 import { localDateKey } from '@/lib/dateLocal';
 import { applyGrade, type GradeChoice } from '@/lib/srs/scheduling';
 import { generateId } from '@/lib/id';
+import { legacySrsEnabled } from '@/lib/legacyWorkspace';
 
 export interface Flashcard {
   id: string;
@@ -28,9 +28,13 @@ interface SRSState {
   decks: Deck[];
   cards: Flashcard[];
   initialized: boolean;
+  accountId: string | null;
   syncing: boolean;
+  syncConflict: boolean;
 
   initStore: () => void;
+  hasLegacyCards: () => boolean;
+  importLegacyCards: () => boolean;
   createDeck: (name: string) => Deck;
   deleteDeck: (deckId: string) => void;
   addCard: (deckId: string, question: string, answer: string) => void;
@@ -39,7 +43,7 @@ interface SRSState {
   gradeCard: (cardId: string, grade: boolean | GradeChoice) => void;
   toggleStarCard: (cardId: string) => void;
   syncToCloud: () => Promise<void>;
-  pullFromCloud: () => Promise<void>;
+  pullFromCloud: (replaceLocal?: boolean) => Promise<void>;
 }
 
 const DECKS_KEY = 'utility_srs_decks';
@@ -47,29 +51,38 @@ const CARDS_KEY = 'utility_srs_cards';
 const META_KEY = 'utility_srs_meta';
 const SYNC_DEBOUNCE_MS = 5_000;
 
-type SRSMeta = { updated_at: string };
+type SRSMeta = { updated_at: string; pending?: boolean; server_updated_at?: string | null };
 
-let cloudHydrating = false;
+let cloudHydratingFor: string | null = null;
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let pagehideRegistered = false;
+const cloudWriting = new Set<string>();
+let snapshotServerRevision: string | null | undefined;
 
-function readLocalMeta(): SRSMeta | null {
+function storageKey(key: string, uid: string | null): string {
+  return `${key}:v2:${uid ? `user:${encodeURIComponent(uid)}` : "guest"}`;
+}
+
+function readLocal<T>(key: string): T | null {
   if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem(META_KEY);
-  if (!raw) return null;
   try {
-    return JSON.parse(raw) as SRSMeta;
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) as T : null;
   } catch {
     return null;
   }
 }
 
-function writeLocalMeta(updatedAt: string) {
-  localStorage.setItem(META_KEY, JSON.stringify({ updated_at: updatedAt }));
+function readLocalMeta(uid: string): SRSMeta | null {
+  return readLocal<SRSMeta>(storageKey(META_KEY, uid));
 }
 
-function touchLocalMeta() {
-  writeLocalMeta(new Date().toISOString());
+function writeLocalMeta(updatedAt: string, uid: string | null, pending = false, serverUpdatedAt?: string | null) {
+  localStorage.setItem(storageKey(META_KEY, uid), JSON.stringify({ updated_at: updatedAt, pending, server_updated_at: serverUpdatedAt }));
+}
+
+function touchLocalMeta(uid: string | null) {
+  writeLocalMeta(new Date().toISOString(), uid, true, uid ? snapshotServerRevision : undefined);
 }
 
 function getTodayString() {
@@ -78,16 +91,18 @@ function getTodayString() {
 
 async function writeSrsToCloud(): Promise<void> {
   const user = auth.currentUser;
-  if (!user || cloudHydrating) return;
-
   const state = useSRSStore.getState();
+  if (!user || state.accountId !== user.uid || cloudHydratingFor === user.uid || cloudWriting.has(user.uid) ||
+      state.syncConflict || navigator.onLine === false) return;
+  const base = readLocalMeta(user.uid);
+  if (!base?.pending || snapshotServerRevision === undefined || base.server_updated_at !== snapshotServerRevision) return;
+  cloudWriting.add(user.uid);
   useSRSStore.setState({ syncing: true });
   try {
-    const updatedAt = new Date().toISOString();
     const payload = {
       decks: state.decks,
       cards: state.cards,
-      updated_at: updatedAt,
+      baseUpdatedAt: snapshotServerRevision,
     };
 
     const { utilityFetch } = await import('@/lib/utilityServer');
@@ -95,20 +110,27 @@ async function writeSrsToCloud(): Promise<void> {
       method: 'PUT',
       body: payload,
       timeoutMs: 20_000,
+      expectedUid: user.uid,
     });
-    if (!home?.ok) {
-      const docRef = doc(db, 'srs_data', user.uid);
-      await setDoc(docRef, {
-        user_id: user.uid,
-        data: payload,
-        updated_at: updatedAt,
-      }, { merge: true });
+    if (auth.currentUser !== user) return;
+    if (home?.status === 409) {
+      useSRSStore.setState({ syncConflict: true });
+      return;
     }
-    writeLocalMeta(updatedAt);
+    if (!home?.ok) return;
+    const saved = await home.json() as { updated_at?: string };
+    if (!saved.updated_at || !Number.isFinite(Date.parse(saved.updated_at)) || auth.currentUser !== user) return;
+    const latest = useSRSStore.getState();
+    const edited = latest.cards !== state.cards || latest.decks !== state.decks;
+    snapshotServerRevision = saved.updated_at;
+    writeLocalMeta(edited ? (readLocalMeta(user.uid)?.updated_at ?? saved.updated_at) : saved.updated_at,
+      user.uid, edited, saved.updated_at);
+    if (edited) scheduleSyncToCloud();
   } catch (e) {
-    console.error('Firebase SRS sync error:', e);
+    console.error('SRS sync error:', e);
   } finally {
-    useSRSStore.setState({ syncing: false });
+    cloudWriting.delete(user.uid);
+    if (useSRSStore.getState().accountId === user.uid) useSRSStore.setState({ syncing: false });
   }
 }
 
@@ -132,8 +154,21 @@ export async function flushSyncToCloud(): Promise<void> {
 function ensurePagehideFlush() {
   if (typeof window === 'undefined' || pagehideRegistered) return;
   pagehideRegistered = true;
+  onAuthStateChanged(auth, (user) => {
+    if ((user?.uid ?? null) === useSRSStore.getState().accountId) return;
+    if (syncTimer !== null) clearTimeout(syncTimer);
+    syncTimer = null;
+    useSRSStore.getState().initStore();
+  });
   window.addEventListener('pagehide', () => {
     void flushSyncToCloud();
+  });
+  window.addEventListener('online', () => {
+    void useSRSStore.getState().pullFromCloud();
+  });
+  window.addEventListener('focus', () => {
+    const uid = auth.currentUser?.uid;
+    if (uid && readLocalMeta(uid)?.pending) void useSRSStore.getState().pullFromCloud();
   });
 }
 
@@ -141,38 +176,60 @@ export const useSRSStore = create<SRSState>((set, get) => ({
   decks: [],
   cards: [],
   initialized: false,
+  accountId: null,
   syncing: false,
+  syncConflict: false,
 
   initStore: () => {
-    if (get().initialized) return;
-
-    const savedDecks = localStorage.getItem(DECKS_KEY);
-    const savedCards = localStorage.getItem(CARDS_KEY);
-
-    let decks: Deck[] = [];
-    let cards: Flashcard[] = [];
-
-    if (savedDecks) {
-      try {
-        decks = JSON.parse(savedDecks);
-      } catch (e) {
-        console.error('Failed to parse SRS decks', e);
-      }
-    }
-    if (savedCards) {
-      try {
-        cards = JSON.parse(savedCards);
-      } catch (e) {
-        console.error('Failed to parse SRS cards', e);
-      }
-    }
-
-    set({ decks, cards, initialized: true });
+    const uid = auth.currentUser?.uid ?? null;
+    if (get().initialized && get().accountId === uid) return;
+    const decks = readLocal<Deck[]>(storageKey(DECKS_KEY, uid));
+    const cards = readLocal<Flashcard[]>(storageKey(CARDS_KEY, uid));
+    snapshotServerRevision = uid ? readLocalMeta(uid)?.server_updated_at : undefined;
+    set({
+      decks: Array.isArray(decks) ? decks : [],
+      cards: Array.isArray(cards) ? cards : [],
+      initialized: true,
+      accountId: uid,
+      syncing: false,
+      syncConflict: false,
+    });
     ensurePagehideFlush();
     get().pullFromCloud().catch(console.error);
   },
 
+  hasLegacyCards: () => {
+    const decks = readLocal<Deck[]>(DECKS_KEY);
+    return Array.isArray(decks) && decks.length > 0 && !readLocal<boolean>("utility_srs_legacy_imported");
+  },
+
+  importLegacyCards: () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || get().accountId !== uid || get().syncing || !get().hasLegacyCards()) return false;
+    const legacyDecks = readLocal<Deck[]>(DECKS_KEY) ?? [];
+    const legacyCards = readLocal<Flashcard[]>(CARDS_KEY);
+    const deckIds = new Set(get().decks.map((deck) => deck.id));
+    const cardIds = new Set(get().cards.map((card) => card.id));
+    const decks = [...get().decks, ...legacyDecks.filter((deck) => deck?.id && !deckIds.has(deck.id))];
+    const validDecks = new Set(decks.map((deck) => deck.id));
+    const cards = [...get().cards, ...(Array.isArray(legacyCards)
+      ? legacyCards.filter((card) => card?.id && validDecks.has(card.deckId) && !cardIds.has(card.id))
+      : [])];
+    try {
+      localStorage.setItem(storageKey(DECKS_KEY, uid), JSON.stringify(decks));
+      localStorage.setItem(storageKey(CARDS_KEY, uid), JSON.stringify(cards));
+      touchLocalMeta(uid);
+      localStorage.setItem("utility_srs_legacy_imported", "true");
+    } catch {
+      return false;
+    }
+    set({ decks, cards });
+    void get().syncToCloud();
+    return true;
+  },
+
   createDeck: (name) => {
+    get().initStore();
     const newDeck: Deck = {
       id: generateId(),
       name,
@@ -181,23 +238,25 @@ export const useSRSStore = create<SRSState>((set, get) => ({
 
     const nextDecks = [...get().decks, newDeck];
     set({ decks: nextDecks });
-    localStorage.setItem(DECKS_KEY, JSON.stringify(nextDecks));
-    touchLocalMeta();
+    localStorage.setItem(storageKey(DECKS_KEY, get().accountId), JSON.stringify(nextDecks));
+    touchLocalMeta(get().accountId);
     get().syncToCloud().catch(console.error);
     return newDeck;
   },
 
   deleteDeck: (deckId) => {
+    get().initStore();
     const nextDecks = get().decks.filter((d) => d.id !== deckId);
     const nextCards = get().cards.filter((c) => c.deckId !== deckId);
     set({ decks: nextDecks, cards: nextCards });
-    localStorage.setItem(DECKS_KEY, JSON.stringify(nextDecks));
-    localStorage.setItem(CARDS_KEY, JSON.stringify(nextCards));
-    touchLocalMeta();
+    localStorage.setItem(storageKey(DECKS_KEY, get().accountId), JSON.stringify(nextDecks));
+    localStorage.setItem(storageKey(CARDS_KEY, get().accountId), JSON.stringify(nextCards));
+    touchLocalMeta(get().accountId);
     get().syncToCloud().catch(console.error);
   },
 
   addCard: (deckId, question, answer) => {
+    get().initStore();
     const newCard: Flashcard = {
       id: generateId(),
       deckId,
@@ -209,12 +268,13 @@ export const useSRSStore = create<SRSState>((set, get) => ({
 
     const nextCards = [...get().cards, newCard];
     set({ cards: nextCards });
-    localStorage.setItem(CARDS_KEY, JSON.stringify(nextCards));
-    touchLocalMeta();
+    localStorage.setItem(storageKey(CARDS_KEY, get().accountId), JSON.stringify(nextCards));
+    touchLocalMeta(get().accountId);
     get().syncToCloud().catch(console.error);
   },
 
   addMultipleCards: (deckId, items) => {
+    get().initStore();
     const newCards: Flashcard[] = items.map((item) => ({
       id: generateId(),
       deckId,
@@ -226,20 +286,22 @@ export const useSRSStore = create<SRSState>((set, get) => ({
 
     const nextCards = [...get().cards, ...newCards];
     set({ cards: nextCards });
-    localStorage.setItem(CARDS_KEY, JSON.stringify(nextCards));
-    touchLocalMeta();
+    localStorage.setItem(storageKey(CARDS_KEY, get().accountId), JSON.stringify(nextCards));
+    touchLocalMeta(get().accountId);
     get().syncToCloud().catch(console.error);
   },
 
   deleteCard: (cardId) => {
+    get().initStore();
     const nextCards = get().cards.filter((c) => c.id !== cardId);
     set({ cards: nextCards });
-    localStorage.setItem(CARDS_KEY, JSON.stringify(nextCards));
-    touchLocalMeta();
+    localStorage.setItem(storageKey(CARDS_KEY, get().accountId), JSON.stringify(nextCards));
+    touchLocalMeta(get().accountId);
     get().syncToCloud().catch(console.error);
   },
 
   gradeCard: (cardId, grade) => {
+    get().initStore();
     const today = getTodayString();
     const nextCards = get().cards.map((c) => {
       if (c.id === cardId) {
@@ -255,22 +317,23 @@ export const useSRSStore = create<SRSState>((set, get) => ({
     });
 
     set({ cards: nextCards });
-    localStorage.setItem(CARDS_KEY, JSON.stringify(nextCards));
+    localStorage.setItem(storageKey(CARDS_KEY, get().accountId), JSON.stringify(nextCards));
     
     // Log review activity to heatmap
     logActivity('srs_flashcard_reviewed', 1);
 
-    touchLocalMeta();
+    touchLocalMeta(get().accountId);
     get().syncToCloud().catch(console.error);
   },
 
   toggleStarCard: (cardId) => {
+    get().initStore();
     const nextCards = get().cards.map((c) =>
       c.id === cardId ? { ...c, starred: !c.starred } : c
     );
     set({ cards: nextCards });
-    localStorage.setItem(CARDS_KEY, JSON.stringify(nextCards));
-    touchLocalMeta();
+    localStorage.setItem(storageKey(CARDS_KEY, get().accountId), JSON.stringify(nextCards));
+    touchLocalMeta(get().accountId);
     get().syncToCloud().catch(console.error);
   },
 
@@ -278,65 +341,70 @@ export const useSRSStore = create<SRSState>((set, get) => ({
     scheduleSyncToCloud();
   },
 
-  pullFromCloud: async () => {
+  pullFromCloud: async (replaceLocal = false) => {
     const user = auth.currentUser;
-    if (!user) return;
+    if (!user || get().accountId !== user.uid || cloudHydratingFor === user.uid || cloudWriting.has(user.uid) || navigator.onLine === false) return;
 
     ensurePagehideFlush();
-    cloudHydrating = true;
+    const starting = get();
+    cloudHydratingFor = user.uid;
     set({ syncing: true });
     try {
       const { utilityFetch } = await import('@/lib/utilityServer');
-      const home = await utilityFetch('/v1/srs', { timeoutMs: 20_000 });
-      let cloudData: { decks?: Deck[]; cards?: Flashcard[]; updated_at?: string } | null = null;
-      if (home?.ok) {
-        const body = (await home.json()) as {
-          decks?: Deck[];
-          cards?: Flashcard[];
-          updated_at?: string | null;
-        };
-        if (body.updated_at) {
-          cloudData = { ...body, updated_at: body.updated_at };
-        }
-      }
-      if (!cloudData) {
+      const home = await utilityFetch('/v1/srs', { timeoutMs: 20_000, expectedUid: user.uid });
+      if (!home?.ok) return;
+      const canonical = await home.json() as { decks: Deck[]; cards: Flashcard[]; updated_at: string | null };
+      if (!Array.isArray(canonical.decks) || !Array.isArray(canonical.cards) ||
+          (canonical.updated_at !== null && (typeof canonical.updated_at !== 'string' || !Number.isFinite(Date.parse(canonical.updated_at))))) return;
+      let cloudData = canonical;
+      if (!canonical.updated_at && legacySrsEnabled) {
+        const [{ db }, { doc, getDoc }] = await Promise.all([
+          import('@/lib/firebase/db'),
+          import('firebase/firestore'),
+        ]);
         const docRef = doc(db, 'srs_data', user.uid);
         const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) cloudData = docSnap.data()?.data ?? null;
-      }
-
-      if (cloudData) {
-        const cloudDecks = cloudData.decks || [];
-        const cloudCards = cloudData.cards || [];
-        const cloudUpdated = cloudData.updated_at
-          ? new Date(cloudData.updated_at).getTime()
-          : 0;
-        const localMeta = readLocalMeta();
-        const localUpdated = localMeta?.updated_at
-          ? new Date(localMeta.updated_at).getTime()
-          : 0;
-
-        if (
-          cloudUpdated > localUpdated ||
-          (localUpdated === 0 && (cloudUpdated > 0 || cloudDecks.length > 0 || cloudCards.length > 0))
-        ) {
-          set({ decks: cloudDecks, cards: cloudCards });
-          localStorage.setItem(DECKS_KEY, JSON.stringify(cloudDecks));
-          localStorage.setItem(CARDS_KEY, JSON.stringify(cloudCards));
-          if (cloudData.updated_at) {
-            writeLocalMeta(cloudData.updated_at);
-          }
-        } else if (localUpdated > cloudUpdated) {
-          // Clear guard before push so syncToCloud / writeSrsToCloud can run.
-          cloudHydrating = false;
-          await flushSyncToCloud();
+        const legacy = docSnap.exists() ? docSnap.data()?.data : null;
+        if (legacy && Array.isArray(legacy.decks) && Array.isArray(legacy.cards) && (legacy.decks.length || legacy.cards.length)) {
+          cloudData = { decks: legacy.decks, cards: legacy.cards, updated_at: legacy.updated_at ?? null };
         }
       }
+
+      if (auth.currentUser !== user) return;
+      if (replaceLocal && (get().decks !== starting.decks || get().cards !== starting.cards)) return;
+      const localMeta = readLocalMeta(user.uid);
+      if (!replaceLocal && localMeta?.pending) {
+        if (snapshotServerRevision === undefined) {
+          if (cloudData.updated_at || cloudData.decks.length || cloudData.cards.length) {
+            set({ syncConflict: true });
+            return;
+          }
+          snapshotServerRevision = null;
+          writeLocalMeta(localMeta.updated_at, user.uid, true, null);
+        }
+        cloudHydratingFor = null;
+        await flushSyncToCloud();
+        return;
+      }
+      const hasRemoteState = cloudData.updated_at || cloudData.decks.length || cloudData.cards.length;
+      const hasLocalState = get().decks.length || get().cards.length;
+      if (!replaceLocal && !hasRemoteState && hasLocalState) {
+        snapshotServerRevision = null;
+        writeLocalMeta(localMeta?.updated_at ?? new Date().toISOString(), user.uid, true, null);
+        cloudHydratingFor = null;
+        await flushSyncToCloud();
+        return;
+      }
+      localStorage.setItem(storageKey(DECKS_KEY, user.uid), JSON.stringify(cloudData.decks));
+      localStorage.setItem(storageKey(CARDS_KEY, user.uid), JSON.stringify(cloudData.cards));
+      writeLocalMeta(cloudData.updated_at ?? new Date().toISOString(), user.uid, false, canonical.updated_at);
+      snapshotServerRevision = canonical.updated_at;
+      set({ decks: cloudData.decks, cards: cloudData.cards, syncConflict: false });
     } catch (e) {
-      console.error('Firebase SRS pull error:', e);
+      console.error('SRS pull error:', e);
     } finally {
-      cloudHydrating = false;
-      set({ syncing: false });
+      if (cloudHydratingFor === user.uid) cloudHydratingFor = null;
+      if (get().accountId === user.uid) set({ syncing: false });
     }
   },
 }));

@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
 import { z } from "zod";
+import { legacyPlannerEnabled } from "@/lib/legacyWorkspace";
 
 const PRIVATE_NO_STORE = { "Cache-Control": "private, no-store" };
 
@@ -17,6 +18,7 @@ const postSchema = z.object({
   is_public: z.boolean().optional(),
   data: z.record(z.string(), z.unknown()).optional(),
   planId: z.string().min(1).max(128).optional(),
+  baseUpdatedAt: z.iso.datetime().optional(),
 });
 
 function estimateJsonBytes(value: unknown): number {
@@ -29,6 +31,7 @@ function estimateJsonBytes(value: unknown): number {
 
 // ── GET: Pull Plan and Collaborators ──
 export async function GET(request: Request) {
+  if (!legacyPlannerEnabled) return NextResponse.json({ error: "Legacy Planner is retired" }, { status: 410, headers: PRIVATE_NO_STORE });
   try {
     const auth = await requireUser(request);
     if (isAuthFailure(auth)) return auth;
@@ -135,6 +138,7 @@ export async function GET(request: Request) {
 
 // ── POST: Push (Upsert) Plan - owner or editor collaborator ──
 export async function POST(request: Request) {
+  if (!legacyPlannerEnabled) return NextResponse.json({ error: "Legacy Planner is retired" }, { status: 410, headers: PRIVATE_NO_STORE });
   try {
     const auth = await requireUser(request);
     if (isAuthFailure(auth)) return auth;
@@ -161,7 +165,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid plan payload" }, { status: 400 });
     }
 
-    const { month, year, title, is_public, data, planId } = parsed.data;
+    const { month, year, title, is_public, data, planId, baseUpdatedAt } = parsed.data;
+    if (baseUpdatedAt && !planId) {
+      return NextResponse.json({ error: "Invalid plan revision" }, { status: 400 });
+    }
     if (estimateJsonBytes(data) > MAX_PLAN_JSON_BYTES) {
       return NextResponse.json(
         { error: "Plan data exceeds size limit" },
@@ -175,6 +182,35 @@ export async function POST(request: Request) {
     // Explicit planId path: update shared plan when editor/owner
     if (planId) {
       const planRef = db.collection("planner_plans").doc(planId);
+      if (baseUpdatedAt) {
+        const saved = await db.runTransaction(async (tx) => {
+          const current = (await tx.get(planRef)).data();
+          if (!current) return { error: "Plan not found", status: 404 };
+          const owner = current.owner_id === userId;
+          if (!owner) {
+            if (!email) return { error: "Access was removed", status: 403 };
+            const editor = await tx.get(db.collection("planner_collaborators")
+              .where("plan_id", "==", planId)
+              .where("user_email", "==", email)
+              .where("role", "==", "editor").limit(1));
+            if (editor.empty) return { error: "Access was removed", status: 403 };
+          }
+          const currentStamp = typeof current.updated_at === "string"
+            ? current.updated_at : current.updated_at?.toDate?.()?.toISOString();
+          if (currentStamp !== baseUpdatedAt) {
+            return { error: "Plan changed", code: "plan-conflict", status: 409 };
+          }
+          const updatedAt = new Date(Math.max(Date.now(), Date.parse(baseUpdatedAt) + 1)).toISOString();
+          tx.update(planRef, {
+            data: data || {},
+            title,
+            is_public: owner ? !!is_public : !!current.is_public,
+            updated_at: updatedAt,
+          });
+          return { id: planId, updated_at: updatedAt, status: 200 };
+        });
+        return NextResponse.json(saved, { status: saved.status, headers: PRIVATE_NO_STORE });
+      }
       const planSnap = await planRef.get();
       if (!planSnap.exists) {
         return NextResponse.json({ error: "Plan not found" }, { status: 404 });
@@ -203,7 +239,7 @@ export async function POST(request: Request) {
         is_public: isOwner ? !!is_public : !!plan.is_public,
         updated_at: now,
       });
-      return NextResponse.json({ success: true, id: planId });
+      return NextResponse.json({ success: true, id: planId, updated_at: now });
     }
 
     // Owner upsert by month/year
@@ -252,7 +288,7 @@ export async function POST(request: Request) {
               title,
               updated_at: now,
             });
-            return NextResponse.json({ success: true, id: docId });
+            return NextResponse.json({ success: true, id: docId, updated_at: now });
           }
         }
       }
@@ -271,7 +307,7 @@ export async function POST(request: Request) {
       });
     }
 
-    return NextResponse.json({ success: true, id: docId });
+    return NextResponse.json({ success: true, id: docId, updated_at: now });
   } catch (error: unknown) {
     console.error("Error saving planner plan:", error);
     return NextResponse.json({ error: "Failed to save plan" }, { status: 500 });

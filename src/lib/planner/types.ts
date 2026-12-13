@@ -33,6 +33,9 @@ export type PlanMeta = {
   year: number;
   is_public: boolean;
   updated_at?: string;
+  server_updated_at?: string;
+  local_dirty?: boolean;
+  private_owner?: boolean;
 };
 
 export type Collaborator = {
