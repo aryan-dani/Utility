@@ -49,6 +49,8 @@ interface PdfPreviewProps {
   /** 1-based page to restore once the document opens. */
   initialPage?: number | null;
   onReady?: () => void;
+  onFirstPaint?: () => void;
+  onLoadFailure?: () => void;
 }
 
 type FindHit = { page: number; snippet: string; occurrence: number };
@@ -79,6 +81,8 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       contentVersion = null,
       initialPage = null,
       onReady,
+      onFirstPaint,
+      onLoadFailure,
     },
     ref,
   ) {
@@ -87,6 +91,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const genRef = useRef(0);
     const docRef = useRef<PdfDocument | null>(null);
     const onReadyRef = useRef(onReady);
+    const onLoadFailureRef = useRef(onLoadFailure);
     /** While set, scroll is locked to this page index through height settle. */
     const anchorPageRef = useRef<number | null>(null);
     const anchorGenRef = useRef(0);
@@ -99,14 +104,16 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
 
     useEffect(() => {
       onReadyRef.current = onReady;
-    }, [onReady]);
+      onLoadFailureRef.current = onLoadFailure;
+    }, [onReady, onLoadFailure]);
 
     const [pdfjs, setPdfjs] = useState<PdfModule | null>(null);
     const [pdf, setPdf] = useState<PdfDocument | null>(null);
     const [paintedDocument, setPaintedDocument] = useState<PdfDocument | null>(null);
     const onPagePaint = useCallback((document: PdfDocument) => {
       setPaintedDocument(document);
-    }, []);
+      onFirstPaint?.();
+    }, [onFirstPaint]);
     const [pageCount, setPageCount] = useState(0);
     const [page, setPage] = useState(1);
     const [scale, setScale] = useState(1.15);
@@ -269,6 +276,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         setPdf(null);
         setFailed(true);
         setLoading(false);
+        onLoadFailureRef.current?.();
       };
       anchorPageRef.current = null;
       suppressProgressRef.current = false;

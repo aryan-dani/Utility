@@ -39,6 +39,7 @@ export type ResourceNativeMeta = {
   bytes: number;
   ext: string;
   convertedFrom?: string;
+  firstPage?: true;
 };
 
 export interface ResourceItem {

@@ -24,7 +24,9 @@ FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV TZ=Asia/Kolkata
-RUN useradd --system --uid 10001 --create-home utility
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --create-home utility
 # node_modules links the shim by absolute path (/scripts/...), so copy it into the runtime image too.
 COPY scripts/domexception-shim /scripts/domexception-shim
 COPY --from=prod-deps /app/node_modules ./node_modules

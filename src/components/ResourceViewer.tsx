@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { m as motion, useReducedMotion } from "framer-motion";
@@ -197,6 +197,12 @@ export default function ResourceViewer({
       !!nativeMeta.convertedFrom)
       ? nativeFileUrl(resource.id, nativeMeta.hash, "pdf")
       : null;
+  const [previewFinished, setPreviewFinished] = useState(false);
+  const [firstPageVisible, setFirstPageVisible] = useState(false);
+  const dismissFirstPage = useCallback(() => setPreviewFinished(true), []);
+  const firstPageUrl = nativePdfUrl && nativeMeta?.firstPage && (!initialPage || initialPage === 1)
+    ? nativeFileUrl(resource.id, `${nativeMeta.hash}-first-v1`, "jpg")
+    : null;
 
   const needsCacheProbe =
     !nativePdfUrl && Boolean(driveId) && (isPdf || Boolean(nativeMeta?.convertedFrom));
@@ -602,23 +608,38 @@ export default function ResourceViewer({
                 )}
               </div>
             ) : usePdfJs && (driveId || nativePdfUrl) ? (
-              <PdfPreview
-                ref={pdfRef}
-                driveId={driveId || resource.id}
-                ext={extension || "pdf"}
-                title={cleanResourceTitle(resource.title)}
-                fallbackUrl={driveViewUrl}
-                resourceId={resource.id}
-                sourceUrl={nativePdfUrl}
-                driveUrl={driveId ? getDirectDownloadUrl(driveId) : null}
-                byteLength={nativeMeta?.bytes ?? null}
-                initialPage={initialPage}
-                contentVersion={nativePdfUrl ? nativeMeta?.hash : null}
-                onReady={() => {
-                  setNonTextLoading(false);
-                  setNonTextError(false);
-                }}
-              />
+              <>
+                {firstPageUrl && !previewFinished && (
+                  <div className={`pointer-events-none absolute inset-0 z-10 overflow-hidden bg-background p-4 text-center ${firstPageVisible ? "" : "opacity-0"}`}>
+                    {/* The files mirror publishes an already-sized first-page image. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={firstPageUrl} alt={`First page of ${cleanResourceTitle(resource.title)}`}
+                      fetchPriority="high" decoding="async" data-pdf-first-page
+                      className="mx-auto max-h-[calc(100%-2rem)] max-w-full object-contain"
+                      onLoad={() => setFirstPageVisible(true)} onError={dismissFirstPage} />
+                    <p role="status" className="mt-2 text-xs text-muted">Loading the full PDF…</p>
+                  </div>
+                )}
+                <PdfPreview
+                  ref={pdfRef}
+                  driveId={driveId || resource.id}
+                  ext={extension || "pdf"}
+                  title={cleanResourceTitle(resource.title)}
+                  fallbackUrl={driveViewUrl}
+                  resourceId={resource.id}
+                  sourceUrl={nativePdfUrl}
+                  driveUrl={driveId ? getDirectDownloadUrl(driveId) : null}
+                  byteLength={nativeMeta?.bytes ?? null}
+                  initialPage={initialPage}
+                  contentVersion={nativePdfUrl ? nativeMeta?.hash : null}
+                  onFirstPaint={dismissFirstPage}
+                  onLoadFailure={dismissFirstPage}
+                  onReady={() => {
+                    setNonTextLoading(false);
+                    setNonTextError(false);
+                  }}
+                />
+              </>
             ) : usesIframePreview && activeIframeSrc ? (
               <>
                 <iframe

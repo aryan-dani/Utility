@@ -24,6 +24,7 @@ import { embedBatch } from "../../lib/embed.js";
 import { syncCatalogs } from "../../lib/catalogSync.js";
 import { chunkText } from "../../lib/textChunks.js";
 import { indexPdfBuffer } from "../../lib/pdfIndex.js";
+import { ensurePdfFirstPage } from "../../lib/pdfFirstPage.js";
 import { stripPptxEmbeddedFonts } from "../lib/stripPptxEmbeddedFonts.js";
 import { parseDriveCursor, planDriveScan, type DriveCursor } from "../lib/driveChangeFeed.js";
 
@@ -266,7 +267,7 @@ async function listAllFiles(
  * when a catalog scope changed, so idle syncs avoid CDN churn while still healing
  * stale or negative home-page counters.
  */
-async function publishCatalogSnapshot(repairStats: boolean): Promise<void> {
+export async function publishCatalogSnapshot(repairStats: boolean): Promise<void> {
   const db = getDb();
   const result = await syncCatalogs(db);
   const key = "published_catalog_revision";
@@ -504,6 +505,7 @@ export async function runDriveSync(payload: DriveSyncPayload): Promise<void> {
       bytes: number;
       ext: string;
       convertedFrom?: string;
+      firstPage?: true;
     } = {
       kind,
       hash,
@@ -513,6 +515,9 @@ export async function runDriveSync(payload: DriveSyncPayload): Promise<void> {
     // Firestore rejects explicit `undefined` fields — only set when converted.
     if (convertedFrom) {
       native.convertedFrom = convertedFrom.replace(/^\./, "");
+    }
+    if (ext === ".pdf" && await ensurePdfFirstPage(filesRoot, rid, hash, buf.length).catch(() => false)) {
+      native.firstPage = true;
     }
 
     const previewUrl = `https://drive.google.com/file/d/${file.id}/preview`;
