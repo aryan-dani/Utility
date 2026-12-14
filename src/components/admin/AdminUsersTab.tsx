@@ -113,8 +113,8 @@ export function AdminUsersTab({
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+          <div role="region" aria-label="Registered users" tabIndex={0} className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-surface/40 border-b border-border text-muted font-bold uppercase tracking-wider select-none">
                   <th className="p-4 font-semibold w-8" />

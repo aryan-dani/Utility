@@ -24,7 +24,7 @@ export interface WorkspaceShellProps<TState> {
 
 export function WorkspaceDock({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 min-h-[12.5rem] w-full">
+    <div className="flex flex-col items-center gap-3 w-full">
       {children}
     </div>
   );

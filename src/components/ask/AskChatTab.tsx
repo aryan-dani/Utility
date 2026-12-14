@@ -249,7 +249,7 @@ export const AskChatTab = memo(function AskChatTab({
                 </div>
                 <PageHeader
                   className="mb-4 sm:flex-col sm:items-center [&_p]:hidden"
-                  title="Academic AI Assistant"
+                  title="Ask AI"
                 />
                 <NotesDisclaimer compact className="mb-3 max-w-md mx-auto" />
                 <p className="text-xs text-muted mb-8 max-w-md mx-auto leading-relaxed">
@@ -306,7 +306,7 @@ export const AskChatTab = memo(function AskChatTab({
                         className={
                           m.role === "user"
                             ? "w-fit max-w-[min(85%,28rem)] bg-foreground text-background rounded-2xl rounded-br-md px-3.5 py-2 shadow-sm"
-                            : "max-w-[85%] bg-card border border-border/80 rounded-2xl px-4 py-3 shadow-xs relative group/bubble"
+                            : "max-w-full sm:max-w-[85%] bg-transparent px-2 sm:px-4 py-3 relative group/bubble"
                         }
                       >
                         {m.role === "user" ? (

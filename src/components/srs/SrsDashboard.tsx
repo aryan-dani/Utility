@@ -68,7 +68,8 @@ export const SrsDashboard = memo(function SrsDashboard({
 
   // Single O(C) pass builds deck match set only when searching
   const filteredDecks = useMemo(() => {
-    if (!searchNeedle) return decks;
+    const sortedDecks = [...decks].sort((a, b) => getDeckStats(deckStatsMap, b.id).due - getDeckStats(deckStatsMap, a.id).due);
+    if (!searchNeedle) return sortedDecks;
     const matchingCardDecks = new Set<string>();
     for (const card of cards) {
       if (matchingCardDecks.has(card.deckId)) continue;
@@ -79,19 +80,19 @@ export const SrsDashboard = memo(function SrsDashboard({
         matchingCardDecks.add(card.deckId);
       }
     }
-    return decks.filter(
+    return sortedDecks.filter(
       (deck) =>
         deck.name.toLowerCase().includes(searchNeedle) ||
         matchingCardDecks.has(deck.id),
     );
-  }, [cards, decks, searchNeedle]);
+  }, [cards, decks, deckStatsMap, searchNeedle]);
 
   return (
     <div className="space-y-8">
       <PageHeader
         className="pb-6 border-b border-border"
         title="Flashcards (SRS)"
-        description="Active Leitner spacing system. Review due terms to lock them in long-term memory."
+        description="Decks with cards due today appear first."
         actions={
           <>
             <button
@@ -120,7 +121,7 @@ export const SrsDashboard = memo(function SrsDashboard({
         }
       />
 
-      <StudyPackPanel />
+
 
       {decks.length > 0 && (
         <div className="relative max-w-md">
@@ -327,6 +328,7 @@ export const SrsDashboard = memo(function SrsDashboard({
         </div>
       )}
 
+      <StudyPackPanel />
       {pendingDeleteDeck && (
         <Modal
           open={Boolean(pendingDeleteDeck)}

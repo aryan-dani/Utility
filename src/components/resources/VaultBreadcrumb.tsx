@@ -25,7 +25,7 @@ export function VaultBreadcrumb({
   return (
     <nav
       aria-label="Resource location"
-      className="flex flex-wrap items-center gap-1 text-xs text-muted mb-4"
+      className={`${breadcrumbFilterLabel || breadcrumbFolderLabel ? "flex" : "hidden lg:flex"} flex-wrap items-center gap-1 text-xs text-muted mb-4`}
     >
       <span className="font-medium text-foreground/80">
         {branch} · Sem {semester}

@@ -20,8 +20,8 @@ export default function manifest(): UtilityManifest {
     display_override: ['standalone'],
     scope_extensions: pwaScopeExtensions(),
     orientation: 'any',
-    background_color: '#09090b',
-    theme_color: '#09090b',
+    background_color: '#101319',
+    theme_color: '#101319',
     categories: ['education', 'productivity'],
     shortcuts: [
       {

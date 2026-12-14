@@ -144,7 +144,7 @@ function SignupContent() {
   }
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 overflow-hidden">
+    <div data-auth-page="" className="relative flex min-h-dvh py-6 items-center justify-center px-4 overflow-hidden">
       {/* Pre-softened radial ambient backdrop — zero runtime 80px filter blur */}
       <div
         className="absolute inset-0 overflow-hidden pointer-events-none -z-20"
@@ -165,7 +165,7 @@ function SignupContent() {
         </Link>
 
         <motion.div 
-          initial={{ opacity: 0, scale: 0.98, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: MOTION.duration.enter, ease: MOTION.ease }}
         >

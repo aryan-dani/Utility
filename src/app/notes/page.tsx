@@ -21,6 +21,7 @@ function NotesWorkspace({ owner }: { owner: string }) {
   const [preview, setPreview] = useState(false);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const opening = useRef(0);
   const current = notes.local.find((note) => note.id === selected);
   const list = new Map(notes.remote.map((note) => [note.id, { title: note.title, badge: "" }]));
@@ -32,6 +33,7 @@ function NotesWorkspace({ owner }: { owner: string }) {
   }
 
   function newNote() {
+    setEditing(true);
     opening.current++;
     setSelected(null);
     setTitle("");
@@ -51,6 +53,7 @@ function NotesWorkspace({ owner }: { owner: string }) {
         setStatus(useServer ? "This note was deleted on the server." : "This note hasn’t been saved on this device.");
         return;
       }
+      setEditing(true);
       setSelected(id);
       setTitle(note.title);
       setBody(note.body);
@@ -117,24 +120,27 @@ function NotesWorkspace({ owner }: { owner: string }) {
         actions={<Button onClick={newNote} disabled={busy}><Plus className="h-4 w-4" /> New note</Button>}
       />
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        {list.size === 0 ? (
-          <EmptyState icon={<StickyNote className="h-5 w-5" />} title="No notes on this device" />
-        ) : (
-          <ul className="space-y-1" aria-label="Your notes">
-            {[...list].map(([id, note]) => (
-              <li key={id}>
-                <button type="button" disabled={busy} aria-pressed={id === selected}
-                  onClick={() => void openNote(id)}
-                  className="min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-surface aria-pressed:bg-surface"
-                >
-                  <span className="block font-medium">{note.title}</span>
-                  {note.badge && <span className="block text-xs text-muted">{note.badge}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form onSubmit={(event) => void save(event)} className="min-w-0 space-y-4">
+        <div className={editing ? "hidden lg:block" : ""}>
+          {list.size === 0 ? (
+            <EmptyState icon={<StickyNote className="h-5 w-5" />} title="No notes on this device" />
+          ) : (
+            <ul className="space-y-1" aria-label="Your notes">
+              {[...list].map(([id, note]) => (
+                <li key={id}>
+                  <button type="button" disabled={busy} aria-pressed={id === selected}
+                    onClick={() => void openNote(id)}
+                    className="min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-surface aria-pressed:bg-surface"
+                  >
+                    <span className="block font-medium">{note.title}</span>
+                    {note.badge && <span className="block text-xs text-muted">{note.badge}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <form onSubmit={(event) => void save(event)} className={`min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6 ${editing ? "" : "hidden lg:block"}`}>
+          <Button type="button" variant="ghost" className="lg:hidden" onClick={() => setEditing(false)}>Back to notes</Button>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" variant={preview ? "secondary" : "primary"} onClick={() => setPreview(false)}>Edit</Button>
             <Button type="button" size="sm" variant={preview ? "primary" : "secondary"} onClick={() => setPreview(true)}>Preview</Button>
@@ -164,7 +170,7 @@ function NotesWorkspace({ owner }: { owner: string }) {
             </div>
           ) : (
             <label className="block space-y-1 text-sm"><span>Note</span>
-              <Textarea value={body} onChange={(event) => setBody(event.target.value)} className="min-h-56 font-mono" maxLength={100_000} />
+              <Textarea value={body} onChange={(event) => setBody(event.target.value)} className="min-h-72 leading-relaxed" maxLength={100_000} />
             </label>
           )}
           <div className="flex flex-wrap items-center gap-3">

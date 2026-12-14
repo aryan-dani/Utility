@@ -19,8 +19,8 @@ export interface SegmentedProps<T extends string | number> {
 }
 
 const sizeClasses = {
-  sm: "h-8 px-2.5 text-2xs whitespace-nowrap",
-  md: "h-9 px-3 text-xs whitespace-nowrap",
+  sm: "min-h-11 sm:min-h-8 px-2.5 text-xs whitespace-nowrap",
+  md: "min-h-11 sm:min-h-9 px-3 text-sm whitespace-nowrap",
 };
 
 export function Segmented<T extends string | number>({

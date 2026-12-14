@@ -517,14 +517,14 @@ export default function ProfileClientComponent() {
         <PageHeader
           divider
           eyebrow="Your account"
-          title="Profile Settings"
-          description="Personalize your avatar, set your academic workspace, and manage how you sign in across Utility."
+          title="Profile settings"
+          description="Manage your workspace, appearance and sign-in methods."
         />
 
         <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-7">
           <div className="lg:col-span-1 flex flex-col gap-5">
             <Card padding="md" className="flex flex-col items-center text-center relative overflow-hidden">
-              <div className="w-24 h-24 rounded-2xl bg-foreground text-background flex items-center justify-center text-3xl font-semibold shadow-card border border-border overflow-hidden mb-4 shrink-0">
+              <div className="w-20 h-20 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-3xl font-semibold shadow-card border border-border overflow-hidden mb-4 shrink-0">
                 {photoURL ? (
                   <Image
                     src={photoURL}

@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { useTheme } from "next-themes";
 import { useIsClient } from "@/lib/clientHooks";
 
-const LIGHT = "#ffffff";
-const DARK = "#09090b";
+const LIGHT = "#f8f7f3";
+const DARK = "#101319";
 
 export function ThemeColorSync() {
   const { resolvedTheme } = useTheme();

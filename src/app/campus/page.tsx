@@ -35,10 +35,10 @@ export default function CampusHubPage() {
   return (
     <PageShell>
       <PageHeader
-        className="mb-10 pb-6 border-b border-border"
+        className="mb-5 pb-4 border-b border-border"
         eyebrow="Campus"
         title="MIT-WPU campus data"
-        description="Faculty seating, directory, and lab registry. Live from the same campus backend. Updates there show up here without a Utility redeploy."
+        description="Find a faculty member, office or lab."
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -46,7 +46,7 @@ export default function CampusHubPage() {
           <AppLink
             key={href}
             href={href}
-            className="group flex flex-col gap-4 rounded-xl border border-border bg-card p-5 sm:p-6 text-left transition-colors hover:bg-surface/60 active:bg-surface hover:border-border-strong focus-visible:outline-offset-2"
+            className="group flex items-center sm:items-start sm:flex-col gap-4 rounded-xl border border-border bg-card p-5 sm:p-6 text-left transition-colors hover:bg-surface/60 active:bg-surface hover:border-border-strong focus-visible:outline-offset-2"
           >
             <div className="w-10 h-10 rounded-xl border border-border bg-surface flex items-center justify-center text-foreground group-hover:border-foreground/30 transition-colors">
               <Icon className="w-[18px] h-[18px]" />

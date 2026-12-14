@@ -99,6 +99,7 @@ export default function VideosClient() {
   const [composing, setComposing] = useState(false);
   const [subject, setSubject] = useState(() => searchParams.get("subject") ?? "");
   const [unit, setUnit] = useState(() => searchParams.get("unit") ?? "");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [unitOptions, setUnitOptions] = useState<string[]>([]);
   const [kind, setKind] = useState(() => searchParams.get("kind") ?? "");
   const [language, setLanguage] = useState(() => searchParams.get("language") ?? "");
@@ -408,7 +409,10 @@ export default function VideosClient() {
             spellCheck={false}
           />
         </div>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <button type="button" className="min-h-11 text-sm text-primary sm:hidden" aria-expanded={filtersOpen} aria-controls="video-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+          Filters{[unit, subject, kind, language].some(Boolean) && ` (${[unit, subject, kind, language].filter(Boolean).length})`}
+        </button>
+        <div id="video-filters" className={`${filtersOpen ? "grid" : "hidden"} sm:grid grid-cols-2 gap-2 lg:grid-cols-4`}>
           <VideoSelect
             id="video-filter-unit"
             value={unit}

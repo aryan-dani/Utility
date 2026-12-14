@@ -57,3 +57,5 @@ jobs:
           npm run test:integration --prefix server
       # Same credential-less Next build as local `npm run ci` / husky pre-push.
       - run: npm run ci:build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test

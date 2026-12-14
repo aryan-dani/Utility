@@ -346,7 +346,7 @@ export default function ClipboardClient() {
       <PageHeader
         eyebrow="Tools"
         title="Clipboard"
-        description="One pad on your account that saves as you type. Attach a Google Drive PDF as a link (bytes stay on Drive). Hand someone a 24-hour code if they are on a lab PC."
+        description="Your pad saves as you type. Share it with a 24-hour code."
         divider
       />
 
@@ -357,9 +357,7 @@ export default function ClipboardClient() {
         />
       )}
 
-      <div className="mb-6">
-        <JoinCodeForm />
-      </div>
+
 
       {showLoading && (
         <div className="space-y-3" aria-busy="true">
@@ -508,6 +506,7 @@ export default function ClipboardClient() {
           )}
         </div>
       )}
+    <div className="mt-6"><JoinCodeForm /></div>
     </PageShell>
   );
 }

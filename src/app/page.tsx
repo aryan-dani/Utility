@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-import AuthButtons from "./AuthButtons";
+import type { Metadata } from "next";
 import HomeHeatmap from "./HomeHeatmap";
 import HomeStats from "./HomeStats";
 import { homeStatValue } from "./homeStatValue";
-import HomeExamCountdown from "@/components/HomeExamCountdown";
 import { HomeCockpit } from "@/components/home/HomeCockpit";
 import { getHomeStats } from "@/lib/dataFetcher";
 import { BRANCHES, SEMESTERS } from "@/lib/academic/scope";
@@ -37,60 +35,13 @@ export default async function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(homeJsonLd()) }}
       />
-      {/* Hero — compact so the cockpit reads as the workspace, not a second landing */}
-      <section className="w-full max-w-7xl mx-auto page-gutter pt-10 pb-6 sm:pt-14 sm:pb-8 flex flex-col items-center text-center">
-        <p className="font-display text-4xl sm:text-5xl md:text-6xl text-foreground tracking-tight mb-3">
-          Utility OS
-        </p>
-        <h1 className="text-base sm:text-lg md:text-xl font-medium tracking-tight leading-snug mb-5 text-foreground-subtle max-w-xl mx-auto">
-          Everything for your semester. One place.
-        </h1>
-        <p className="text-sm text-muted max-w-xl mx-auto mb-5 leading-relaxed">
-          MIT-WPU syllabus indexes, a free{" "}
-          <Link href="/gpa" className="text-foreground underline-offset-2 hover:underline">
-            GPA calculator
-          </Link>
-          , and an{" "}
-          <Link href="/visualize" className="text-foreground underline-offset-2 hover:underline">
-            algorithm visualizer
-          </Link>
-          , plus a public resource vault and a source-based AI tutor for AIDS, CSE, and ECE.
-        </p>
-        <div className="flex flex-col items-center gap-3">
-          <Link href="/resources" className="inline-flex min-h-11 items-center rounded-lg bg-foreground px-4 text-sm font-semibold text-background">
-            Browse course material
-          </Link>
-          <AuthButtons />
-          <HomeExamCountdown />
-        </div>
-        <nav
-          aria-label="Public study links"
-          className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm"
-        >
-          <Link href="/mit-wpu" className="font-medium text-foreground underline-offset-2 hover:underline">
-            MIT-WPU indexes
-          </Link>
-          <Link href="/gpa" className="font-medium text-foreground underline-offset-2 hover:underline">
-            GPA calculator
-          </Link>
-          <Link href="/visualize" className="font-medium text-foreground underline-offset-2 hover:underline">
-            Visualize
-          </Link>
-          <Link href="/campus" className="font-medium text-foreground underline-offset-2 hover:underline">
-            Campus
-          </Link>
-          <Link href="/mit-wpu/ask-ai" className="font-medium text-foreground underline-offset-2 hover:underline">
-            Ask AI
-          </Link>
-        </nav>
-      </section>
-
       <HomeCockpit />
 
       <section className="w-full max-w-7xl mx-auto page-gutter pb-8 sm:pb-12 min-w-0">
         <HomeHeatmap />
       </section>
 
+      <nav aria-label="Course indexes" className="page-gutter mx-auto w-full max-w-7xl pb-5"><Link className="text-sm text-primary underline" href="/mit-wpu">Browse all MIT-WPU course indexes</Link></nav>
       <HomeStats
         subjects={subjectCount}
         resources={resourceCount}

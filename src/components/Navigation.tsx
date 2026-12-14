@@ -184,7 +184,7 @@ function NavigationInner() {
     [pathname],
   );
 
-  const showSelectors = SELECTOR_PREFIXES.some(
+  const showSelectors = pathname === "/" || SELECTOR_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(p),
   );
 
@@ -220,6 +220,8 @@ function NavigationInner() {
   const showDesktopRail = isClient && isLg;
   const showMobileChrome = isClient && !isMd;
 
+  if (pathname === "/login" || pathname === "/signup") return null;
+
   return (
     <>
       <Suspense fallback={null}>
@@ -229,12 +231,12 @@ function NavigationInner() {
       {/* Static CSS spacers match SSR first paint without double-mounting interactive docks */}
       <div
         className={`hidden lg:block shrink-0 transition-[width] ${widthEase} ${
-          collapsed ? "w-[5.75rem]" : "w-[18.75rem]"
+          collapsed ? "w-[72px]" : "w-[232px]"
         }`}
         aria-hidden="true"
       />
       <div
-        className="hidden md:block lg:hidden shrink-0 w-[5.75rem]"
+        className="hidden md:block lg:hidden shrink-0 w-[72px]"
         aria-hidden="true"
       />
 
@@ -243,7 +245,7 @@ function NavigationInner() {
           <aside
             aria-hidden="true"
             data-app-chrome=""
-            className="hidden lg:flex fixed top-3.5 left-3.5 bottom-3.5 z-40 flex-col shell-island w-[17.5rem] select-none"
+            className="hidden lg:flex fixed top-0 left-0 bottom-0 z-40 flex-col shell-island w-[232px] select-none"
           />
           <header
             aria-hidden="true"
@@ -257,8 +259,8 @@ function NavigationInner() {
         <aside
           aria-label={showTabletRail ? "Tablet Navigation" : "Primary Navigation"}
           data-app-chrome=""
-          className={`fixed top-3.5 left-3.5 bottom-3.5 z-40 flex flex-col shell-island transition-[width] ${widthEase} select-none ${
-            showTabletRail || collapsed ? "w-[4.75rem]" : "w-[17.5rem]"
+          className={`fixed top-0 left-0 bottom-0 z-40 flex flex-col shell-island transition-[width] ${widthEase} select-none ${
+            showTabletRail || collapsed ? "w-[72px]" : "w-[232px]"
           }`}
         >
           <SidebarDock

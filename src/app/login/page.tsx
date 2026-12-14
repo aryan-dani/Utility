@@ -170,7 +170,7 @@ function LoginContent() {
   }
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 overflow-hidden">
+    <div data-auth-page="" className="relative flex min-h-dvh py-6 items-center justify-center px-4 overflow-hidden">
       {/* Pre-softened radial ambient backdrop — zero runtime 80px filter blur */}
       <div
         className="absolute inset-0 overflow-hidden pointer-events-none -z-20"
@@ -193,7 +193,7 @@ function LoginContent() {
 
         {/* Card */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.98, y: 10 }}
+          initial={false}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: MOTION.duration.enter, ease: MOTION.ease }}
         >
@@ -212,7 +212,7 @@ function LoginContent() {
           <PageHeader
             className="mb-6"
             title="Sign in"
-            description="New here? Create an account first. Returning users can sign in below."
+            description="Access your notes, study plans and reviews."
           />
 
           {error && (
@@ -229,15 +229,7 @@ function LoginContent() {
             </div>
           )}
 
-          <ButtonLink
-            href={`/signup?redirectTo=${encodeURIComponent(redirectTo)}`}
-            id="login-create-account-cta"
-            variant="primary"
-            size="md"
-            className="mb-5 w-full"
-          >
-            Create account
-          </ButtonLink>
+
 
           {preferRedirect && (
             <p className="mb-4 text-xs text-muted text-center leading-relaxed">
@@ -246,17 +238,6 @@ function LoginContent() {
               fails, use email instead.
             </p>
           )}
-
-          <div className="relative mb-5">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border" />
-            </div>
-            <div className="relative flex justify-center">
-              <span className="bg-card px-2 text-xs text-muted">
-                or sign in
-              </span>
-            </div>
-          </div>
 
           <div className="grid grid-cols-2 gap-3 mb-5">
             <Button
@@ -381,18 +362,19 @@ function LoginContent() {
               )}
             </Button>
           </form>
+          <ButtonLink
+            href={`/signup?redirectTo=${encodeURIComponent(redirectTo)}`}
+            id="login-create-account-cta"
+            variant="ghost"
+            size="md"
+            className="mt-3 w-full"
+          >
+            Create account
+          </ButtonLink>
           </Card>
         </motion.div>
 
-        <p className="text-center text-xs text-muted mt-6">
-          Need an account?{" "}
-          <Link
-            href={`/signup?redirectTo=${encodeURIComponent(redirectTo)}`}
-            className="font-medium text-foreground hover:underline"
-          >
-            Create account
-          </Link>
-        </p>
+
         <p className="text-center text-xs text-muted/80 mt-3 leading-relaxed">
           By continuing you agree to Utility&apos;s{" "}
           <Link href="/privacy" className="font-medium text-foreground hover:underline">

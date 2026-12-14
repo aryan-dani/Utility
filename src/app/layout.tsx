@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Newsreader } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Suspense } from 'react';
 import './globals.css';
 import Navigation from '@/components/Navigation';
@@ -15,23 +15,26 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import { CANONICAL_ORIGIN } from '@/lib/siteOrigins';
 import { searchVerification, SITE_DESCRIPTION, SITE_TITLE } from '@/lib/seo';
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: '../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
+  weight: '100 900',
   variable: '--font-sans',
   display: 'swap',
 });
 
-const newsreader = Newsreader({
-  subsets: ['latin'],
+const newsreader = localFont({
+  src: [
+    { path: '../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2', weight: '200 800', style: 'normal' },
+    { path: '../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2', weight: '200 800', style: 'italic' },
+  ],
   variable: '--font-display',
   display: 'swap',
-  style: ['normal', 'italic'],
 });
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#09090b' },
+    { media: '(prefers-color-scheme: light)', color: '#f8f7f3' },
+    { media: '(prefers-color-scheme: dark)', color: '#101319' },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -111,8 +114,8 @@ export default function RootLayout({
           <div className="flex min-h-dvh w-full">
             <Navigation />
             <div className="flex-1 flex flex-col min-w-0 w-full min-h-dvh">
-              <ServerStatusBanner />
               <main id="main-content" role="main" className="flex-1 min-h-0 w-full flex flex-col pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pt-0 md:pb-0">
+                <ServerStatusBanner />
                 <Suspense
                   fallback={
                     <div

@@ -389,7 +389,7 @@ export default function ResourceViewer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="viewer-title"
-      initial={reduceMotion ? false : { opacity: 0 }}
+      initial={false}
       animate={{ opacity: 1 }}
       exit={reduceMotion ? undefined : { opacity: 0 }}
       transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
@@ -456,7 +456,7 @@ export default function ResourceViewer({
                 title={
                   companionOpen ? "Hide Ask / Card / Pad" : "Ask / Card / Pad"
                 }
-                className="hidden lg:inline-flex"
+                aria-expanded={companionOpen}
                 onClick={() => setCompanionOpen((open) => !open)}
               >
                 <PanelRight className="h-4 w-4" />
@@ -498,7 +498,7 @@ export default function ResourceViewer({
         />
 
         <div className="relative flex-1 min-h-0 overflow-hidden bg-card flex items-stretch">
-          <div className="relative flex-1 min-h-0 overflow-hidden">
+          <div className={`relative flex-1 min-h-0 overflow-hidden ${companionOpen ? "max-lg:hidden" : ""}`}>
             {isLoading && !usePdfJs && (
               <ViewerLoadingOverlay
                 label={loadingLabel}
@@ -688,7 +688,10 @@ export default function ResourceViewer({
           {companionOpen && (
             <StudyCompanion
               resource={resource}
-              onJump={(page) => pdfRef.current?.scrollToPage(page)}
+              onJump={(page) => {
+                if (!window.matchMedia("(min-width: 1024px)").matches) setCompanionOpen(false);
+                requestAnimationFrame(() => pdfRef.current?.scrollToPage(page));
+              }}
               onCollapse={() => setCompanionOpen(false)}
             />
           )}

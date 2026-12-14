@@ -41,7 +41,7 @@ export function PageHeader({
             "font-display text-foreground tracking-tight",
             size === "hero"
               ? "text-4xl sm:text-5xl md:text-6xl"
-              : "text-2xl sm:text-3xl",
+              : "text-[2rem] sm:text-[2.5rem] leading-[1.08]",
           )}
         >
           {title}

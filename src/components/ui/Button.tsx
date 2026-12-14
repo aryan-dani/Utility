@@ -8,7 +8,7 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-foreground text-background hover:opacity-90 disabled:opacity-40",
+    "bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-40",
   secondary:
     "bg-surface border border-border text-foreground hover:bg-surface-hover disabled:opacity-40",
   ghost:

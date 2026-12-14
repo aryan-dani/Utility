@@ -19,7 +19,7 @@ export const NEW_STEPS = [
     items: [
       {
         title: "Vault",
-        blurb: "Browse by subject. Files stay on Drive; we never proxy the PDF.",
+        blurb: "Browse by subject. Resume a PDF at the page you last read.",
         Icon: BookOpen,
       },
     ],
@@ -67,8 +67,8 @@ export const NEW_STEPS = [
 
 export const RETURNING_NOTES = [
   {
-    title: "Sign-in is now required",
-    blurb: "Vault, Ask AI, Planner, and the Doubt Board need an account so notes match your semester and we can see usage.",
+    title: "Public study material",
+    blurb: "Browse the Vault, syllabus and videos freely. Sign in for private plans, Ask AI and contributions.",
   },
   {
     title: "Clipboard can carry a Drive PDF",

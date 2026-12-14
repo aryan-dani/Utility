@@ -28,38 +28,38 @@
   }
 }
 
-/* ── Strict Monochrome Design Tokens ─────────────────────────────────────────────── */
+/* ── Utility OS theme ─────────────────────────────────────────────── */
 
 :root {
-  /* Light Mode - Soft premium monochrome */
-  --background: 255 255 255;
-  --background-subtle: 250 250 250;
-  --foreground: 9 9 11; /* Zinc-950 */
-  --foreground-subtle: 82 82 82; /* Zinc-600 */
+  /* Paper and ink */
+  --background: 248 247 243;
+  --background-subtle: 241 239 234;
+  --foreground: 24 32 44;
+  --foreground-subtle: 77 83 92;
 
-  --card: 255 255 255;
-  --card-hover: 244 244 245; /* Zinc-100 */
+  --card: 255 254 252;
+  --card-hover: 245 244 240;
 
-  --surface: 244 244 245; /* Zinc-100 */
-  --surface-hover: 228 228 231; /* Zinc-200 */
+  --surface: 238 238 234;
+  --surface-hover: 228 230 229;
 
-  --border: 228 228 231; /* Zinc-200 */
-  --border-strong: 113 113 122; /* Zinc-500 */
+  --border: 214 215 211;
+  --border-strong: 119 124 132;
 
-  --muted: 113 113 122;
-  --muted-hover: 63 63 70;
+  --muted: 91 98 109;
+  --muted-hover: 55 62 74;
 
-  --primary: 9 9 11;
-  --primary-hover: 39 39 42;
+  --primary: 36 84 216;
+  --primary-hover: 28 65 174;
   --primary-foreground: 255 255 255;
 
-  --destructive: 239 68 68;
+  --destructive: 183 46 49;
   --destructive-foreground: 255 255 255;
 
-  --ring: 9 9 11;
+  --ring: 36 84 216;
 
-  --accent: 82 82 82;
-  --accent-hover: 64 64 64;
+  --accent: 36 84 216;
+  --accent-hover: 29 69 180;
 
   /*
    * Radius ladder:
@@ -91,7 +91,7 @@
   --dur-enter: 280ms;
   --dur-slow: 320ms;
 
-  /* Resource type accents - Now strictly grayscale */
+  /* Resource type accents - File categories */
   --accent-notes: #09090b;
   --accent-qb: #27272a;
   --accent-qb-solved: #09090b;
@@ -101,43 +101,40 @@
   --accent-codes: #3f3f46;
   --accent-other: #a1a1aa;
 
-  /* Site-wide graph paper */
-  --grid-minor: 0.055;
-  --grid-major: 0.1;
 
   color-scheme: light;
 }
 
 .dark {
   /* Dark Mode — ink on near-black (lifted paper, visible hairlines) */
-  --background: 9 9 11; /* Zinc-950 */
-  --background-subtle: 18 18 21;
-  --foreground: 250 250 250; /* Zinc-50 */
-  --foreground-subtle: 212 212 216; /* Zinc-300 */
+  --background: 16 19 25;
+  --background-subtle: 20 24 32;
+  --foreground: 240 238 231;
+  --foreground-subtle: 191 193 199;
 
-  --card: 22 22 25; /* Elevated obsidian paper above canvas */
-  --card-hover: 29 29 33;
+  --card: 25 30 39; /* Elevated obsidian paper above canvas */
+  --card-hover: 32 39 50;
 
-  --surface: 34 34 38; /* Subtle secondary surface */
-  --surface-hover: 46 46 52;
+  --surface: 35 41 52; /* Subtle secondary surface */
+  --surface-hover: 44 52 65;
 
-  --border: 52 52 58; /* Quiet hairline boundary without grey wireframe glare */
-  --border-strong: 161 161 170; /* Crisp Zinc-400 hover/focus border */
+  --border: 59 66 78; /* Quiet hairline boundary without grey wireframe glare */
+  --border-strong: 128 138 154; /* Crisp Zinc-400 hover/focus border */
 
-  --muted: 161 161 170; /* Zinc-400 */
-  --muted-hover: 228 228 231;
+  --muted: 173 181 194;
+  --muted-hover: 216 221 229;
 
-  --primary: 250 250 250;
-  --primary-hover: 212 212 216;
-  --primary-foreground: 9 9 11;
+  --primary: 155 183 255;
+  --primary-hover: 186 205 255;
+  --primary-foreground: 16 28 55;
 
   --destructive: 239 68 68;
   --destructive-foreground: 255 255 255;
 
-  --ring: 250 250 250;
+  --ring: 155 183 255;
 
-  --accent: 212 212 216;
-  --accent-hover: 228 228 231;
+  --accent: 155 183 255;
+  --accent-hover: 188 206 255;
 
   --radius: 6px;
   --radius-md: 8px;
@@ -155,7 +152,7 @@
   --elev-3: 0 22px 48px -18px rgba(0, 0, 0, 0.55), 0 8px 18px -8px rgba(0, 0, 0, 0.35),
     0 0 0 1px rgb(255 255 255 / 0.08);
 
-  /* Resource type accents - Now strictly grayscale */
+  /* Resource type accents - File categories */
   --accent-notes: #fafafa;
   --accent-qb: #a1a1aa;
   --accent-qb-solved: #fafafa;
@@ -165,8 +162,6 @@
   --accent-codes: #a1a1aa;
   --accent-other: #71717a;
 
-  --grid-minor: 0.08;
-  --grid-major: 0.14;
 
   color-scheme: dark;
 }
@@ -184,13 +179,7 @@ html {
 
 body {
   background-color: rgb(var(--background));
-  background-image:
-    linear-gradient(to right, rgb(var(--foreground) / var(--grid-major)) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(var(--foreground) / var(--grid-major)) 1px, transparent 1px),
-    linear-gradient(to right, rgb(var(--foreground) / var(--grid-minor)) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(var(--foreground) / var(--grid-minor)) 1px, transparent 1px);
-  background-size: 5rem 5rem, 5rem 5rem, 1.25rem 1.25rem, 1.25rem 1.25rem;
-  background-position: center top;
+
   color: rgb(var(--foreground));
   font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -738,21 +727,6 @@ body.focus-mode-active [data-app-tabbar] {
   background-clip: text;
 }
 
-/* Route enter — defined once; applied via src/app/template.tsx only */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.page-fade-in {
-  animation: fadeIn var(--dur-base) var(--ease-out-premium) forwards;
-}
 
 /* Static focus treatment (no looping pulse — that felt broken) */
 .focus-premium:focus-within,
@@ -1120,3 +1094,61 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 
 
 
+
+/* Home, navigation and library */
+[data-app-chrome].shell-island { border-radius: 0; border-width: 0 1px 0 0; box-shadow: none; }
+.desk-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; padding-block: clamp(1.5rem,5vw,4.5rem) 1.75rem; }
+.desk-heading h1 { font-size: clamp(2.9rem,6.8vw,6rem); line-height: 1; margin-top: .6rem; }
+.desk-heading h1 span, .semester-label span { color: rgb(var(--primary)); }
+.semester-label, .reading-label { font-size: .8rem; font-weight: 600; letter-spacing: .045em; }
+.semester-label { color: rgb(var(--foreground-subtle)); }
+.semester-label span { padding-inline: .3rem; }
+.desk-search { width: min(100%, 38rem); display: flex; align-items: center; gap: .8rem; min-height: 3rem; text-align: left; padding: .7rem 1rem; border: 1px solid rgb(var(--border-strong)); border-radius: .7rem; background: rgb(var(--card)); color: rgb(var(--foreground-subtle)); }
+.desk-search:hover { border-color: rgb(var(--primary)); }
+.desk-grid { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); gap: 1rem; }
+.desk-grid > * { border-radius: 1rem; overflow: hidden; }
+.reading-cover { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 1.2rem; padding: clamp(1.4rem,3vw,2.5rem); min-height: 14rem; color: #fff; background: #233e94; }
+.reading-cover::after { content: ""; position: absolute; z-index: -1; inset: 0 0 0 48%; background: repeating-radial-gradient(ellipse at 120% 110%, transparent 0 10px, #b9cdff46 11px 12px, transparent 13px 20px); mask-image: linear-gradient(90deg,transparent,#000); }
+.reading-cover strong { font-size: clamp(1.9rem,3.3vw,3.3rem); line-height: 1.02; overflow-wrap: anywhere; }
+.reading-label,.reading-action { display: inline-flex; gap: .65rem; align-items: center; }
+.reading-action { font-size: .9rem; font-weight: 600; }
+.reading-action svg { transition: transform .2s ease-out; }
+.reading-cover:hover .reading-action svg { transform: translateX(4px); }
+.desk-revision { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: clamp(1.4rem,3vw,2.5rem); border: 1px solid rgb(var(--border)); background: rgb(var(--card)); }
+.desk-tools { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; border: 1px solid rgb(var(--border)); border-radius: 1rem; overflow: hidden; background: rgb(var(--border)); }
+.desk-ask { grid-column: 1 / -1; display: flex; align-items: center; gap: .8rem; background: rgb(var(--card)); padding: 1rem; }
+.desk-ask > p { white-space: nowrap; }
+.desk-ask > button { width: auto; margin: 0; }
+.file-entry { display: flex; align-items: center; gap: .25rem; padding-inline: .65rem; background: rgb(var(--card)); }
+.file-entry:hover,.file-entry:focus-within { background: rgb(var(--surface)); }
+.file-entry-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: .8rem; text-align: left; min-height: 4rem; padding: .5rem .25rem; overflow-wrap: anywhere; }
+.file-entry-icon { display: grid; place-items: center; width: 2.25rem; height: 2.6rem; flex-shrink: 0; border-radius: .35rem; background: rgb(var(--primary) / .1); color: rgb(var(--primary)); }
+.vault-filters { position: sticky; top: 0; z-index: 5; background: rgb(var(--background)); }
+@media (max-width: 767px) {
+  .desk-grid { grid-template-columns: minmax(0,1fr); gap: .75rem; }
+  .reading-cover { min-height: 11rem; }
+  .desk-revision { flex-direction: row; align-items: center; flex-wrap: wrap; padding: 1rem; gap: .6rem; }
+  .desk-revision h2 { font-size: 1.35rem; }
+  .desk-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .desk-ask { flex-wrap: wrap; }
+  .desk-ask > p { width: 100%; }
+  .desk-ask input { flex: 1; min-width: 0; }
+  .vault-library { padding-top: .85rem; }
+  .vault-library nav[aria-label="Resource location"] { margin-bottom: .45rem; }
+  .vault-filters { top: calc(3.5rem + env(safe-area-inset-top)); }
+  .viewer-fullscreen-shell { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .viewer-fullscreen-content { border: 0; border-radius: 0; box-shadow: none; }
+  main:has([data-auth-page]) { padding-block: 0; }
+  [data-sonner-toaster] { --mobile-offset-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-cover:hover .reading-action svg { transform: none; }
+  .skeleton, .loading-orb { animation: none !important; }
+}
+
+@media (max-width: 767px) {
+  .vault-library > header { flex-direction: row; align-items: baseline; justify-content: space-between; margin-bottom: .25rem; }
+  .vault-library > nav { margin-bottom: .25rem; }
+  .vault-library > div.flex { gap: .5rem; }
+  .vault-library .space-y-4 > button[aria-expanded] { padding-bottom: .25rem; }
+}

@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { groundedChatFetch } from "@/lib/utilityServer";
 import { notify } from "@/lib/toast";
 import { useSRSStore } from "@/store/srsStore";
@@ -16,15 +18,34 @@ import {
 
 type Tab = "ask" | "cards" | "pad";
 
-export function StudyCompanion({
-  resource,
-  onJump,
-  onCollapse,
-}: {
+type CompanionProps = {
   resource: ResourceItem;
   onJump?: (page: number) => void;
   onCollapse?: () => void;
-}) {
+};
+
+const panelClass = "flex w-full lg:w-80 shrink-0 flex-col border-l border-border bg-background h-full min-h-0 self-stretch";
+
+export function StudyCompanion(props: CompanionProps) {
+  const { authResolved, user } = useNavUserSession();
+  if (user) return <StudentPanel key={user.uid} {...props} />;
+  const returnPath = window.location.pathname + window.location.search;
+  return (
+    <aside className={panelClass}>
+      <div className="p-5 space-y-4">
+        <h2 className="font-display text-2xl">Study this file</h2>
+        {authResolved ? (
+          <Link href={`/login?redirectTo=${encodeURIComponent(returnPath)}`} className="text-primary underline">
+            Sign in to ask a question or save flashcards
+          </Link>
+        ) : <p role="status">Checking your session…</p>}
+        <button className="block min-h-11 text-sm" onClick={props.onCollapse}>Back to file</button>
+      </div>
+    </aside>
+  );
+}
+
+function StudentPanel({ resource, onJump, onCollapse }: CompanionProps) {
   const academicYear = useAcademicStore((s) => s.academicYear);
   const branch = useAcademicStore((s) => s.branch);
   const semester = useAcademicStore((s) => s.semester);
@@ -141,7 +162,7 @@ export function StudyCompanion({
   };
 
   return (
-    <aside className="hidden lg:flex w-80 shrink-0 flex-col border-l border-border bg-background h-full min-h-0 self-stretch">
+    <aside className={panelClass}>
       <div className="flex border-b border-border shrink-0">
         {(
           [

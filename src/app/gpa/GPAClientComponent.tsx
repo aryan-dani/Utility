@@ -272,7 +272,7 @@ export default function GPAClient() {
     setSimSelections(initialSim);
     setIsCalculated(true);
     setTimeout(() => {
-      document.getElementById("strategy-results")?.scrollIntoView({ behavior: "smooth" });
+      document.getElementById("strategy-results")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     }, 100);
   }, [currentBranch.finals, marks]);
 

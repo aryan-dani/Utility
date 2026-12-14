@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Search,
   BookOpen,
   Brain,
   ClipboardCopy,
@@ -22,12 +23,13 @@ import { workspaceQuery } from "@/lib/workspace";
 import { getRecentResources } from "@/lib/recentResources";
 import { getReadingProgress } from "@/lib/readingProgress";
 import { loadPlannerMonth, savePlannerMonth, type LivePlan } from "@/lib/plannerLive";
-import { readPlannerMonth, type PlannerTask } from "@/lib/plannerStorage";
+import type { PlannerTask } from "@/lib/plannerStorage";
 import { getSoonestUpcomingExam, type UpcomingExam } from "@/lib/examCountdown";
 import { localDateKey } from "@/lib/dateLocal";
 import { startFocusMinutes } from "@/lib/focusTimer";
 import { readStudyScope } from "@/lib/studyScope";
-import { utilityFetch } from "@/lib/utilityServer";
+import { countDueCards } from "@/lib/srsDue";
+import { buildResourcesHref } from "@/lib/resourceUrl";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { Button, ButtonLink, EmptyState, Input } from "@/components/ui";
 
@@ -47,6 +49,10 @@ function cockpitSnapshot(): string {
     (recent ? getReadingProgress(recent.id) : null) ??
     0;
   return JSON.stringify({
+    recentSubject: recent?.subject_name,
+    recentYear: recent?.academic_year,
+    recentBranch: recent?.branch,
+    recentSemester: recent?.semester,
     recentTitle: recent?.title || "",
     recentId: recent?.id || "",
     recentPage: page,
@@ -87,6 +93,10 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
       JSON.parse(snapRaw) as {
         recentTitle: string;
         recentId: string;
+        recentSubject?: string;
+        recentYear?: string;
+        recentBranch?: string;
+        recentSemester?: number;
         recentPage: number;
         scope: string;
         todayKey: string;
@@ -95,59 +105,16 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
   );
   const scopeLabel = snap.scope;
   const todayKey = snap.todayKey;
+  const dueCards = user && todayKey ? countDueCards(todayKey, user.uid) : 0;
   const [year, month] = (todayKey || "2026-01-01").split("-").map(Number);
   const [plan, setPlan] = useState<LivePlan | null>(null);
   const [exam, setExam] = useState<UpcomingExam | null>(null);
-  const [syncStale, setSyncStale] = useState(false);
+  const openSearch = useAcademicStore((state) => state.setCommandPaletteOpen);
   const [savingId, setSavingId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!todayKey || !authResolved || !user) return;
     let cancelled = false;
-    void utilityFetch("/health/ready", { public: true, timeoutMs: 4_000 }).then(
-      async (res) => {
-        if (cancelled || !res) return;
-        const body = (await res.json().catch(() => null)) as {
-          checks?: { sync?: string };
-        } | null;
-        if (!cancelled && body?.checks?.sync === "stale") setSyncStale(true);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!todayKey || !authResolved) return;
-    let cancelled = false;
-
-    if (!user) {
-      queueMicrotask(() => {
-        if (cancelled) return;
-        const local = readPlannerMonth(year, month);
-        setPlan(
-          local
-            ? {
-                id: local.meta.id,
-                title: local.meta.title,
-                isPublic: Boolean(local.meta.is_public),
-                data: local.data,
-                source: "local",
-              }
-            : {
-                title: "Study Plan",
-                isPublic: false,
-                data: {},
-                source: "local",
-              },
-        );
-        setExam(getSoonestUpcomingExam());
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
-
     void (async () => {
       const now = new Date();
       const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -192,9 +159,14 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
   };
 
   const recentHref = snap.recentId
-    ? `/resources?${qs}&view=${encodeURIComponent(snap.recentId)}${
-        snap.recentPage > 0 ? `&page=${snap.recentPage}` : ""
-      }`
+    ? buildResourcesHref({
+        academicYear: snap.recentYear ?? academicYear,
+        branch: snap.recentBranch ?? branch,
+        semester: snap.recentSemester ?? semester,
+        subject: snap.recentSubject,
+        view: snap.recentId,
+        page: snap.recentPage,
+      })
     : "";
   const examLabel =
     exam == null
@@ -224,9 +196,22 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
 
   return (
     <div className="w-full max-w-7xl mx-auto page-gutter pb-10 sm:pb-14">
-      <div className="rounded-2xl border border-border overflow-hidden bg-border shadow-card grid grid-cols-1 lg:grid-cols-12 gap-px">
-        {/* Primary row */}
-        <section className="lg:col-span-4 bg-card p-5 sm:p-6 flex flex-col gap-3.5 min-h-[10.5rem]">
+      <header className="desk-heading">
+        <div>
+          <p className="semester-label">{branch} <span> / </span> Semester {semester} <span> / </span> {academicYear}</p>
+          <h1 className="font-display">Your study desk<span>.</span></h1>
+        </div>
+        <button type="button" className="desk-search" onClick={() => openSearch(true)}>
+          <Search size={19} /> Search files, subjects and tools
+        </button>
+      </header>
+      <div className="desk-grid">
+        <AppLink href={recentHref || `/resources?${qs}`} className="reading-cover">
+          <span className="reading-label"><BookOpen size={17} /> {recentHref ? "Continue reading" : "Resource Vault"}</span>
+          <strong className="font-display">{snap.recentTitle || "Your course library"}</strong>
+          <span className="reading-action">{recentHref ? `${snap.recentSubject || "Resume file"} · Page ${snap.recentPage || 1}` : "Browse course material"} <ArrowRight size={18} /></span>
+        </AppLink>
+        {user && <section className="bg-card border border-border p-5 sm:p-6 flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
               Today
@@ -253,11 +238,8 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
               </ButtonLink>
             </div>
           </div>
-          {syncStale ? (
-            <p className="text-xs text-muted leading-relaxed">
-              Drive sync is behind. Search may miss new files.
-            </p>
-          ) : null}
+          {dueCards > 0 && <AppLink className="text-sm text-primary" href={`/srs?${qs}`}>Review {dueCards} due flashcards</AppLink>}
+          {exam && <AppLink className="text-sm text-primary" href={`/planner?${qs}`}>{examLabel} · {exam.text}</AppLink>}
           {openTasks.length === 0 ? (
             <EmptyState
               className="py-4 px-3"
@@ -295,51 +277,18 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
             Open planner
             <ArrowRight className="w-3 h-3" />
           </AppLink>
-        </section>
-
-        <section className="lg:col-span-4 bg-card p-5 sm:p-6 flex flex-col gap-3.5 min-h-[10.5rem]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-            Continue
-          </p>
-          <p className="text-sm font-medium leading-snug line-clamp-3 text-foreground">
-            {snap.recentTitle ||
-              scopeLabel ||
-              "Pick up a vault file or a syllabus unit."}
-          </p>
-          {snap.recentPage > 0 ? (
-            <p className="text-xs text-muted tabular-nums">Page {snap.recentPage}</p>
-          ) : null}
-          {exam ? (
-            <AppLink
-              href={`/planner?${qs}`}
-              className="text-xs font-medium hover:underline underline-offset-4"
-              title={exam.text}
-            >
-              {examLabel}
-              <span className="text-muted"> · {exam.text}</span>
-            </AppLink>
-          ) : null}
-          <div className="mt-auto flex flex-wrap gap-x-3 gap-y-1">
-            {recentHref ? (
-              <AppLink
-                href={recentHref}
-                className="text-xs font-medium hover:underline underline-offset-4"
-              >
-                Last file
-              </AppLink>
-            ) : null}
-            <AppLink
-              href={`/syllabus?${qs}`}
-              className="text-xs font-medium text-muted hover:text-foreground hover:underline underline-offset-4"
-            >
-              Syllabus
-            </AppLink>
-          </div>
-        </section>
-
+        </section>}
+        {!user && <section className="desk-revision">
+          <BookOpen size={22} className="text-primary" />
+          <h2 className="font-display text-3xl">Exam preparation</h2>
+          <AppLink href={`/syllabus?${qs}`} className="text-primary inline-flex min-h-11 items-center gap-2">Explore your syllabus <ArrowRight size={16} /></AppLink>
+        </section>}
+      </div>
+      <h2 className="font-display mt-8 mb-4 text-3xl">Study tools</h2>
+      <div className="desk-tools">
         <form
           onSubmit={ask}
-          className="lg:col-span-4 bg-card p-5 sm:p-6 flex flex-col gap-3.5 min-h-[10.5rem]"
+          className="desk-ask"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
             Ask AI
@@ -362,14 +311,14 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
           [
             { href: `/syllabus?${qs}`, label: "Syllabus", Icon: BookOpen },
             { href: `/resources?${qs}`, label: "Vault", Icon: Layers },
-            { href: `/srs?${qs}`, label: "SRS", Icon: Brain },
+            { href: `/srs?${qs}`, label: "Flashcards", Icon: Brain },
             { href: `/gpa?${qs}`, label: "GPA", Icon: GraduationCap },
           ] as const
         ).map(({ href, label, Icon }) => (
           <AppLink
             key={label}
             href={href}
-            className={`${TILE} lg:col-span-3`}
+            className={`${TILE}`}
           >
             <Icon className="w-4 h-4 shrink-0 text-muted" />
             <span>{label}</span>
@@ -379,7 +328,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
         {/* Utilities dock — one height */}
         <form
           onSubmit={openCode}
-          className={`${TILE} lg:col-span-3 gap-2`}
+          className={`${TILE} gap-2`}
         >
           <ClipboardCopy className="w-4 h-4 shrink-0 text-muted" />
           <span className="sr-only">Lab clipboard</span>
@@ -403,7 +352,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
           <AppLink
             key={label}
             href={href}
-            className={`${TILE} lg:col-span-3`}
+            className={`${TILE}`}
           >
             <Icon className="w-4 h-4 shrink-0 text-muted" />
             <span>{label}</span>

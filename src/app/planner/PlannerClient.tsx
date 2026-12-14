@@ -1046,10 +1046,10 @@ export default function PlannerClient() {
                 className="h-8 min-h-8 px-3 text-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add from Prompt
+                Add tasks
               </Button>
 
-              <div className="hidden sm:flex flex-wrap items-center gap-1.5">
+              <div className="hidden xl:flex flex-wrap items-center gap-1.5">
                 <Button
                   type="button"
                   variant="secondary"
@@ -1110,7 +1110,7 @@ export default function PlannerClient() {
                 </IconButton>
               </div>
 
-              <div className="relative sm:hidden">
+              <div className="relative xl:hidden">
                 <button
                   type="button"
                   onClick={() => setMoreOpen((o) => !o)}

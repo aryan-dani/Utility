@@ -676,7 +676,7 @@ export default function AskClient() {
       width="full"
       className="flex flex-col flex-1 min-h-0 overflow-hidden !py-0 h-[calc(100dvh-3.5rem-3.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:h-dvh"
     >
-      <section className="shell-island flex flex-col overflow-hidden flex-1 min-h-0">
+      <section className="bg-card lg:rounded-xl border border-border flex flex-col overflow-hidden flex-1 min-h-0">
         {!online && (
           <div className="px-4 sm:px-5 pt-3 shrink-0">
             <NeedsConnection description="Ask AI needs the internet to answer. Planner, Timer, and your saved flashcards still work offline." />

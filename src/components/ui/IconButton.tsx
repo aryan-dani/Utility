@@ -7,7 +7,7 @@ export type IconButtonVariant = "primary" | "secondary" | "ghost" | "destructive
 export type IconButtonSize = "sm" | "md" | "lg";
 
 const variantClasses: Record<IconButtonVariant, string> = {
-  primary: "bg-foreground text-background hover:opacity-90 disabled:opacity-40",
+  primary: "bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-40",
   secondary:
     "bg-surface border border-border text-foreground hover:bg-surface-hover disabled:opacity-40",
   ghost:
@@ -17,7 +17,7 @@ const variantClasses: Record<IconButtonVariant, string> = {
 };
 
 const sizeClasses: Record<IconButtonSize, string> = {
-  sm: "min-h-8 min-w-8 h-8 w-8",
+  sm: "min-h-11 min-w-11 h-11 w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8",
   md: "min-h-11 min-w-11 h-11 w-11 sm:min-h-9 sm:min-w-9 sm:h-9 sm:w-9",
   lg: "min-h-11 min-w-11 h-11 w-11",
 };

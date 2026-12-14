@@ -141,6 +141,7 @@ export default function CommandPalette() {
   // Reset transient state & snapshot SRS decks cleanly on open.
   useEffect(() => {
     if (!isCommandPaletteOpen) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const raf = requestAnimationFrame(() => {
       setQuery("");
       setSelectedIndex(0);
@@ -150,7 +151,10 @@ export default function CommandPalette() {
       setSrsDecks(readSrsDecks());
       inputRef.current?.focus({ preventScroll: true });
     });
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, [isCommandPaletteOpen]);
 
   useEffect(() => {
@@ -204,7 +208,7 @@ export default function CommandPalette() {
         subjectCache.set(cacheKey, { fetchedAt: Date.now(), subjects: filtered });
         setDynamicSubjects(filtered);
         setCatalog(
-          entry.resources.slice(0, 400).map((resource) => ({
+          entry.resources.map((resource) => ({
             id: resource.id,
             title: resource.title,
             subject_name: resource.subject_name,
@@ -735,22 +739,11 @@ export default function CommandPalette() {
           `/ask?tab=chat&prompt=${encodeURIComponent(query.trim())}&${qs}`,
         );
         setCommandPaletteOpen(false);
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && e.target === inputRef.current) {
         e.preventDefault();
         if (filteredItems[selectedIndex]) {
           filteredItems[selectedIndex].action();
         }
-      } else if (
-        e.key === "Tab" &&
-        query.trim() &&
-        !query.trim().startsWith(">")
-      ) {
-        e.preventDefault();
-        const qs = workspaceQuery(academicYear, branch, semester);
-        navigate(
-          `/ask?tab=chat&prompt=${encodeURIComponent(query.trim())}&${qs}`,
-        );
-        setCommandPaletteOpen(false);
       } else if (e.key === "Tab") {
         const root = dialogRef.current;
         if (!root) return;
@@ -759,7 +752,8 @@ export default function CommandPalette() {
         );
         if (focusable.length === 0) return;
         e.preventDefault();
-        const list = Array.from(focusable);
+        const list = Array.from(focusable).filter((element) => element.tabIndex >= 0 && element.offsetParent !== null);
+        if (!list.length) return;
         const idx = list.indexOf(document.activeElement as HTMLElement);
         const next = e.shiftKey
           ? idx <= 0
@@ -821,7 +815,8 @@ export default function CommandPalette() {
               <input
                 ref={inputRef}
                 type="text"
-                placeholder="Type a command or search (e.g. 'timer', 'DBMS', 'Ask AI')..."
+                aria-label="Search files, subjects and tools"
+                placeholder="Search files, subjects and tools"
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
                 className="flex-1 bg-transparent border-none outline-none text-base font-medium text-foreground placeholder:text-muted/50 pr-4 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"

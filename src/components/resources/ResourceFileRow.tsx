@@ -175,7 +175,7 @@ const ResourceFileRow = memo(function ResourceFileRow({
         </p>
       </div>
 
-      <div className="flex items-center gap-1.5 flex-shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+      <div className="flex items-center gap-1.5 flex-shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
         {onFavorite && (
           <IconButton
             size="sm"

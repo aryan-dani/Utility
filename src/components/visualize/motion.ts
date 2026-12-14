@@ -5,7 +5,7 @@ import { MOTION, useMotionSafe } from "@/lib/motion";
 export const easeOut = MOTION.ease;
 
 export const fadeUp = {
-  hidden: { opacity: 0, y: 14 },
+  hidden: { opacity: 1, y: 0 },
   show: {
     opacity: 1,
     y: 0,

@@ -34,8 +34,8 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
   const { reduce, spring } = useMotionSafe();
 
   return (
-    <div className="flex flex-col gap-4 border-b border-border pb-5">
-      <div className="flex flex-col gap-1.5">
+    <div className="vault-filters flex flex-col gap-2 border-b border-border pb-2">
+      <div className="hidden lg:flex flex-col gap-1.5">
         <div className="flex items-center gap-3 flex-wrap">
           <h2 className="text-xl font-bold text-foreground tracking-tight">
             {selectedSubject}
@@ -99,13 +99,13 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
               {active && (
                 <motion.div
                   layoutId={reduce ? undefined : "activeFilter"}
-                  className="absolute inset-0 bg-foreground rounded-lg -z-10"
+                  className="absolute inset-0 bg-primary rounded-lg -z-10"
                   transition={reduce ? { duration: 0 } : spring}
                 />
               )}
               <Icon
                 className={`w-3 h-3 z-10 ${
-                  active ? "text-background" : "text-muted"
+                  active ? "text-primary-foreground" : "text-muted"
                 }`}
               />
               <span className="z-10">{label}</span>
@@ -113,7 +113,7 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
                 variant={active ? "active" : "default"}
                 className={`text-[9px] z-10 ${
                   active
-                    ? "bg-background/20 text-background/70 border-transparent"
+                    ? "bg-background/20 text-primary-foreground/70 border-transparent"
                     : ""
                 }`}
               >

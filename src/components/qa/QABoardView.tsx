@@ -300,7 +300,7 @@ export default function QABoardView() {
           divider
           eyebrow={`${branch} · Sem ${semester} · ${academicYear}`}
           title="Doubt Board"
-          description="Ask questions about paper-format problems, syllabus scope, or share handwritten solutions. For generic doubts, use the AI assistant."
+          description="Discuss exam questions and share worked solutions."
           actions={
             <Button
               variant="primary"
@@ -320,7 +320,7 @@ export default function QABoardView() {
           }
         />
 
-        <Card padding="sm" className="mb-6 space-y-4">
+        <Card padding="sm" className="mb-4 space-y-3">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <Segmented
               value={tab}

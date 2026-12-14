@@ -5,6 +5,12 @@ import Footer from "./Footer";
 
 /** Chrome-less surfaces — hide the site footer. */
 const HIDE_FOOTER_PREFIXES = [
+  "/resources",
+  "/planner",
+  "/srs",
+  "/notes",
+  "/clipboard",
+  "/timer",
   "/login",
   "/signup",
   "/admin",

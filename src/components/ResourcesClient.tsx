@@ -67,6 +67,7 @@ import { getReadingProgress } from "@/lib/readingProgress";
 import { listCachedDriveFileIds } from "@/lib/driveFileCache";
 import { useWorkspaceResources } from "@/lib/useWorkspaceResources";
 import { LEGACY_ACADEMIC_YEAR } from "@/lib/workspace";
+import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { PageShell } from "@/components/ui/LayoutPrimitives";
@@ -118,6 +119,7 @@ export default function ResourcesClient() {
     null,
   );
   const [viewerPage, setViewerPage] = useState<number | null>(null);
+  const [savedOpen, setSavedOpen] = useState(false);
   const [recentResources, setRecentResources] = useState<RecentResource[]>([]);
   const [favoriteResources, setFavoriteResources] = useState<
     FavoriteResource[]
@@ -898,13 +900,32 @@ export default function ResourcesClient() {
   }
 
   return (
-    <PageShell>
+    <PageShell className="vault-library">
       <PageHeader
         className="mb-3"
-        eyebrow="Vault"
         title="Resource Vault"
-        description={`${branch} · Semester ${semester} · ${resources.length} files`}
+        actions={
+          <>
+            <span className="text-sm text-muted">{resources.length} {resources.length === 1 ? "file" : "files"}</span>
+            {(favoriteResources.length > 0 || recentResources.length > 0) && (
+              <button className="min-h-11 px-2 text-sm font-medium text-primary" onClick={() => setSavedOpen(true)}>
+                Saved &amp; recent
+              </button>
+            )}
+          </>
+        }
       />
+
+      <Modal open={savedOpen} onClose={() => setSavedOpen(false)} title="Saved and recent files">
+        <QuickAccessStrips
+          favoriteResources={favoriteResources}
+          recentResources={recentResources}
+          resourceById={resourceById}
+          onOpenResource={(item) => { setSavedOpen(false); openResource(item); }}
+          onJumpSubject={(name) => { setSavedOpen(false); handleJumpSubject(name); }}
+          onUnfavorite={handleUnfavorite}
+        />
+      </Modal>
 
       <VaultBreadcrumb
         academicYear={academicYear}
@@ -919,11 +940,6 @@ export default function ResourcesClient() {
         }}
         onClearFolder={() => setActiveFolderId(null)}
       />
-
-      <details className="mb-4 rounded-lg border border-border px-3 text-sm text-muted">
-        <summary className="min-h-11 cursor-pointer content-center font-medium">Study material is for reference</summary>
-        <NotesDisclaimer compact className="pb-3" />
-      </details>
 
       {catalogError ? (
         !online ? (
@@ -958,7 +974,7 @@ export default function ResourcesClient() {
             onSelectSubject={selectSubject}
           />
 
-          <div className="flex-1 w-full min-w-0 relative space-y-8">
+          <div className="flex-1 w-full min-w-0 relative space-y-4">
             {isSubjectPending && (
               <div
                 className="absolute inset-0 z-20 rounded-2xl bg-background/70 flex flex-col items-center justify-center gap-3 pointer-events-none"
@@ -973,17 +989,7 @@ export default function ResourcesClient() {
             )}
 
             {selectedSubject && subjectsMap[selectedSubject] ? (
-              <div className="space-y-4 lg:space-y-8">
-                <div className="hidden lg:block">
-                  <QuickAccessStrips
-                    favoriteResources={favoriteResources}
-                    recentResources={recentResources}
-                    resourceById={resourceById}
-                    onOpenResource={openResource}
-                    onJumpSubject={handleJumpSubject}
-                    onUnfavorite={handleUnfavorite}
-                  />
-                </div>
+              <div className="flex flex-col gap-3 lg:gap-5">
 
                 <VaultFilterHeader
                   selectedSubject={selectedSubject}
@@ -996,20 +1002,6 @@ export default function ResourcesClient() {
                   onSelectFilter={handleSelectFilter}
                   onClearFilters={handleClearFilters}
                 />
-
-                {(favoriteResources.length > 0 || recentResources.length > 0) && (
-                  <details className="lg:hidden rounded-lg border border-border px-3">
-                    <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">Saved and recent files</summary>
-                    <QuickAccessStrips
-                      favoriteResources={favoriteResources}
-                      recentResources={recentResources}
-                      resourceById={resourceById}
-                      onOpenResource={openResource}
-                      onJumpSubject={handleJumpSubject}
-                      onUnfavorite={handleUnfavorite}
-                    />
-                  </details>
-                )}
 
                 {effectiveSelectedFilter !== "social" && (
                   <ContentMatchGrid
@@ -1065,6 +1057,7 @@ export default function ResourcesClient() {
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
+                        offlineDriveIds={offlineDriveIds}
                       />
                     )}
 
@@ -1083,6 +1076,7 @@ export default function ResourcesClient() {
                           onShare={shareResource}
                           onFavorite={handleFavorite}
                           favoriteIds={favoriteIds}
+                        offlineDriveIds={offlineDriveIds}
                         />
                       )}
 
@@ -1154,6 +1148,7 @@ export default function ResourcesClient() {
                         onShare={shareResource}
                         onFavorite={handleFavorite}
                         favoriteIds={favoriteIds}
+                        offlineDriveIds={offlineDriveIds}
                       />
                     )}
                   </div>
@@ -1193,6 +1188,10 @@ export default function ResourcesClient() {
           />
         )}
       </AnimatePresence>
+      <details className="mt-6 mb-4 rounded-lg border border-border px-3 text-sm text-muted">
+        <summary className="min-h-11 cursor-pointer content-center font-medium">Study material is for reference</summary>
+        <NotesDisclaimer compact className="pb-3" />
+      </details>
     </PageShell>
   );
 }

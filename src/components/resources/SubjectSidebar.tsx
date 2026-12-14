@@ -39,7 +39,7 @@ export const SubjectSidebar = memo(function SubjectSidebar({
     </label>
     <Card
       padding="none"
-      className="hidden lg:block lg:w-60 shrink-0 shadow-sm overflow-hidden lg:sticky lg:top-24 z-10"
+      className="hidden lg:block lg:w-44 shrink-0 shadow-sm overflow-hidden lg:sticky lg:top-4 z-10"
     >
       <div className="px-4 py-3 border-b border-border bg-surface/50 flex items-center justify-between">
         <h3 className="font-semibold text-xs uppercase tracking-wider text-muted">
@@ -57,23 +57,23 @@ export const SubjectSidebar = memo(function SubjectSidebar({
               type="button"
               aria-pressed={isActive}
               onClick={() => onSelectSubject(subjectName)}
-              className={`group flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors text-sm rounded-lg relative ${
+              className={`group isolate flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors text-sm rounded-lg relative ${
                 isActive
-                  ? "text-background font-medium shadow-sm"
+                  ? "text-primary-foreground font-medium shadow-sm"
                   : "text-muted hover:text-foreground hover:bg-surface/60"
               }`}
             >
               {isActive && (
                 <motion.div
                   layoutId={reduce ? undefined : "activeSubject"}
-                  className="absolute inset-0 bg-foreground rounded-lg -z-10"
+                  className="absolute inset-0 bg-primary rounded-lg -z-10"
                   transition={reduce ? { duration: 0 } : spring}
                 />
               )}
               <Folder
                 className={`w-4 h-4 flex-shrink-0 z-10 ${
                   isActive
-                    ? "text-background"
+                    ? "text-primary-foreground"
                     : "text-muted group-hover:text-foreground"
                 }`}
               />

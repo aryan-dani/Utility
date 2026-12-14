@@ -143,10 +143,10 @@ export function Stage({
   children: ReactNode;
   dock?: ReactNode;
 }) {
-  const { reduce, ease, duration } = useVizMotion();
+  const { ease, duration } = useVizMotion();
   return (
     <motion.section
-      initial={reduce ? false : { opacity: 0, y: 16 }}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration, ease }}
       className="border border-border bg-card/60 rounded-xl overflow-hidden"
@@ -162,7 +162,7 @@ export function Stage({
           </span>
         )}
       </div>
-      <div className="p-4 sm:p-6 overflow-hidden bg-[linear-gradient(to_bottom,rgb(var(--surface)/0.35),transparent_42%)]">
+      <div className="p-2 sm:p-4 overflow-hidden bg-[linear-gradient(to_bottom,rgb(var(--surface)/0.35),transparent_42%)]">
         {children}
       </div>
       {dock ? (

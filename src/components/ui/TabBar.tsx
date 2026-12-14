@@ -35,12 +35,12 @@ export function TabBar({
           const content = (
             <>
               <span className="w-5 h-5 flex items-center justify-center">{item.icon}</span>
-              <span className="text-3xs font-medium truncate max-w-full">{item.label}</span>
+              <span className="text-[11px] font-medium truncate max-w-full">{item.label}</span>
             </>
           );
           const classNameInner = cn(
             "flex flex-col items-center justify-center gap-0.5 h-full min-h-11 text-muted",
-            item.active && "text-foreground",
+            item.active && "text-primary font-semibold",
           );
           return (
             <li key={item.label} className="min-w-0">

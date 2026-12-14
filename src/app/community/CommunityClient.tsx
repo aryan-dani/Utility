@@ -292,12 +292,12 @@ export default function CommunityClient({
   return (
     <PageShell>
       {/* WhatsApp community */}
-      <section className="mb-12 space-y-5">
+      <section className="mb-8 space-y-4">
         <PageHeader
           divider
           eyebrow="WhatsApp community"
-          title="Utility OS · MIT-WPU"
-          description="One community invite unlocks four rooms. Pick what you need: updates, casual chat, academic help, or product feedback."
+          title="Student community"
+          description="Join a campus discussion or browse shared flashcard decks."
           actions={
             <Button
               variant="primary"

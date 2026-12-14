@@ -85,3 +85,6 @@ seo-audit/**/home*-txt.txt
 seo-audit/**/homesitemap-xml.txt
 
 .vercel
+
+/test-results/
+/playwright-report/

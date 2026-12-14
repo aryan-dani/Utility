@@ -16,7 +16,7 @@ import { TabBar } from "@/components/ui/TabBar";
 import { FocusTimerPill } from "@/components/shell/FocusTimerPill";
 import { CampusMirrorPill } from "@/components/shell/CampusMirrorPill";
 import { SegmentedThemeToggle } from "@/components/shell/ThemeToggle";
-import { PHONE_TABS, type NavLinkItem } from "@/components/shell/navConfig";
+import { ACADEMIC_LINKS, TOOL_LINKS, PHONE_TABS, type NavLinkItem } from "@/components/shell/navConfig";
 
 const NavUserMenu = dynamic(() => import("@/components/NavUserMenu"), {
   ssr: false,
@@ -97,16 +97,13 @@ export function MobileNavChrome({
 
         <div className="flex items-center gap-1 shrink-0">
           <FocusTimerPill />
-          <Suspense fallback={null}>
-            <CampusMirrorPill />
-          </Suspense>
           <button
             type="button"
-            className="hidden xs:inline-flex items-center max-w-[7.5rem] min-h-11 px-2 rounded-lg text-2xs font-semibold text-muted truncate"
+            className="inline-flex items-center max-w-[7.5rem] min-h-11 px-2 rounded-lg text-2xs font-semibold text-muted truncate"
             onClick={() => setMoreOpen(true)}
             aria-label="Workspace"
           >
-            {branch} · {semester}
+            {branch} · S{semester}
           </button>
           <button
             type="button"
@@ -167,24 +164,35 @@ export function MobileNavChrome({
                 onSemesterChange={(val) => updateUrl(academicYear, branch, val)}
               />
             </div>
-            <nav className="flex flex-col gap-0.5">
-              {moreLinks.map((item) => (
-                <AppLink
-                  key={item.href}
-                  href={scopedHref(item.href)}
-                  onClick={() => {
-                    setSearchQuery("");
-                    setMoreOpen(false);
-                  }}
-                  className={`flex items-center gap-3 min-h-11 px-3 rounded-lg text-sm ${
-                    isActive(item.href)
-                      ? "bg-foreground text-background"
-                      : "text-foreground hover:bg-surface"
-                  }`}
-                >
-                  <item.Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </AppLink>
+            <nav aria-label="More destinations">
+              {[
+                { title: "Study", links: moreLinks.filter((link) => link.href === "/ask" || ACADEMIC_LINKS.includes(link)) },
+                { title: "Productivity", links: moreLinks.filter((link) => TOOL_LINKS.includes(link)) },
+                { title: "Campus and support", links: moreLinks.filter((link) => link.href !== "/ask" && !ACADEMIC_LINKS.includes(link) && !TOOL_LINKS.includes(link)) },
+              ].map(({ title, links }) => (
+                <section key={title} className="mb-4">
+                  <h3 className="px-3 text-xs font-semibold text-muted">{title}</h3>
+                  <div className="grid grid-cols-2 gap-1">
+                    {links.map((item) => (
+                      <AppLink
+                        key={item.href}
+                        href={scopedHref(item.href)}
+                        onClick={() => {
+                          setSearchQuery("");
+                          setMoreOpen(false);
+                        }}
+                        className={`flex items-center gap-3 min-h-11 px-3 rounded-lg text-sm ${
+                          isActive(item.href)
+                            ? "bg-foreground text-background"
+                            : "text-foreground hover:bg-surface"
+                        }`}
+                      >
+                        <item.Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </AppLink>
+                    ))}
+                  </div>
+                </section>
               ))}
               {isAdmin && (
                 <AppLink
@@ -221,6 +229,9 @@ export function MobileNavChrome({
             )}
 
             <div className="mt-4">
+              <Suspense fallback={null}>
+                <CampusMirrorPill />
+              </Suspense>
               <SegmentedThemeToggle theme={theme} setTheme={setTheme} />
             </div>
           </div>

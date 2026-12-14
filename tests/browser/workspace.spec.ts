@@ -1,0 +1,134 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+const scope = "year=2026-2027&branch=AIDS&semester=5&subject=AISA";
+const example = {
+  id: "revision-1", subject_name: "AISA", title: "AISA Unit 1.pdf", category: "ppt",
+  file_url: "https://drive.google.com/file/d/example/view",
+};
+
+test.beforeEach(async ({ context }) => {
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== "127.0.0.1") return route.abort();
+    if (url.pathname === "/api/resources/list") {
+      return route.fulfill({ json: { resources: [example] } });
+    }
+    if (url.pathname.startsWith("/api/")) return route.fulfill({ json: {} });
+    return route.continue();
+  });
+});
+
+for (const width of [320, 390, 820, 1440, 1920]) {
+  test(`study desk and Vault at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: width % 3 ? "dark" : "light", reducedMotion: "reduce" });
+    await page.goto("/");
+    const library = page.getByRole("link", { name: /Resource Vault Your course library/ });
+    await expect(library).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Search files, subjects and tools" })).toBeInViewport();
+    await page.evaluate(() => document.fonts.ready);
+    if (width === 390 || width === 1440) {
+      await expect(library).toHaveScreenshot(`reading-cover-${width}.png`, { maxDiffPixelRatio: 0.025 });
+    }
+    await page.screenshot({ path: info.outputPath("home.png") });
+    await page.goto(`/resources?${scope}`);
+    const file = page.getByRole("button", { name: "Open AISA Unit 1" });
+    await expect(file).toBeVisible();
+    const box = await file.boundingBox();
+    if (width === 390) expect(box!.y).toBeLessThan(400);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath("vault.png") });
+  });
+}
+
+test("search keeps keyboard focus and returns to its trigger", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Search files, subjects and tools" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  const input = dialog.getByRole("textbox");
+  await input.fill("AISA");
+  await page.keyboard.press("Tab");
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("returning reader uses the file's saved semester and page", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("utility_recent_resources", JSON.stringify([{
+    id: "stored-file", title: "Systems", subject_name: "OS", branch: "CSE",
+    academic_year: "2025-2026", semester: 3, page: 8, viewedAt: 42,
+  }])));
+  await page.goto("/");
+  const link = page.getByRole("link", { name: /Continue reading Systems/ });
+  await expect(link).toHaveAttribute("href", /branch=CSE&semester=3&subject=OS&view=stored-file&page=8/);
+});
+
+test("sign-in prioritizes its form and preserves the return path", async ({ page }) => {
+  await page.goto("/planner");
+  await expect(page).toHaveURL(/login\?redirectTo=%2Fplanner/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create account", exact: true })).toHaveCount(1);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`study desk accessibility in ${theme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Your study desk." })).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).include(".desk-heading").include(".desk-grid").analyze();
+    expect(violations.map(({ id }) => id)).toEqual([]);
+  });
+}
+
+async function signInFixture(page: Page, admin: boolean) {
+  // Only the local CI build uses this placeholder Firebase project.
+  const uid = "ui-test-student";
+  const email = "student@example.invalid";
+  const tokenPart = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const iat = Math.floor(Date.now() / 1000);
+  const token = [tokenPart({ alg: "none" }), tokenPart({ sub: uid, user_id: uid, iat, exp: iat + 3600, auth_time: iat }), "fixture"].join(".");
+  await page.route("https://identitytoolkit.googleapis.com/**", (route) =>
+    route.fulfill({ json: { users: [{ localId: uid, email, emailVerified: true }] } }));
+  await page.route("**/api/admin/me", (route) => route.fulfill({ json: { isAdmin: admin, email } }));
+  await page.addInitScript(({ uid, email, token }) => {
+    localStorage.setItem("firebase:authUser:placeholder:[DEFAULT]", JSON.stringify({
+      uid, email, emailVerified: true, isAnonymous: false, providerData: [], apiKey: "placeholder",
+      appName: "[DEFAULT]", stsTokenManager: { refreshToken: "fixture", accessToken: token, expirationTime: Date.now() + 3600000 },
+    }));
+  }, { uid, email, token });
+}
+
+test("private notes open on mobile and keep a draft when the server is offline", async ({ page }) => {
+  await signInFixture(page, false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Revision");
+  await page.getByLabel("Note", { exact: true }).fill("Read unit two");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /device|sync/i }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Back to notes" }).click();
+  await expect(page.getByRole("button", { name: /Revision/ })).toBeVisible();
+});
+
+test("admin overview is available to a fixture administrator", async ({ page }) => {
+  await signInFixture(page, true);
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
+});
+
+test("student tools keep their navigation and render at phone width", async ({ page }) => {
+  await signInFixture(page, false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/planner", "/srs", "/ask", "/clipboard", "/qa", "/community", "/profile"]) {
+    await page.goto(path);
+    await expect(page.getByRole("navigation", { name: "Primary", exact: true })).toBeVisible();
+    await expect(page.locator("#main-content")).not.toContainText("Checking your session…");
+    await expect(page).not.toHaveURL(/login/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+  }
+});

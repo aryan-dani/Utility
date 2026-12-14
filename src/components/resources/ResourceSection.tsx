@@ -215,7 +215,7 @@ const ResourceSection = memo(function ResourceSection({
           {useFolders && folders && flattenAllSingles ? (
             <div
               ref={scrollRef}
-              className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm"
+              className="grid grid-cols-1 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm"
             >
               {singletonCardItems.map((item) => {
                 const folderMatch = folders.find(
@@ -240,7 +240,8 @@ const ResourceSection = memo(function ResourceSection({
                       onShare={onShare}
                       onFavorite={onFavorite}
                       isFavorite={favoriteIds?.has(item.id)}
-                      relatedCodes={relatedCodesById[item.id]}
+                      offlineDriveIds={offlineDriveIds}
+                    relatedCodes={relatedCodesById[item.id]}
                     />
                   </div>
                 );
@@ -311,7 +312,7 @@ const ResourceSection = memo(function ResourceSection({
           ) : null}
 
           {!useFolders && items.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
+            <div className="grid grid-cols-1 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
               {items.map((item) => (
                 <div key={item.id} className="h-full bg-card">
                   <ResourceCard
@@ -320,6 +321,7 @@ const ResourceSection = memo(function ResourceSection({
                     onShare={onShare}
                     onFavorite={onFavorite}
                     isFavorite={favoriteIds?.has(item.id)}
+                    offlineDriveIds={offlineDriveIds}
                     relatedCodes={relatedCodesById[item.id]}
                   />
                 </div>

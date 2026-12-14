@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import type { ButtonSize, ButtonVariant } from "@/components/ui/Button";
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: "bg-foreground text-background hover:opacity-90",
+  primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
   secondary:
     "bg-surface border border-border text-foreground hover:bg-surface-hover",
   ghost: "text-muted hover:text-foreground hover:bg-surface/80",

@@ -39,14 +39,14 @@ export function ServerStatusBanner() {
   if (!down) return null;
 
   return (
-    <div className="w-full max-w-7xl mx-auto page-gutter pt-3.5 flex justify-center">
+    <div className="w-full max-w-7xl mx-auto page-gutter pt-1.5 flex justify-center">
       <div
         role="status"
         className="inline-flex items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-1.5 text-center text-xs text-muted shadow-card"
       >
         <span className="h-1.5 w-1.5 rounded-full bg-muted shrink-0" aria-hidden />
         <span>
-          Home server unreachable from this origin: using Drive previews and cached data.
+          Using cached data and Drive previews
         </span>
       </div>
     </div>

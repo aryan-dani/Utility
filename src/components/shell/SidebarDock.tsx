@@ -325,7 +325,7 @@ export function SidebarDock({
               <link.Icon
                 className={`w-[18px] h-[18px] transition-colors ${
                   active
-                    ? "text-background"
+                    ? "text-primary-foreground"
                     : "text-muted group-hover:text-foreground"
                 }`}
               />
@@ -336,7 +336,7 @@ export function SidebarDock({
                 <span
                   className={`truncate text-sm font-medium tracking-tight ${
                     active
-                      ? "text-background font-semibold"
+                      ? "text-primary-foreground font-semibold"
                       : "text-muted group-hover:text-foreground"
                   }`}
                 >
@@ -516,9 +516,7 @@ export function SidebarDock({
         {!isCollapsed && (
           <div className="px-3 pb-2 flex flex-wrap gap-1.5">
             <FocusTimerPill />
-            <Suspense fallback={null}>
-              <CampusMirrorPill />
-            </Suspense>
+
           </div>
         )}
 
@@ -571,7 +569,7 @@ export function SidebarDock({
         {pill && (
           <m.div
             aria-hidden
-            className="absolute top-0 rounded-xl bg-foreground shadow-md pointer-events-none z-0"
+            className="absolute top-0 rounded-xl bg-primary shadow-md pointer-events-none z-0"
             initial={false}
             animate={{ y: pill.y }}
             transition={
@@ -583,12 +581,12 @@ export function SidebarDock({
           />
         )}
 
-        <NavSection title="Pinned" collapsed={isCollapsed} hideCollapsedDivider>
+        <NavSection title="Workspace" collapsed={isCollapsed} hideCollapsedDivider>
           {PINNED_LINKS.map(renderNavLink)}
         </NavSection>
 
         <CollapsibleNavSection
-          title="Academic"
+          title="Study"
           storageKey="nav-academic-open"
           defaultOpen
           collapsed={isCollapsed}
@@ -598,7 +596,7 @@ export function SidebarDock({
         </CollapsibleNavSection>
 
         <CollapsibleNavSection
-          title="Tools"
+          title="Productivity"
           storageKey="nav-tools-open"
           defaultOpen
           collapsed={isCollapsed}
@@ -608,13 +606,18 @@ export function SidebarDock({
         </CollapsibleNavSection>
 
         <CollapsibleNavSection
-          title="More"
+          title="Campus & more"
           storageKey="nav-more-open"
           defaultOpen={false}
           collapsed={isCollapsed}
           onLayoutChange={onLayoutChange}
         >
           {moreGroupLinks.map(renderNavLink)}
+          {!isCollapsed && (
+            <Suspense fallback={null}>
+              <CampusMirrorPill />
+            </Suspense>
+          )}
           {isAdmin && (
             <DockTooltip
               label="Admin Dashboard"

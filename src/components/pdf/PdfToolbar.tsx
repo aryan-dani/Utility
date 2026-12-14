@@ -45,12 +45,14 @@ export const PdfToolbar = memo(function PdfToolbar({
       <ToolbarGroup>
         <IconButton
           size="sm"
+          disabled={page <= 1}
           label="Previous page"
           onClick={() => onPageChange(Math.max(1, page - 1))}
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </IconButton>
         <input
+          inputMode="numeric"
           value={jumpValue}
           onChange={(e) => onJumpChange(e.target.value.replace(/[^\d]/g, ""))}
           onKeyDown={(e) => {
@@ -64,6 +66,7 @@ export const PdfToolbar = memo(function PdfToolbar({
         </span>
         <IconButton
           size="sm"
+          disabled={!pageCount || page >= pageCount}
           label="Next page"
           onClick={() => onPageChange(Math.min(pageCount, page + 1))}
         >
@@ -71,7 +74,15 @@ export const PdfToolbar = memo(function PdfToolbar({
         </IconButton>
       </ToolbarGroup>
 
-      <ToolbarGroup>
+      <label className="flex items-center gap-1 text-xs text-muted sm:hidden">
+        <span className="sr-only">Page zoom</span>
+        <select className="min-h-11 rounded-lg bg-surface px-2" value={scale} onChange={(event) => onScaleChange(Number(event.target.value))}>
+          {[...new Set([0.7, 0.85, 1, 1.25, 1.5, 2, 2.4, scale])].sort((a, b) => a - b).map((value) => (
+            <option key={value} value={value}>{value === 1 ? "Fit" : `${Math.round(value * 100)}%`}</option>
+          ))}
+        </select>
+      </label>
+      <ToolbarGroup className="hidden sm:inline-flex">
         <IconButton
           size="sm"
           label="Zoom out"

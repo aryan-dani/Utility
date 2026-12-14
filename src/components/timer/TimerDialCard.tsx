@@ -117,7 +117,7 @@ export function TimerDialCard({
   }, [mode]);
 
   const strokeColorClass = useMemo(() => {
-    if (mode === "work") return "stroke-foreground";
+    if (mode === "work") return "stroke-primary";
     if (mode === "break") return "stroke-muted-hover";
     return "stroke-muted";
   }, [mode]);
@@ -382,7 +382,7 @@ export function TimerDialCard({
           </svg>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-5xl sm:text-6xl font-semibold tabular-nums tracking-tight text-foreground">
+            <span className="text-5xl sm:text-6xl font-display tabular-nums tracking-tight text-foreground">
               {formatTime(timeLeft)}
             </span>
             <div className="flex items-center gap-2.5 mt-4">

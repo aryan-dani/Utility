@@ -143,7 +143,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
     >
       <div
         onClick={() => onToggleExpand(subject.id)}
-        className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 cursor-pointer transition-colors"
+        className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5 cursor-pointer transition-colors"
       >
         <div className="flex items-center gap-4 min-w-0">
           <div
@@ -158,7 +158,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
 
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-foreground tracking-tight truncate max-w-[280px] sm:max-w-md">
+              <h2 className="text-lg font-bold text-foreground tracking-tight leading-snug">
                 {subject.name}
               </h2>
               <Badge uppercase className="font-mono font-bold shrink-0">
@@ -168,8 +168,8 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                 {subject.type} · {subject.credits} CR
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground font-semibold">
-              Syllabus Tracker Core Modules
+            <p className="text-xs text-muted font-semibold">
+              {subject.modules.length} units
             </p>
           </div>
         </div>
@@ -180,7 +180,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
               <span className="text-sm font-extrabold text-foreground block leading-tight tabular-nums">
                 {subPercentage}%
               </span>
-              <span className="text-[10px] text-muted-foreground font-bold tabular-nums">
+              <span className="text-[10px] text-muted font-bold tabular-nums">
                 {masteredCount} Mastered {inProgressCount > 0 && `· ${inProgressCount} IP`}
               </span>
             </div>
@@ -213,7 +213,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
             </div>
           </div>
 
-          <div className="w-9 h-9 rounded-xl bg-surface border border-border flex items-center justify-center text-muted-foreground shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-surface border border-border flex items-center justify-center text-muted shrink-0">
             {isExpanded ? (
               <ChevronUp className="w-4.5 h-4.5" />
             ) : (
@@ -226,7 +226,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
       {isExpanded && matchingResourcesByModule && (
         <div className="border-t border-border/50 bg-surface/10">
           <div className="p-6 space-y-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted mb-1">
               <BookOpen className="w-3.5 h-3.5 text-foreground" />
               Curriculum Units
             </div>
@@ -289,8 +289,8 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                         <p
                           className={`text-xs leading-relaxed font-medium ${
                             isDone
-                              ? "text-muted-foreground opacity-70"
-                              : "text-muted-foreground"
+                              ? "text-muted opacity-70"
+                              : "text-muted"
                           }`}
                         >
                           {mod.desc}
@@ -303,7 +303,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                         className="mt-4 flex flex-wrap gap-2.5 items-center pl-10 z-10"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className="text-[9px] text-muted-foreground font-extrabold uppercase tracking-widest">
+                        <span className="text-[9px] text-muted font-extrabold uppercase tracking-widest">
                           Vault Files:
                         </span>
                         {matches.map((file) => {
@@ -421,7 +421,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
             </div>
 
             <div className="pt-4 flex items-center justify-between border-t border-border/40 mt-6 pl-1 gap-3 flex-wrap">
-              <span className="text-xs text-muted-foreground italic font-medium">
+              <span className="text-xs text-muted italic font-medium">
                 Click any unit block to log completion progress.
               </span>
               <div className="flex items-center gap-3">
@@ -432,7 +432,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
                     semester,
                     subject: subject.name,
                   })}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-foreground hover:underline transition-colors"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-muted hover:text-foreground hover:underline transition-colors"
                 >
                   Open vault
                   <ChevronRight className="w-4 h-4" />

@@ -55,7 +55,7 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border/60">
             {currentBranch.completed.map((sub) => (
-              <div key={sub.id} className="bg-card p-3 sm:p-3.5">
+              <div key={sub.id} className="bg-card p-3 sm:p-3.5 [&_label]:min-h-5 [&_input]:tabular-nums">
                 <Field
                   label={
                     <>
@@ -87,7 +87,7 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border/60">
             {currentBranch.finals.map((sub) => (
-              <div key={sub.id} className="bg-card p-3 sm:p-3.5">
+              <div key={sub.id} className="bg-card p-3 sm:p-3.5 [&_label]:min-h-5 [&_input]:tabular-nums">
                 <Field
                   label={
                     <>
@@ -122,7 +122,7 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
       {isCalculated && (
         <div id="strategy-results" className="space-y-10 pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-1 bg-foreground text-background p-6 sm:p-8 rounded-2xl flex flex-col items-center justify-center text-center shadow-card relative overflow-hidden">
+            <div className="lg:col-span-1 bg-primary text-primary-foreground p-6 sm:p-8 rounded-2xl flex flex-col items-center justify-center text-center shadow-card relative overflow-hidden">
               <p className="text-background/60 text-[10px] font-bold uppercase tracking-widest mb-2">
                 Absolute Best-Case GPA
               </p>

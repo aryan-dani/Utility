@@ -149,7 +149,7 @@ export function OnboardingStory() {
     setStep((s) => s + 1);
   };
 
-  const canClose = kind === "returning" || step === lastNewStep;
+  const canClose = !saving;
 
   return (
     <Modal
@@ -159,7 +159,7 @@ export function OnboardingStory() {
       }}
       showClose={canClose}
       size="md"
-      title={kind === "returning" ? "Still here. Thank you." : current.title}
+      title={kind === "returning" ? "Your workspace" : current.title}
     >
       {kind === "returning" ? (
         <ReturningBody

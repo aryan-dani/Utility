@@ -43,7 +43,7 @@ export const CLIPBOARD_LINK: NavLinkItem = {
 
 export const PINNED_LINKS: NavLinkItem[] = [
   HOME_LINK,
-  { href: "/resources", label: "Resources", Icon: FileText, featured: true, desc: "Subject files. Notes are reference-only" },
+  { href: "/resources", label: "Vault", Icon: FileText, desc: "Subject files. Notes are reference-only" },
   { href: "/ask", label: "Ask AI", Icon: Brain, desc: "RAG-powered academic assistant" },
   { href: "/planner", label: "Study Planner", Icon: CalendarCheck, desc: "Collaborative schedule & logs" },
 ];
@@ -62,7 +62,7 @@ export const CAMPUS_LINKS: NavLinkItem[] = [
 export const TOOL_LINKS: NavLinkItem[] = [
   { href: "/timer", label: "Focus Timer", Icon: Timer, desc: "Pomodoro study sessions" },
   { href: "/gpa", label: "GPA Calculator", Icon: GraduationCap, desc: "Track and project your grades" },
-  { href: "/srs", label: "SRS Flashcards", Icon: Layers, desc: "Spaced repetition reviewer" },
+  { href: "/srs", label: "Flashcards", Icon: Layers, desc: "Spaced repetition reviewer" },
   CLIPBOARD_LINK,
   { href: "/notes", label: "Notes", Icon: StickyNote, desc: "Markdown stored on the home server" },
 ];
@@ -83,7 +83,8 @@ export const MORE_GROUP_LINKS: NavLinkItem[] = [
 ];
 
 export const MORE_LINKS: NavLinkItem[] = [
-  ...ACADEMIC_LINKS,
+  ...PINNED_LINKS.filter((item) => item.href === "/ask"),
+  ...ACADEMIC_LINKS.filter((item) => item.href !== "/syllabus"),
   ...TOOL_LINKS,
   ...MORE_GROUP_LINKS,
 ];
@@ -91,7 +92,7 @@ export const MORE_LINKS: NavLinkItem[] = [
 export const PHONE_TABS: Array<Pick<NavLinkItem, "href" | "label" | "Icon">> = [
   HOME_LINK,
   { href: "/resources", label: "Vault", Icon: FileText },
-  { href: "/ask", label: "Ask", Icon: Brain },
+  { href: "/syllabus", label: "Syllabus", Icon: BookOpen },
   { href: "/planner", label: "Planner", Icon: CalendarCheck },
 ];
 

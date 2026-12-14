@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LazyMotion, domMax } from "framer-motion";
+import { LazyMotion, MotionConfig, domMax } from "framer-motion";
 import { ThemeProvider, useTheme } from "next-themes";
 import dynamic from "next/dynamic";
 import { Toaster } from "sonner";
@@ -45,7 +45,8 @@ function ToasterProvider() {
       closeButton={false}
       richColors={false}
       expand={false}
-      visibleToasts={4}
+      visibleToasts={2}
+      mobileOffset={{ bottom: "calc(4rem + env(safe-area-inset-bottom))", left: 12, right: 12 }}
       duration={4000}
       offset={
         standalone
@@ -63,23 +64,25 @@ function ToasterProvider() {
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <LazyMotion features={domMax}>
-      <ThemeProvider
-        attribute="class"
-        defaultTheme="system"
-        enableSystem
-        disableTransitionOnChange={false}
-        storageKey="utility-theme"
-      >
-        <ThemeColorSync />
-        <CampusOriginGuard />
-        <NavigationProgress />
-        <CommandShortcuts />
-        {children}
-        <CommandPaletteHost />
-        <PwaUpdater />
-        <ToasterProvider />
-      </ThemeProvider>
-    </LazyMotion>
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={domMax}>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+          storageKey="utility-theme"
+        >
+          <ThemeColorSync />
+          <CampusOriginGuard />
+          <NavigationProgress />
+          <CommandShortcuts />
+          {children}
+          <CommandPaletteHost />
+          <PwaUpdater />
+          <ToasterProvider />
+        </ThemeProvider>
+      </LazyMotion>
+    </MotionConfig>
   );
 }
