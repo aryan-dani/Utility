@@ -108,7 +108,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: SW_RECOVERY_SCRIPT }}
         />
       </head>
-      <body className={`${inter.className} antialiased min-h-dvh bg-background text-foreground overflow-x-hidden`}>
+      <body className={`${manrope.className} antialiased min-h-dvh bg-background text-foreground overflow-x-hidden`}>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded-md focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:text-background"
