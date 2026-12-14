@@ -11,6 +11,7 @@ export const PdfFindBar = memo(function PdfFindBar({
   hitIndex,
   hitCount,
   indexing,
+  failed = false,
   onQueryChange,
   onStepHit,
   onClose,
@@ -20,20 +21,23 @@ export const PdfFindBar = memo(function PdfFindBar({
   hitIndex: number;
   hitCount: number;
   indexing: boolean;
+  failed?: boolean;
   onQueryChange: (q: string) => void;
   onStepHit: (dir: number) => void;
   onClose: () => void;
 }) {
   const status =
-    hitCount === 0
-      ? query.trim()
-        ? indexing
-          ? "Indexing…"
-          : "No matches"
-        : indexing
-          ? "Indexing…"
-          : "Type to search"
-      : `${hitIndex + 1} of ${hitCount}`;
+    failed && hitCount === 0
+      ? "Index failed"
+      : hitCount === 0
+        ? query.trim()
+          ? indexing
+            ? "Indexing…"
+            : "No matches"
+          : indexing
+            ? "Indexing…"
+            : "Type to search"
+        : `${hitIndex + 1} of ${hitCount}`;
 
   return (
     <div className="shrink-0 border-b border-border bg-background-subtle px-3 py-2">

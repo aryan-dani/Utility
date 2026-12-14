@@ -20,6 +20,7 @@ export const PdfToolbar = memo(function PdfToolbar({
   jumpValue,
   scale,
   textReady,
+  indexFailed = false,
   findDisabled,
   onJumpChange,
   onJumpSubmit,
@@ -33,6 +34,7 @@ export const PdfToolbar = memo(function PdfToolbar({
   jumpValue: string;
   scale: number;
   textReady: boolean;
+  indexFailed?: boolean;
   findDisabled: boolean;
   onJumpChange: (val: string) => void;
   onJumpSubmit: () => void;
@@ -122,7 +124,9 @@ export const PdfToolbar = memo(function PdfToolbar({
       >
         <Search className="h-3.5 w-3.5" />
         Find
-        {textReady ? (
+        {indexFailed ? (
+          <span className="text-2xs text-muted/70 ml-0.5">Failed</span>
+        ) : textReady || findDisabled ? (
           <Kbd className="hidden sm:inline-flex ml-0.5">Ctrl F</Kbd>
         ) : (
           <span className="text-2xs text-muted/70 ml-0.5">Indexing…</span>

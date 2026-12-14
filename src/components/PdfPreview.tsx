@@ -20,6 +20,7 @@ import {
 import { createPdfRangeLoader, PDF_RANGE_CHUNK_SIZE, readPdfPrefix } from "@/lib/resources/pdfRange";
 import { loadPdfRuntime } from "@/lib/resources/pdfRuntime";
 import { pageAtScrollTop } from "@/lib/pdfPageLayout";
+import { collectPdfPageText } from "@/lib/resources/pdfIndex";
 import { preferredPdfRangeUrls } from "@/lib/resources/pdfSource";
 import { setReadingProgress } from "@/lib/readingProgress";
 import { updateRecentPage } from "@/lib/recentResources";
@@ -120,6 +121,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     const [failed, setFailed] = useState(false);
     const [loading, setLoading] = useState(true);
     const [textReady, setTextReady] = useState(false);
+    const [indexFailed, setIndexFailed] = useState(false);
     const [heights, setHeights] = useState<Record<number, number>>({});
     const [visible, setVisible] = useState<Set<number>>(() => new Set([1, 2, 3, 4]));
     const [retry, setRetry] = useState(0);
@@ -287,6 +289,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         setFailed(false);
         setOfflineStatus("idle");
         setTextReady(false);
+        setIndexFailed(false);
         setPdf(null);
         setPageCount(0);
         setPage(1);
@@ -382,25 +385,27 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       };
     }, [driveId, ext, sourceUrl, driveUrl, byteLength, initialPage, contentVersion, retry]);
 
-    // Reading only fetches visible pages. Index the whole document when Find is used.
+    // Index after the document opens, including a copy served from the device cache.
     useEffect(() => {
-      if (!findOpen || !pdf || textReady) return;
+      if (!pdf) return;
       let cancelled = false;
-      const texts: string[] = [];
-      void (async () => {
-        for (let n = 1; n <= pdf.numPages && !cancelled; n++) {
-          const page = await pdf.getPage(n);
-          const content = await page.getTextContent();
-          if (cancelled) return;
-          texts[n] = content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
-          if (n === 1 || n % 10 === 0 || n === pdf.numPages) setPageTexts(texts.slice());
-        }
-        if (!cancelled) setTextReady(true);
-      })().catch(() => {
-        if (!cancelled) setTextReady(true);
+      const signal = new AbortController();
+      void collectPdfPageText(pdf, {
+        signal: signal.signal,
+        onPage: (texts) => {
+          if (!cancelled) setPageTexts(texts);
+        },
+      }).then((result) => {
+        if (cancelled) return;
+        setPageTexts(result.texts);
+        if (result.complete) setTextReady(true);
+        else setIndexFailed(true);
       });
-      return () => { cancelled = true; };
-    }, [findOpen, pdf, textReady]);
+      return () => {
+        cancelled = true;
+        signal.abort();
+      };
+    }, [pdf]);
 
     async function saveOffline() {
       if (!sourceUrl || downloadControllerRef.current) return;
@@ -642,6 +647,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           jumpValue={jumpValue}
           scale={scale}
           textReady={textReady}
+          indexFailed={indexFailed}
           findDisabled={!pdf}
           onJumpChange={setJumpValue}
           onJumpSubmit={handleJumpSubmit}
@@ -691,7 +697,8 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
             query={findQuery}
             hitIndex={clampedHitIndex}
             hitCount={hits.length}
-            indexing={!textReady}
+            indexing={Boolean(pdf) && !textReady && !indexFailed}
+            failed={indexFailed}
             onQueryChange={handleFindQueryChange}
             onStepHit={goHit}
             onClose={() => setFindOpen(false)}
