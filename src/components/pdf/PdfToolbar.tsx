@@ -2,8 +2,10 @@
 
 import { memo } from "react";
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
+  Download,
   Search,
   ZoomIn,
   ZoomOut,
@@ -27,6 +29,10 @@ export const PdfToolbar = memo(function PdfToolbar({
   onPageChange,
   onScaleChange,
   onOpenFind,
+  offlineStatus = "idle",
+  onSaveOffline,
+  onRemoveOffline,
+  downloadHref,
 }: {
   title: string;
   page: number;
@@ -41,9 +47,29 @@ export const PdfToolbar = memo(function PdfToolbar({
   onPageChange: (nextPage: number) => void;
   onScaleChange: (nextScale: number) => void;
   onOpenFind: () => void;
+  offlineStatus?: "idle" | "saving" | "saved" | "failed";
+  onSaveOffline?: () => void;
+  onRemoveOffline?: () => void;
+  downloadHref?: string | null;
 }) {
+  const saveLabel =
+    offlineStatus === "saving"
+      ? "Saving…"
+      : offlineStatus === "saved"
+        ? "Saved in this browser"
+        : offlineStatus === "failed"
+          ? "Couldn’t save offline"
+          : "Save offline";
+  const saveHint =
+    offlineStatus === "saving"
+      ? "Tap to cancel"
+      : offlineStatus === "saved"
+        ? "Ready the next time you open it"
+        : offlineStatus === "failed"
+          ? "Check your connection, then try again"
+          : "Keeps it in this browser";
   return (
-    <Toolbar className="shrink-0">
+    <Toolbar className="shrink-0 bg-background" aria-label={title}>
       <ToolbarGroup>
         <IconButton
           size="sm"
@@ -76,15 +102,7 @@ export const PdfToolbar = memo(function PdfToolbar({
         </IconButton>
       </ToolbarGroup>
 
-      <label className="flex items-center gap-1 text-xs text-muted sm:hidden">
-        <span className="sr-only">Page zoom</span>
-        <select className="min-h-11 rounded-lg bg-surface px-2" value={scale} onChange={(event) => onScaleChange(Number(event.target.value))}>
-          {[...new Set([0.7, 0.85, 1, 1.25, 1.5, 2, 2.4, scale])].sort((a, b) => a - b).map((value) => (
-            <option key={value} value={value}>{value === 1 ? "Fit" : `${Math.round(value * 100)}%`}</option>
-          ))}
-        </select>
-      </label>
-      <ToolbarGroup className="hidden sm:inline-flex">
+      <ToolbarGroup>
         <IconButton
           size="sm"
           label="Zoom out"
@@ -105,7 +123,7 @@ export const PdfToolbar = memo(function PdfToolbar({
         <button
           type="button"
           onClick={() => onScaleChange(1)}
-          className="px-1.5 min-h-8 rounded-md text-2xs font-bold uppercase tracking-wide text-muted hover:text-foreground"
+          className="min-h-11 sm:min-h-8 px-2.5 rounded-md text-xs font-semibold text-muted hover:text-foreground"
         >
           Fit
         </button>
@@ -116,7 +134,7 @@ export const PdfToolbar = memo(function PdfToolbar({
         disabled={findDisabled}
         onClick={onOpenFind}
         className={cn(
-          "inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold",
+          "inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold",
           !findDisabled
             ? "text-muted hover:text-foreground"
             : "text-muted/50 cursor-not-allowed",
@@ -133,9 +151,46 @@ export const PdfToolbar = memo(function PdfToolbar({
         )}
       </button>
 
-      <span className="ml-auto truncate text-muted text-xs hidden md:inline">
-        {title}
-      </span>
+      <div className="flex w-full flex-wrap items-stretch gap-2 sm:ml-auto sm:w-auto">
+        {onSaveOffline ? (
+          <div className="flex min-w-0 items-stretch gap-2">
+            <button
+              type="button"
+              onClick={onSaveOffline}
+              disabled={offlineStatus === "saved"}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-left text-foreground disabled:opacity-80"
+            >
+              <Bookmark className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold leading-tight">{saveLabel}</span>
+                <span className="block text-2xs text-muted leading-tight">{saveHint}</span>
+              </span>
+            </button>
+            {offlineStatus === "saved" && onRemoveOffline ? (
+              <button
+                type="button"
+                onClick={onRemoveOffline}
+                className="min-h-11 px-2 text-xs text-muted underline underline-offset-2"
+              >
+                Remove
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {downloadHref ? (
+          <a
+            href={downloadHref}
+            download
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-background px-3 text-foreground"
+          >
+            <Download className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold leading-tight">Download</span>
+              <span className="block text-2xs text-muted leading-tight">Saves a copy on this computer</span>
+            </span>
+          </a>
+        ) : null}
+      </div>
     </Toolbar>
   );
 });

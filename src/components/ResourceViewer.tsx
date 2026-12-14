@@ -425,7 +425,7 @@ export default function ResourceViewer({
               ) : null}
             </span>
           }
-          hints={["O", "F", "D", "Esc"]}
+          hints={usePdfJs ? undefined : ["O", "F", "D", "Esc"]}
           actions={
             <>
               {isNotebook && colabUrl ? (
@@ -479,7 +479,11 @@ export default function ResourceViewer({
                 ref={downloadRef}
                 href={downloadUrl}
                 download
-                className="inline-flex shrink-0 items-center justify-center rounded-lg transition-colors text-muted hover:text-foreground hover:bg-surface/80 min-h-11 min-w-11 h-11 w-11 sm:min-h-9 sm:min-w-9 sm:h-9 sm:w-9"
+                className={
+                  usePdfJs
+                    ? "sr-only"
+                    : "inline-flex shrink-0 items-center justify-center rounded-lg transition-colors text-muted hover:text-foreground hover:bg-surface/80 min-h-11 min-w-11 h-11 w-11 sm:min-h-9 sm:min-w-9 sm:h-9 sm:w-9"
+                }
                 title="Download (D)"
                 aria-label="Download"
               >
@@ -630,6 +634,7 @@ export default function ResourceViewer({
                   sourceUrl={nativePdfUrl}
                   driveUrl={driveId ? getDirectDownloadUrl(driveId) : null}
                   byteLength={nativeMeta?.bytes ?? null}
+                  downloadHref={downloadUrl}
                   initialPage={initialPage}
                   contentVersion={nativePdfUrl ? nativeMeta?.hash : null}
                   onFirstPaint={dismissFirstPage}

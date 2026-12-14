@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ExternalLink, Download } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import {
   driveIdFromDownloadUrl,
   matchCachedDriveFile,
@@ -46,6 +46,8 @@ interface PdfPreviewProps {
   driveUrl?: string | null;
   /** Known file size. Lets pdf.js range-read without a full download. */
   byteLength?: number | null;
+  /** Saves a copy onto the computer. Separate from Save offline. */
+  downloadHref?: string | null;
   contentVersion?: string | null;
   /** 1-based page to restore once the document opens. */
   initialPage?: number | null;
@@ -79,6 +81,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       sourceUrl,
       driveUrl = null,
       byteLength = null,
+      downloadHref = null,
       contentVersion = null,
       initialPage = null,
       onReady,
@@ -654,42 +657,26 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           onPageChange={scrollToPage}
           onScaleChange={setScale}
           onOpenFind={openFindBar}
-        />
-
-        {sourceUrl && (
-          <div className="flex items-center gap-3 border-b border-border px-3 py-1 text-xs">
-            <button
-              type="button"
-              className="inline-flex min-h-11 items-center gap-2 text-foreground"
-              disabled={offlineStatus === "saved"}
-              onClick={() => {
-                if (offlineStatus === "saving") {
-                  downloadControllerRef.current?.abort();
-                  setOfflineStatus("idle");
-                } else {
-                  void saveOffline();
+          offlineStatus={sourceUrl ? offlineStatus : undefined}
+          onSaveOffline={
+            sourceUrl
+              ? () => {
+                  if (offlineStatus === "saving") {
+                    downloadControllerRef.current?.abort();
+                    setOfflineStatus("idle");
+                  } else if (offlineStatus !== "saved") {
+                    void saveOffline();
+                  }
                 }
-              }}
-            >
-              <Download aria-hidden="true" className="h-4 w-4" />
-              {offlineStatus === "saving" ? "Cancel download" : offlineStatus === "saved" ? "Available offline" : "Save offline"}
-            </button>
-            {offlineStatus === "saved" && (
-              <button
-                type="button"
-                className="min-h-11 text-muted underline underline-offset-2"
-                onClick={() => {
-                  void removeOfflinePdf(driveId, contentVersion)
-                    .then(() => setOfflineStatus("idle"))
-                    .catch(() => setOfflineStatus("failed"));
-                }}
-              >
-                Remove offline copy
-              </button>
-            )}
-            {offlineStatus === "failed" && <span role="status">Couldn’t update the offline copy. Check your connection or device storage.</span>}
-          </div>
-        )}
+              : undefined
+          }
+          onRemoveOffline={() => {
+            void removeOfflinePdf(driveId, contentVersion)
+              .then(() => setOfflineStatus("idle"))
+              .catch(() => setOfflineStatus("failed"));
+          }}
+          downloadHref={downloadHref || fallbackUrl}
+        />
 
         {findOpen && (
           <PdfFindBar
