@@ -60,7 +60,7 @@ export function VideoDialog({
         transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
         className={cn(
           "relative flex w-full max-h-[min(100dvh-2rem,40rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg",
-          wide ? "max-w-2xl" : "max-w-lg",
+          wide ? "max-w-5xl max-h-[92dvh]" : "max-w-lg",
         )}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">

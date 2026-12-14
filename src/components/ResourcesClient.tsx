@@ -228,7 +228,7 @@ export default function ResourcesClient() {
       view?: string | null;
       folder?: string | null;
     }) => {
-      const params = new URLSearchParams(searchParams.toString());
+      const params = new URLSearchParams(window.location.search);
       params.set("year", academicYear);
       params.set("branch", branch);
       params.set("semester", String(semester));
@@ -249,10 +249,11 @@ export default function ResourcesClient() {
       if (folder) params.set("folder", folder);
       else params.delete("folder");
 
+      if (view !== params.get("view")) params.delete("page");
       if (view) params.set("view", view);
       else params.delete("view");
 
-      const current = new URLSearchParams(searchParams.toString());
+      const current = new URLSearchParams(window.location.search);
       current.set("year", academicYear);
       current.set("branch", branch);
       current.set("semester", String(semester));
@@ -271,10 +272,13 @@ export default function ResourcesClient() {
       const nextQs = params.toString();
       const nextUrl = nextQs ? `${pathname}?${nextQs}` : pathname;
       // Keep subject/filter changes in place via History API to avoid remounting the catch-all page.
-      window.history.replaceState(window.history.state, "", nextUrl);
+      if (view && !current.get("view") && !window.history.state?.utilityReader) {
+        window.history.pushState({ utilityReader: true }, "", nextUrl);
+      } else {
+        window.history.replaceState(window.history.state, "", nextUrl);
+      }
     },
     [
-      searchParams,
       academicYear,
       branch,
       semester,
@@ -568,6 +572,7 @@ export default function ResourcesClient() {
 
   const openResource = useCallback(
     (item: ResourceItem, page?: number | null) => {
+      didOpenInitialViewRef.current = true;
       if (item.native?.ext === "pdf") void loadPdfRuntime().catch(() => {});
       lastUserSubjectRef.current = item.subject_name;
       setSelectedSubject(item.subject_name);
@@ -627,7 +632,25 @@ export default function ResourcesClient() {
     [academicYear, branch, semester],
   );
 
+  useEffect(() => {
+    function restoreReader() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("view");
+      const item = id ? resourceById.get(id) : null;
+      const folder = params.get("folder");
+      setActiveFolderId(parseResourceFolder(folder));
+      setViewerResource(item ?? null);
+      setViewerPage(item ? Number(params.get("page")) || getReadingProgress(item.id) : null);
+    }
+    window.addEventListener("popstate", restoreReader);
+    return () => window.removeEventListener("popstate", restoreReader);
+  }, [resourceById]);
+
   const closeViewer = useCallback(() => {
+    if (window.history.state?.utilityReader) {
+      window.history.back();
+      return;
+    }
     setViewerResource(null);
     setViewerPage(null);
   }, []);

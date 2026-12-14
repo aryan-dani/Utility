@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
 import remarkGfm from "remark-gfm";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui";
@@ -179,10 +182,10 @@ export default function NotebookViewer({ content }: { content: string }) {
             return (
               <div
                 key={index}
-                className="rounded-xl border border-border bg-card px-4 py-4 sm:px-5"
+                className="rounded-2xl border border-border bg-card px-4 py-4 sm:px-5"
               >
                 <div className="prose dark:prose-invert prose-sm max-w-none prose-headings:text-foreground prose-p:text-foreground-subtle prose-strong:text-foreground prose-a:text-primary prose-code:text-foreground prose-pre:bg-surface">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                     {source}
                   </ReactMarkdown>
                 </div>
@@ -196,7 +199,7 @@ export default function NotebookViewer({ content }: { content: string }) {
             return (
               <div
                 key={index}
-                className="rounded-xl border border-border overflow-hidden bg-surface"
+                className="rounded-2xl border border-border overflow-hidden bg-surface"
               >
                 <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border/50 bg-background/80">
                   <span className="text-[10px] font-mono font-bold text-primary/90 tracking-wide">
@@ -207,7 +210,12 @@ export default function NotebookViewer({ content }: { content: string }) {
                 <pre className="px-4 py-3 text-[12px] sm:text-[13px] leading-relaxed font-mono text-foreground whitespace-pre-wrap overflow-x-auto">
                   <code>{source}</code>
                 </pre>
-                <CellOutputs outputs={cell.outputs || []} />
+                {Boolean(cell.outputs?.length) && (
+                  <details open>
+                    <summary className="cursor-pointer px-4 py-2 text-xs font-medium bg-card">Output</summary>
+                    <CellOutputs outputs={cell.outputs || []} />
+                  </details>
+                )}
               </div>
             );
           }

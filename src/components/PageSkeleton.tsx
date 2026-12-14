@@ -51,7 +51,7 @@ export default function PageSkeleton({
       ) : (
         <>
           <div className="skeleton h-8 w-48 rounded-lg mb-2" />
-          <div className="skeleton h-4 w-80 rounded-md mb-8" />
+          <div className="skeleton h-4 w-80 max-w-full rounded-md mb-8" />
           <div className="skeleton h-3 w-full rounded-full mb-8 max-w-xl" />
           <div className="skeleton-stack space-y-3">
             {Array.from({ length: 6 }).map((_, i) => (

@@ -29,7 +29,14 @@ for (const width of [320, 390, 820, 1440, 1920]) {
     await expect(page.getByRole("button", { name: "Search files, subjects and tools" })).toBeInViewport();
     await page.evaluate(() => document.fonts.ready);
     if (width === 390 || width === 1440) {
-      await expect(library).toHaveScreenshot(`reading-cover-${width}.png`, { maxDiffPixelRatio: 0.025 });
+      if (width === 390) {
+        await expect(library).toHaveCSS("height", "176px");
+        await expect(library).toHaveCSS("width", "358px");
+        await expect(library.locator("strong")).toHaveText("Your course library");
+      }
+      // The Windows reference and Linux Chromium rasterize small text differently.
+      const maxDiffPixelRatio = width === 390 && process.platform === "linux" ? 0.04 : 0.025;
+      await expect(library).toHaveScreenshot(`reading-cover-${width}.png`, { maxDiffPixelRatio });
     }
     await page.screenshot({ path: info.outputPath("home.png") });
     await page.goto(`/resources?${scope}`);
@@ -171,4 +178,8 @@ test("reader reuses verified bytes and switches files without losing the subject
   await page.getByRole("searchbox", { name: "Filter files" }).fill("Unit 2");
   await page.getByRole("button", { name: "AISA Unit 2", exact: true }).click();
   await expect(page.getByRole("dialog", { name: /AISA Unit 2/ })).toBeVisible();
+  await page.goBack();
+  await expect(canvas).toHaveCount(0);
+  await expect(open).toBeVisible();
+  await expect(page).not.toHaveURL(/view=/);
 });

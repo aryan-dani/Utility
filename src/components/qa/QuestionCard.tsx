@@ -199,8 +199,8 @@ const QuestionCard = memo(function QuestionCard({
           </span>
 
           {question.ai_auto_answered && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-2xs font-semibold bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20">
-              <Sparkles className="w-3 h-3 text-violet-500" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-2xs font-semibold bg-surface text-foreground border border-border">
+              <Sparkles className="w-3 h-3 text-muted" />
               <span className="hidden sm:inline">AI Answered</span>
             </span>
           )}

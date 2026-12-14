@@ -143,9 +143,10 @@ export default function QAImageViewer({
           className="fixed inset-0 z-[10000] flex flex-col bg-black/95 select-none"
           role="dialog"
           aria-modal="true"
+          aria-label="Image gallery"
         >
           {/* Top bar controls */}
-          <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-white/10 bg-black/60 z-10 shrink-0">
+          <div className="flex items-center justify-between mx-2 mt-2 sm:mx-6 px-3 py-2 rounded-2xl border border-white/15 bg-gradient-to-b from-white/10 to-white/5 shadow-[var(--glass-rim)] z-10 shrink-0">
             <div className="flex items-center gap-3">
               <span className="text-xs font-semibold text-white/70 tracking-wide font-mono">
                 {currentIndex + 1} / {images.length}
@@ -277,7 +278,7 @@ export default function QAImageViewer({
           </div>
 
           {images.length > 1 && (
-            <div className="flex items-center justify-center gap-2 p-3 bg-black/60 border-t border-white/10 shrink-0">
+            <div className="flex items-center justify-center gap-2 p-3 mx-auto mb-3 max-w-full rounded-2xl bg-white/5 border border-white/10 shrink-0 overflow-x-auto">
               {images.map((src, idx) => (
                 <button
                   key={idx}

@@ -234,6 +234,8 @@ export default function VideosClient() {
   };
 
   const playing = videos.find((video) => video.youtube_id === openId) ?? null;
+  const relatedVideos = playing ? videos.filter((video) =>
+    video.subject === playing.subject && video.youtube_id !== openId).slice(0, 3) : [];
   const shownRequests = user ? requests : [];
 
   async function mutate(path: string) {
@@ -672,6 +674,17 @@ export default function VideosClient() {
             >
               Open on YouTube
             </a>
+            {relatedVideos.length > 0 && (
+              <section aria-label="More from this subject" className="grid gap-2 sm:grid-cols-3 pt-3">
+                {relatedVideos.map((video) => (
+                  <button type="button" key={video.id} onClick={() => openVideo(video.youtube_id)}
+                    className="rounded-xl bg-surface p-3 text-left text-sm hover:bg-surface-hover">
+                    <span className="block truncate text-xs text-muted mb-1">{video.channel}</span>
+                    <span className="line-clamp-2">{video.title}</span>
+                  </button>
+                ))}
+              </section>
+            )}
           </div>
         ) : null}
       </VideoDialog>
