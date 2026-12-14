@@ -26,7 +26,7 @@ async function main() {
         if (preview) metadataPatch.preview = preview;
       } else unavailable++;
     }
-    if (!native.reader && native.bytes >= MIN_READER_BYTES) {
+    if ((id || !native.reader) && native.bytes >= MIN_READER_BYTES) {
       const reader = await prepareReaderPdf(FILES_ROOT, row.id, native.hash, native.bytes).catch(() => null);
       if (reader) metadataPatch.reader = reader;
       else unavailable++;

@@ -192,7 +192,7 @@ body {
   background-size: 5rem 5rem, 5rem 5rem, 1.25rem 1.25rem, 1.25rem 1.25rem;
   background-position: center top;
   color: rgb(var(--foreground));
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-display), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
@@ -872,23 +872,10 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 
 /* ── OS chrome helpers ─────────────────────────────────────────────────────────── */
 
-/* Solid island — no backdrop-filter. Windows Chromium paints text twice
-   when a tall fixed layer blurs the page behind it. */
 .shell-island {
   border-radius: var(--radius-shell);
-  background: rgb(var(--card) / 0.97);
-  border: 1px solid rgb(var(--border) / 0.8);
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.06),
-    0 0 0 1px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgb(var(--border) / .8);
   overflow: hidden;
-}
-.dark .shell-island {
-  background: rgb(var(--card) / 0.97);
-  border-color: rgb(255 255 255 / 0.16);
-  box-shadow:
-    0 24px 64px -16px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgb(255 255 255 / 0.08);
 }
 
 .os-window {
@@ -966,7 +953,7 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   border: 1px solid rgb(var(--border));
   background: rgb(var(--surface));
   color: rgb(var(--muted));
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-display), system-ui, sans-serif;
   font-size: 0.625rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1171,9 +1158,9 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 }
 .dark {
   --glass-rim: inset 0 1px 0 #ffffff38, inset 0 -1px 0 #ffffff09;
-  --glass-light: linear-gradient(132deg, #ffffff0f, transparent 42%, #ffffff04);
+  --glass-light: linear-gradient(132deg, #ffffff12, transparent 42%, #ffffff06);
   --glass-shadow: 0 16px 44px -14px #000c;
-  --glass-fill: rgb(21 21 21 / .86);
+  --glass-fill: rgb(20 20 20 / .9);
 }
 :is(h1,h2,.font-display) {
   font-family: var(--font-display), system-ui, sans-serif;
@@ -1182,23 +1169,53 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   text-wrap: balance;
 }
 pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
-:is(.shell-island,.os-window,.desk-search,.desk-revision,.desk-tools,
-    .rounded-2xl.bg-card,.rounded-3xl.bg-card,[role=dialog].bg-card) {
-  background-image: var(--glass-light);
-  box-shadow: var(--glass-rim), var(--glass-shadow);
-}
-.dark .shell-island {
-  background: linear-gradient(160deg,#202020 0%,#101010 26%,#0c0c0c 75%,#161616);
-  box-shadow: var(--glass-rim),var(--glass-shadow);
-}
-:is(.os-toolbar,.viewer-fullscreen-chrome,.vault-filters,.desk-search, [role=menu]) {
+/* Use a shared surface across the dock, subject controls and section panels.
+   The fixed dock uses a translucent base without filtering the scrolling text. */
+:is(.glass-panel,.shell-island,.os-window,.desk-search,.desk-grid > section,
+    .desk-tools,.os-toolbar,.viewer-fullscreen-chrome,.vault-filters,
+    [role=menu],dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,
+    .bg-card:is(.rounded-xl,.rounded-2xl,.rounded-3xl),
+    :is(section,article,aside,form).border:is(.bg-card,.bg-background,.bg-surface)) {
   background-color: var(--glass-fill);
   background-image: var(--glass-light);
+  border-color: rgb(var(--foreground)/.14);
   box-shadow: var(--glass-rim),var(--glass-shadow);
+}
+.shell-island {
+  background-image: var(--glass-light), linear-gradient(165deg, rgb(var(--foreground)/.035), transparent 35%, transparent 75%, rgb(var(--foreground)/.028));
+}
+:is(.glass-panel,.shell-island,.desk-grid,.os-window,[role=dialog]) :is(.bg-card,.bg-surface).rounded-xl,
+:is(.rounded-lg,.rounded-xl).border.bg-surface,
+:is(button,a)[aria-pressed=true],.desk-tools > :is(a,button,.desk-ask) {
+  background-image: var(--glass-light);
+  box-shadow: var(--glass-rim);
+}
+:is(button,input,select,textarea).border:not(.bg-primary,.bg-destructive) {
+  box-shadow: var(--glass-rim);
+}
+:is(input,textarea,select):focus-visible {
+  outline: 2px solid rgb(var(--foreground)/.8);
+  outline-offset: 2px;
+}
+:is(h3,h4,h5,h6,button,input,textarea,select,.font-sans,.file-entry-open,.shell-island) {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+:is(h3,h4,h5,h6,.file-entry-open .font-semibold) { letter-spacing: -.02em; }
+:is(.prose,.reading-label,.reading-action) { font-family: var(--font-sans), system-ui, sans-serif; }
+:is(pre,code,kbd,textarea.font-mono,input.font-mono) { font-family: var(--font-code),monospace; }
+.glass-panel .file-entry { background: transparent; }
+.glass-panel .file-entry:hover,.glass-panel .file-entry:focus-within {
+  background: rgb(var(--foreground)/.055);
+}
+.glass-panel > .file-cell + .file-cell { border-top: 1px solid rgb(var(--foreground)/.085); }
+.file-cell { min-width: 0; }
+.vault-filters { border: 1px solid rgb(var(--foreground)/.12); }
+:is(.vault-filters,.viewer-fullscreen-chrome,.os-toolbar) {
+  background-color: rgb(var(--card)/.94);
 }
 @supports (backdrop-filter: blur(1px)) {
   @media (prefers-reduced-transparency: no-preference) {
-    :is(.os-toolbar,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu]) {
+    :is(.os-toolbar,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu],.mobile-glass-header) {
       backdrop-filter: blur(16px) saturate(.65);
     }
   }

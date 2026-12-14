@@ -70,7 +70,7 @@ export async function optimizeFirstPage(root: string, id: string, hash: string):
 
 export const MIN_READER_BYTES = 4 * 1024 * 1024;
 
-/** Collapse incremental cross-reference chains and put the first page up front.
+/** Group page dictionaries in object streams so PDF.js can resolve the page tree in fewer reads.
  * Hash the output independently so original downloads and pins keep their identity. */
 export async function prepareReaderPdf(root: string, id: string, hash: string, bytes: number) {
   if (!/^[\w-]{1,128}$/.test(id) || !/^[a-f0-9]{32}$/.test(hash) ||
@@ -79,7 +79,7 @@ export async function prepareReaderPdf(root: string, id: string, hash: string, b
   const temporary = join(folder, `.reader-${randomUUID()}.tmp`);
   try {
     await render("prlimit", [`--as=${RENDER_ADDRESS_SPACE}`, `--fsize=${MAX_PDF_BYTES}`, "--",
-      "qpdf", "--linearize", "--object-streams=generate", "--deterministic-id",
+      "qpdf", "--object-streams=generate", "--deterministic-id",
       join(folder, hash + ".pdf"), temporary],
       { timeout: 30000, killSignal: "SIGKILL", maxBuffer: 64 * 1024 });
     const { size } = await stat(temporary);

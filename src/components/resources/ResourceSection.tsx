@@ -215,7 +215,7 @@ const ResourceSection = memo(function ResourceSection({
           {useFolders && folders && flattenAllSingles ? (
             <div
               ref={scrollRef}
-              className="grid grid-cols-1 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm"
+              className="glass-panel grid grid-cols-1 rounded-2xl overflow-hidden border border-border/70 shadow-sm"
             >
               {singletonCardItems.map((item) => {
                 const folderMatch = folders.find(
@@ -230,7 +230,7 @@ const ResourceSection = memo(function ResourceSection({
                     {...(folderMatch && activeFolderId === folderMatch.id
                       ? { "data-folder-scroll": folderMatch.id }
                       : {})}
-                    className={`h-full bg-card ${
+                    className={`file-cell h-full ${
                       highlighted ? "ring-2 ring-inset ring-foreground/20" : ""
                     }`}
                   >
@@ -250,7 +250,7 @@ const ResourceSection = memo(function ResourceSection({
           ) : null}
 
           {(useFolders && folders && !flattenAllSingles) || fileRows.length > 0 ? (
-            <div className="rounded-xl border border-border/70 overflow-hidden shadow-sm bg-card">
+            <div className="glass-panel rounded-2xl border border-border/70 overflow-hidden">
               {useFolders &&
                 folders &&
                 !flattenAllSingles &&
@@ -312,9 +312,9 @@ const ResourceSection = memo(function ResourceSection({
           ) : null}
 
           {!useFolders && items.length > 0 ? (
-            <div className="grid grid-cols-1 gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm">
+            <div className="glass-panel grid grid-cols-1 rounded-2xl overflow-hidden border border-border/70 shadow-sm">
               {items.map((item) => (
-                <div key={item.id} className="h-full bg-card">
+                <div key={item.id} className="file-cell h-full">
                   <ResourceCard
                     item={item}
                     onOpenResource={onOpenResource}
