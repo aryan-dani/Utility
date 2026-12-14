@@ -5,7 +5,7 @@ import { useTheme } from "next-themes";
 import { useIsClient } from "@/lib/clientHooks";
 
 const LIGHT = "#f8f7f3";
-const DARK = "#101319";
+const DARK = "#000000";
 
 export function ThemeColorSync() {
   const { resolvedTheme } = useTheme();

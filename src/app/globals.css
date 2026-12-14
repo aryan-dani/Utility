@@ -34,8 +34,8 @@
   /* Paper and ink */
   --background: 248 247 243;
   --background-subtle: 241 239 234;
-  --foreground: 24 32 44;
-  --foreground-subtle: 77 83 92;
+  --foreground: 24 24 24;
+  --foreground-subtle: 82 82 82;
 
   --card: 255 254 252;
   --card-hover: 245 244 240;
@@ -43,11 +43,11 @@
   --surface: 238 238 234;
   --surface-hover: 228 230 229;
 
-  --border: 214 215 211;
-  --border-strong: 119 124 132;
+  --border: 214 214 214;
+  --border-strong: 120 120 120;
 
-  --muted: 91 98 109;
-  --muted-hover: 55 62 74;
+  --muted: 96 96 96;
+  --muted-hover: 64 64 64;
 
   --primary: 9 9 11;
   --primary-hover: 39 39 42;
@@ -109,23 +109,23 @@
 }
 
 .dark {
-  /* Dark Mode — ink on near-black (lifted paper, visible hairlines) */
-  --background: 16 19 25;
-  --background-subtle: 20 24 32;
-  --foreground: 240 238 231;
-  --foreground-subtle: 191 193 199;
+  /* Pitch black monochrome. Surfaces are neutral gray (equal channels). */
+  --background: 0 0 0;
+  --background-subtle: 10 10 10;
+  --foreground: 245 245 245;
+  --foreground-subtle: 196 196 196;
 
-  --card: 25 30 39; /* Elevated obsidian paper above canvas */
-  --card-hover: 32 39 50;
+  --card: 18 18 18;
+  --card-hover: 26 26 26;
 
-  --surface: 35 41 52; /* Subtle secondary surface */
-  --surface-hover: 44 52 65;
+  --surface: 28 28 28;
+  --surface-hover: 36 36 36;
 
-  --border: 59 66 78; /* Quiet hairline boundary without grey wireframe glare */
-  --border-strong: 128 138 154; /* Crisp Zinc-400 hover/focus border */
+  --border: 42 42 42;
+  --border-strong: 82 82 82;
 
-  --muted: 173 181 194;
-  --muted-hover: 216 221 229;
+  --muted: 161 161 161;
+  --muted-hover: 212 212 212;
 
   --primary: 250 250 250;
   --primary-hover: 212 212 216;
@@ -1107,7 +1107,6 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 
 
 /* Home, navigation and library */
-[data-app-chrome].shell-island { border-radius: 0; border-width: 0 1px 0 0; box-shadow: none; }
 .desk-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; padding-block: clamp(1.5rem,5vw,4.5rem) 1.75rem; }
 .desk-heading h1 { font-size: clamp(2.9rem,6.8vw,6rem); line-height: 1; margin-top: .6rem; }
 .desk-heading h1 span, .semester-label span { color: rgb(var(--primary)); }
