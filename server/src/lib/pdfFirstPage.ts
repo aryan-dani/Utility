@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
 import { access, rename, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -61,6 +62,34 @@ export async function optimizeFirstPage(root: string, id: string, hash: string):
       return { width, height, bytes: size, format: "webp" };
     }
     return { width, height, bytes: jpeg.size, format: "jpg" };
+  } finally {
+    await unlink(temporary).catch(() => {});
+  }
+}
+
+
+export const MIN_READER_BYTES = 4 * 1024 * 1024;
+
+/** Collapse incremental cross-reference chains and put the first page up front.
+ * Hash the output independently so original downloads and pins keep their identity. */
+export async function prepareReaderPdf(root: string, id: string, hash: string, bytes: number) {
+  if (!/^[\w-]{1,128}$/.test(id) || !/^[a-f0-9]{32}$/.test(hash) ||
+      !Number.isSafeInteger(bytes) || bytes < MIN_READER_BYTES || bytes > MAX_PDF_BYTES) return null;
+  const folder = join(root, "r", id);
+  const temporary = join(folder, `.reader-${randomUUID()}.tmp`);
+  try {
+    await render("prlimit", [`--as=${RENDER_ADDRESS_SPACE}`, `--fsize=${MAX_PDF_BYTES}`, "--",
+      "qpdf", "--linearize", "--object-streams=generate", "--deterministic-id",
+      join(folder, hash + ".pdf"), temporary],
+      { timeout: 30000, killSignal: "SIGKILL", maxBuffer: 64 * 1024 });
+    const { size } = await stat(temporary);
+    if (!size || size > bytes * 1.1) return null;
+    const digest = createHash("sha256");
+    for await (const chunk of createReadStream(temporary)) digest.update(chunk);
+    const readerHash = digest.digest("hex").slice(0, 32);
+    if (readerHash === hash) return null;
+    await rename(temporary, join(folder, readerHash + ".pdf"));
+    return { hash: readerHash, bytes: size };
   } finally {
     await unlink(temporary).catch(() => {});
   }

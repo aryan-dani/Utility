@@ -24,7 +24,7 @@ FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV TZ=Asia/Kolkata
-RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils webp \
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils webp qpdf \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --create-home utility
 # node_modules links the shim by absolute path (/scripts/...), so copy it into the runtime image too.

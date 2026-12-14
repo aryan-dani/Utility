@@ -24,7 +24,7 @@ import { embedBatch } from "../../lib/embed.js";
 import { syncCatalogs } from "../../lib/catalogSync.js";
 import { chunkText } from "../../lib/textChunks.js";
 import { indexPdfBuffer } from "../../lib/pdfIndex.js";
-import { ensurePdfFirstPage, optimizeFirstPage } from "../../lib/pdfFirstPage.js";
+import { ensurePdfFirstPage, optimizeFirstPage, prepareReaderPdf } from "../../lib/pdfFirstPage.js";
 import { stripPptxEmbeddedFonts } from "../lib/stripPptxEmbeddedFonts.js";
 import { parseDriveCursor, planDriveScan, type DriveCursor } from "../lib/driveChangeFeed.js";
 
@@ -506,6 +506,7 @@ export async function runDriveSync(payload: DriveSyncPayload): Promise<void> {
       ext: string;
       convertedFrom?: string;
       firstPage?: true;
+      reader?: { hash: string; bytes: number };
       preview?: { format: "jpg" | "webp"; width: number; height: number; bytes: number };
     } = {
       kind,
@@ -523,6 +524,10 @@ export async function runDriveSync(payload: DriveSyncPayload): Promise<void> {
       if (preview) native.preview = preview;
     }
 
+    if (ext === ".pdf") {
+      const reader = await prepareReaderPdf(filesRoot, rid, hash, buf.length).catch(() => null);
+      if (reader) native.reader = reader;
+    }
     const previewUrl = `https://drive.google.com/file/d/${file.id}/preview`;
     await db
       .insert(resources)

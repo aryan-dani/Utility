@@ -43,6 +43,8 @@ interface PdfPreviewProps {
   fallbackUrl: string;
   resourceId?: string;
   sourceUrl?: string | null;
+  readerUrl?: string | null;
+  readerBytes?: number;
   /** Drive identifier for matching existing offline copies. */
   driveUrl?: string | null;
   /** Known file size. Lets pdf.js range-read without a full download. */
@@ -80,6 +82,8 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       fallbackUrl,
       resourceId,
       sourceUrl,
+      readerUrl,
+      readerBytes,
       driveUrl = null,
       byteLength = null,
       downloadHref = null,
@@ -329,6 +333,16 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
             if (cached && cached.size > 0 && (!byteLength || cached.size === byteLength)) {
               return { cached: true, data: new Uint8Array(await cached.arrayBuffer()) } as const;
             }
+            if (readerUrl && readerBytes && retry === 0) {
+              try {
+                const urls = preferredPdfRangeUrls({ filesUrl: readerUrl });
+                const prefix = await readPdfPrefix(urls, readerBytes, controller.signal);
+                return { cached: false, ...prefix } as const;
+              } catch {
+                controller.signal.throwIfAborted();
+                // The original remains available while a new derivative propagates.
+              }
+            }
             const prefix = await readPdfPrefix(preferredPdfRangeUrls({ filesUrl: sourceUrl }), byteLength, controller.signal);
             return { cached: false, ...prefix } as const;
           })()]);
@@ -415,7 +429,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         docRef.current = null;
         void task?.destroy().catch(() => {});
       };
-    }, [driveId, ext, sourceUrl, driveUrl, byteLength, initialPage, contentVersion, retry]);
+    }, [driveId, ext, sourceUrl, readerUrl, readerBytes, driveUrl, byteLength, initialPage, contentVersion, retry]);
 
     // Find is the only action requiring every page.
     useEffect(() => {

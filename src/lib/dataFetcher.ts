@@ -40,6 +40,7 @@ export type ResourceNativeMeta = {
   ext: string;
   convertedFrom?: string;
   firstPage?: true;
+  reader?: { hash: string; bytes: number };
   preview?: { format: "jpg" | "webp"; width: number; height: number; bytes: number };
 };
 

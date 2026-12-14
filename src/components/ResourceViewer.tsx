@@ -702,6 +702,8 @@ export default function ResourceViewer({
                   fallbackUrl={driveViewUrl}
                   resourceId={resource.id}
                   sourceUrl={nativePdfUrl}
+                  readerUrl={nativeMeta?.reader ? nativeFileUrl(resource.id, nativeMeta.reader.hash, "pdf") : null}
+                  readerBytes={nativeMeta?.reader?.bytes}
                   driveUrl={driveId ? getDirectDownloadUrl(driveId) : null}
                   byteLength={nativeMeta?.bytes ?? null}
                   downloadHref={downloadUrl}

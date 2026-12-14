@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb, closeDb } from "../db/client.js";
 import { resources } from "../db/schema.js";
 import { env } from "../lib/env.js";
-import { ensurePdfFirstPage, optimizeFirstPage, MIN_PREVIEW_PDF_BYTES } from "../lib/pdfFirstPage.js";
+import { ensurePdfFirstPage, optimizeFirstPage, MIN_PREVIEW_PDF_BYTES, MIN_READER_BYTES, prepareReaderPdf } from "../lib/pdfFirstPage.js";
 import { publishCatalogSnapshot } from "../worker/jobs/driveSync.js";
 
 async function main() {
@@ -16,11 +16,23 @@ async function main() {
   let unavailable = 0;
   for (const row of rows) {
     const native = row.native;
-    if (!native || native.preview || native.bytes < MIN_PREVIEW_PDF_BYTES) continue;
-    const ready = await ensurePdfFirstPage(FILES_ROOT, row.id, native.hash, native.bytes).catch(() => false);
-    if (!ready) { unavailable++; continue; }
-    const preview = await optimizeFirstPage(FILES_ROOT, row.id, native.hash).catch(() => null);
-    const metadata = JSON.stringify({ firstPage: true, preview: preview ?? undefined });
+    if (!native || native.bytes < MIN_PREVIEW_PDF_BYTES) continue;
+    const metadataPatch: Partial<typeof native> = {};
+    if (!native.preview) {
+      const ready = await ensurePdfFirstPage(FILES_ROOT, row.id, native.hash, native.bytes).catch(() => false);
+      if (ready) {
+        metadataPatch.firstPage = true;
+        const preview = await optimizeFirstPage(FILES_ROOT, row.id, native.hash).catch(() => null);
+        if (preview) metadataPatch.preview = preview;
+      } else unavailable++;
+    }
+    if (!native.reader && native.bytes >= MIN_READER_BYTES) {
+      const reader = await prepareReaderPdf(FILES_ROOT, row.id, native.hash, native.bytes).catch(() => null);
+      if (reader) metadataPatch.reader = reader;
+      else unavailable++;
+    }
+    if (!Object.keys(metadataPatch).length) continue;
+    const metadata = JSON.stringify(metadataPatch);
     const changed = await db.update(resources).set({
       native: sql`${resources.native} || ${metadata}::jsonb`,
     }).where(and(eq(resources.id, row.id), sql`${resources.native}->>'hash' = ${native.hash}`))
