@@ -1,16 +1,19 @@
 "use client";
 
+import { readMaterial, storeMaterial } from "./deviceCache";
 import { useEffect, useState } from "react";
 import { fetchCachedDriveFile, matchCachedDriveFile } from "@/lib/driveFileCache";
 
 const MAX_TEXT_BYTES = 8 * 1024 * 1024;
 
 export function useResourceTextContent({
+  mirrorUrl,
   isTextFetch,
   resourceId,
   fileUrl,
   driveId,
 }: {
+  mirrorUrl?: string | null;
   isTextFetch: boolean;
   resourceId: string;
   fileUrl: string;
@@ -48,6 +51,23 @@ export function useResourceTextContent({
       setLoading(true);
       setError(false);
       try {
+        if (mirrorUrl) {
+          const key = "text:" + mirrorUrl;
+          const storedText = await readMaterial<string>(key);
+          if (storedText) return acceptText(storedText);
+          try {
+            const response = await fetch(mirrorUrl, { signal: abort.signal, credentials: "omit" });
+            if (response.ok && !response.headers.get("content-type")?.includes("text/html") &&
+                Number(response.headers.get("content-length")) <= MAX_TEXT_BYTES) {
+              const text = await response.text();
+              acceptText(text);
+              void storeMaterial("text", key, text);
+              return;
+            }
+          } catch {
+            if (cancelled) return;
+          }
+        }
         if (driveId) {
           const cached = await matchCachedDriveFile(driveId);
           if (cached) {
@@ -114,7 +134,7 @@ export function useResourceTextContent({
       cancelled = true;
       abort.abort();
     };
-  }, [isTextFetch, fileUrl, resourceId, driveId]);
+  }, [isTextFetch, fileUrl, resourceId, driveId, mirrorUrl]);
 
   return { content, loading, error };
 }

@@ -22,12 +22,17 @@ const inter = localFont({
   display: 'swap',
 });
 
-const newsreader = localFont({
-  src: [
-    { path: '../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2', weight: '200 800', style: 'normal' },
-    { path: '../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2', weight: '200 800', style: 'italic' },
-  ],
+const manrope = localFont({
+  src: '../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2',
+  weight: '200 800',
   variable: '--font-display',
+  display: 'swap',
+});
+
+const mono = localFont({
+  src: '../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2',
+  variable: '--font-code',
+  preload: false,
   display: 'swap',
 });
 
@@ -88,7 +93,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-IN"
-      className={`${inter.variable} ${newsreader.variable}`}
+      className={`${inter.variable} ${manrope.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       {/* Inline in <head> so it runs before paint; next/script beforeInteractive

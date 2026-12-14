@@ -1,5 +1,7 @@
 "use client";
 
+import { m, useReducedMotion } from "framer-motion";
+import { MOTION } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import AppLink from "@/components/ui/AppLink";
@@ -19,6 +21,7 @@ export function TabBar({
   items: TabBarItem[];
   className?: string;
 }) {
+  const reduce = useReducedMotion();
   return (
     <nav
       aria-label="Primary"
@@ -34,12 +37,17 @@ export function TabBar({
         {items.map((item) => {
           const content = (
             <>
+              {item.active && (
+                <m.span layoutId="mobile-nav-selection" aria-hidden
+                  transition={reduce ? {duration: 0} : MOTION.spring}
+                  className="absolute inset-0 -z-10 rounded-[1.3rem] bg-foreground/10 shadow-[var(--glass-rim)]" />
+              )}
               <span className="w-5 h-5 flex items-center justify-center">{item.icon}</span>
               <span className="text-[11px] font-medium truncate max-w-full">{item.label}</span>
             </>
           );
           const classNameInner = cn(
-            "flex flex-col items-center justify-center gap-0.5 h-full min-h-11 text-muted",
+            "relative isolate flex flex-col items-center justify-center gap-0.5 h-full min-h-11 text-muted",
             item.active && "text-primary font-semibold",
           );
           return (

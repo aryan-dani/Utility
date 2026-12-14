@@ -206,7 +206,14 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
         </button>
       </header>
       <div className="desk-grid">
-        <AppLink href={recentHref || `/resources?${qs}`} className="reading-cover">
+        <AppLink href={recentHref || `/resources?${qs}`} className="reading-cover"
+          onPointerMove={(event) => {
+            if (event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            const cover = event.currentTarget;
+            const bounds = cover.getBoundingClientRect();
+            cover.style.setProperty("--light-x", `${event.clientX - bounds.left}px`);
+            cover.style.setProperty("--light-y", `${event.clientY - bounds.top}px`);
+          }}>
           <span className="reading-label"><BookOpen size={17} /> {recentHref ? "Continue reading" : "Resource Vault"}</span>
           <strong className="font-display">{snap.recentTitle || "Your course library"}</strong>
           <span className="reading-action">{recentHref ? `${snap.recentSubject || "Resume file"} · Page ${snap.recentPage || 1}` : "Browse course material"} <ArrowRight size={18} /></span>

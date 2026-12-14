@@ -39,6 +39,7 @@ import {
   generateAvatarDataUrl,
   type AvatarPreset,
 } from "@/lib/avatarPresets";
+import { temporaryBytes } from '@/lib/resources/deviceCache';
 import { clearDriveFileCache } from "@/lib/driveFileCache";
 import { describeError } from "@/lib/errors";
 import { auth } from "@/lib/firebase/auth";
@@ -723,8 +724,9 @@ export default function ProfileClientComponent() {
             <Card padding="lg" className="flex flex-col gap-4">
               <h3 className="text-sm font-semibold text-foreground pb-3 border-b border-border flex items-center gap-2">
                 <HardDrive className="w-4 h-4 text-muted" />
-                Offline files
+                Storage and offline
               </h3>
+              <TemporaryStorage />
               <p className="text-xs text-muted leading-relaxed">
                 Recently opened Drive files may stay in this browser. Clearing frees storage;
                 they download again the next time you open them.
@@ -817,5 +819,22 @@ export default function ProfileClientComponent() {
         />
       </div>
     </PageShell>
+  );
+}
+
+function TemporaryStorage() {
+  const [bytes, setBytes] = useState<number | null>(null);
+  useEffect(() => {
+    void temporaryBytes().then(setBytes).catch(() => setBytes(null));
+  }, []);
+  if (bytes === null) return null;
+  return (
+    <div className="flex items-center justify-between gap-2 text-sm">
+      <span>Temporary files · {(bytes / 1048576).toFixed(1)} MB</span>
+      <Button variant="secondary" size="sm" disabled={!bytes}
+        onClick={() => void temporaryBytes(true).then(setBytes).catch(() => notify.error("Could not clear temporary files"))}>
+        Clear temporary files
+      </Button>
+    </div>
   );
 }

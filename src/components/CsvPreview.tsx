@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useDeferredValue } from "react";
 
 const PREVIEW_ROWS = 30;
 
@@ -52,18 +52,15 @@ function parseCsv(text: string): string[][] {
 }
 
 export default function CsvPreview({ content }: { content: string }) {
-  const { headers, body, totalRows } = useMemo(() => {
-    const rows = parseCsv(content);
-    if (rows.length === 0) {
-      return { headers: [] as string[], body: [] as string[][], totalRows: 0 };
-    }
-    const [headerRow, ...dataRows] = rows;
-    return {
-      headers: headerRow,
-      body: dataRows.slice(0, PREVIEW_ROWS),
-      totalRows: dataRows.length,
-    };
-  }, [content]);
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const query = useDeferredValue(search.trim().toLowerCase());
+  const rows = useMemo(() => parseCsv(content), [content]);
+  const headers = rows[0] ?? [];
+  const results = useMemo(() => rows.slice(1).filter((row) =>
+    !query || row.some((cell) => cell.toLowerCase().includes(query))), [rows, query]);
+  const totalRows = results.length;
+  const body = results.slice(offset, offset + PREVIEW_ROWS);
 
   if (headers.length === 0) {
     return (
@@ -74,19 +71,25 @@ export default function CsvPreview({ content }: { content: string }) {
   }
 
   return (
-    <div className="h-full w-full overflow-auto bg-background">
+    <div className="h-full w-full flex flex-col bg-background">
       <div className="sticky top-0 z-[1] border-b border-border bg-card/95 backdrop-blur px-4 py-3 flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-foreground">Dataset preview</p>
           <p className="text-[11px] text-muted mt-0.5">
-            Showing {Math.min(PREVIEW_ROWS, totalRows)} of {totalRows} rows ·{" "}
+            {totalRows ? offset + 1 : 0}–{Math.min(offset + PREVIEW_ROWS, totalRows)} of {totalRows} rows ·{" "}
             {headers.length} columns
           </p>
         </div>
       </div>
-      <div className="p-3 sm:p-4 overflow-x-auto">
+      <div className="flex items-center gap-3 p-3 text-sm">
+        <input className="min-w-0 flex-1 rounded-lg p-2 bg-surface" type="search" aria-label="Search rows" placeholder="Search rows"
+          value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} />
+        <button disabled={!offset} onClick={() => setOffset(offset - PREVIEW_ROWS)}>Previous</button>
+        <button disabled={offset + PREVIEW_ROWS >= totalRows} onClick={() => setOffset(offset + PREVIEW_ROWS)}>Next</button>
+      </div>
+      <div key={offset} className="px-3 overflow-auto">
         <table className="min-w-full border-collapse text-left text-[12px]">
-          <thead>
+          <thead className="sticky top-0 bg-card">
             <tr>
               {headers.map((h, i) => (
                 <th

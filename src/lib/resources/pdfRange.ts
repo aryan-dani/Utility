@@ -1,9 +1,15 @@
+import { readMaterial, storeMaterial } from "./deviceCache";
 import { raceMirrors } from "@/lib/raceMirrors";
 
 const RANGE_TIMEOUT_MS = 7_000;
 const RANGE_HEDGE_MS = 700;
 const MAX_CONCURRENT_RANGES = 3;
 export const PDF_RANGE_CHUNK_SIZE = 256 * 1024;
+
+function rangeKey(url: string, begin: number, end: number, length: number | null) {
+  const path = url.match(/\/r\/[\w-]+\/[a-f0-9]{32}\.pdf$/)?.[0];
+  return path && length ? `range:${path}:${length}:${begin}:${end}` : null;
+}
 
 type Range = { begin: number; end: number };
 
@@ -15,6 +21,12 @@ export function pdfTailRange(prefix: Uint8Array, length: number): Range | null {
 /** The first request supplies both the PDF header and its length. */
 export async function readPdfPrefix(urls: string[], knownLength: number | null, signal: AbortSignal) {
   const size = Math.min(knownLength || PDF_RANGE_CHUNK_SIZE, PDF_RANGE_CHUNK_SIZE);
+  const key = rangeKey(urls[0] || "", 0, size, knownLength);
+  if (key && knownLength) {
+    const cached = await readMaterial<Uint8Array>(key);
+    signal.throwIfAborted();
+    if (cached instanceof Uint8Array && cached.byteLength === size) return { data: cached, length: knownLength, urls };
+  }
   const { value, index } = await raceMirrors(urls, async (url, requestSignal) => {
     const response = await fetch(url, {
       headers: { Range: `bytes=0-${size - 1}` },
@@ -32,6 +44,7 @@ export async function readPdfPrefix(urls: string[], knownLength: number | null, 
     if (data.byteLength !== Math.min(size, length)) throw new Error("Incomplete PDF prefix");
     return { length, data };
   }, AbortSignal.any([signal, AbortSignal.timeout(RANGE_TIMEOUT_MS)]), RANGE_HEDGE_MS);
+  if (key) void storeMaterial("ranges", key, value.data);
   return { ...value, urls: [urls[index], ...urls.filter((_, candidate) => candidate !== index)] };
 }
 
@@ -41,6 +54,12 @@ export async function fetchPdfRange(
   length: number,
   signal: AbortSignal,
 ): Promise<Uint8Array> {
+  const key = rangeKey(url, begin, end, length);
+  if (key) {
+    const cached = await readMaterial<Uint8Array>(key);
+    signal.throwIfAborted();
+    if (cached instanceof Uint8Array && cached.byteLength === end - begin) return cached;
+  }
   const response = await fetch(url, {
     headers: { Range: `bytes=${begin}-${end - 1}` },
     mode: "cors",
@@ -54,6 +73,7 @@ export async function fetchPdfRange(
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.byteLength !== end - begin) throw new Error("Incomplete PDF range");
+  if (key) void storeMaterial("ranges", key, bytes);
   return bytes;
 }
 

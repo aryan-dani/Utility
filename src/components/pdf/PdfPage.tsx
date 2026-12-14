@@ -45,7 +45,9 @@ export const PdfPage = memo(function PdfPage({
       const wrap = wrapRef.current;
       if (!canvas || !textEl || !wrap) return;
 
-      const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelLimit = window.innerWidth < 768 ? 4_000_000 : 9_000_000;
+      const outputScale = Math.min(window.devicePixelRatio || 1, 2,
+        Math.sqrt(pixelLimit / (viewport.width * viewport.height)));
       canvas.width = Math.floor(viewport.width * outputScale);
       canvas.height = Math.floor(viewport.height * outputScale);
       canvas.style.width = `${viewport.width}px`;

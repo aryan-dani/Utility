@@ -18,6 +18,7 @@ import {
   savePdfOffline,
 } from "@/lib/driveFileCache";
 import { createPdfRangeLoader, PDF_RANGE_CHUNK_SIZE, readPdfPrefix } from "@/lib/resources/pdfRange";
+import { storeMaterial } from "@/lib/resources/deviceCache";
 import { loadPdfRuntime } from "@/lib/resources/pdfRuntime";
 import { pageAtScrollTop } from "@/lib/pdfPageLayout";
 import { collectPdfPageText } from "@/lib/resources/pdfIndex";
@@ -120,7 +121,24 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     }, [onFirstPaint]);
     const [pageCount, setPageCount] = useState(0);
     const [page, setPage] = useState(1);
-    const [scale, setScale] = useState(1.15);
+    const [scale, setScale] = useState(1);
+    const [fit, setFit] = useState<"width" | "page" | null>("width");
+    const [indexRequested, setIndexRequested] = useState(false);
+    const [dimensions, setDimensions] = useState<{width: number; height: number} | null>(null);
+
+    useEffect(() => {
+      const root = scrollRef.current;
+      if (!root || !dimensions || !fit) return;
+      const observer = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (!width || !height) return;
+        const byWidth = (width - 2) / dimensions.width;
+        const byHeight = (height - 2) / dimensions.height;
+        setScale(Math.max(.05, Math.min(3, byWidth, fit === "page" ? byHeight : 1.7)));
+      });
+      observer.observe(root);
+      return () => observer.disconnect();
+    }, [dimensions, fit]);
     const [failed, setFailed] = useState(false);
     const [loading, setLoading] = useState(true);
     const [textReady, setTextReady] = useState(false);
@@ -345,19 +363,30 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           if (cancelled || gen !== genRef.current) return;
           docRef.current = doc;
           setPdfjs(mod);
-          setPdf(doc);
-          setPageCount(doc.numPages);
+
 
           const resume =
             initialPage && initialPage > 1
               ? Math.min(doc.numPages, Math.max(1, Math.floor(initialPage)))
               : 1;
+          const target = await doc.getPage(resume);
+          if (cancelled || gen !== genRef.current) return;
+          const viewport = target.getViewport({ scale: 1 });
+          const root = scrollRef.current;
+          if (root && root.clientWidth) {
+            const style = getComputedStyle(root);
+            const available = root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            setScale(Math.min(1.7, (available - 2) / viewport.width));
+          }
+          setDimensions(viewport);
+          setPdf(doc);
+          setPageCount(doc.numPages);
           setPage(resume);
           setJumpValue(String(resume));
           setVisible(visibleWindow(resume, doc.numPages));
           setLoading(false);
           onReadyRef.current?.();
-          // Let page 1 take the worker before the rest of the file is indexed.
+          // Let the target page mount before adjusting the scroll position.
           await new Promise((r) => requestAnimationFrame(() => r(undefined)));
           if (cancelled || gen !== genRef.current) return;
 
@@ -388,9 +417,9 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       };
     }, [driveId, ext, sourceUrl, driveUrl, byteLength, initialPage, contentVersion, retry]);
 
-    // Index after the document opens, including a copy served from the device cache.
+    // Find is the only action requiring every page.
     useEffect(() => {
-      if (!pdf) return;
+      if (!pdf || !indexRequested) return;
       let cancelled = false;
       const signal = new AbortController();
       void collectPdfPageText(pdf, {
@@ -408,7 +437,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         cancelled = true;
         signal.abort();
       };
-    }, [pdf]);
+    }, [pdf, indexRequested]);
 
     async function saveOffline() {
       if (!sourceUrl || downloadControllerRef.current) return;
@@ -464,6 +493,24 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       [lockToPage],
     );
 
+    // Keep a small local preview of the last settled page for the next open.
+    useEffect(() => {
+      if (!contentVersion || !resourceId || !pdf || paintedDocument !== pdf || page === 1) return;
+      const timer = window.setTimeout(() => {
+        const source = scrollRef.current?.querySelector<HTMLCanvasElement>(`[data-pdf-slot="${page}"] canvas`);
+        if (!source?.width || !source.height) return;
+        const thumbnail = document.createElement("canvas");
+        const ratio = Math.min(1, 960 / Math.max(source.width, source.height));
+        thumbnail.width = source.width * ratio;
+        thumbnail.height = source.height * ratio;
+        thumbnail.getContext("2d")?.drawImage(source, 0, 0, thumbnail.width, thumbnail.height);
+        thumbnail.toBlob((blob) => {
+          if (blob) void storeMaterial("previews", `resume:${resourceId}:${contentVersion}:${page}`, blob);
+        }, "image/jpeg", .78);
+      }, 1200);
+      return () => clearTimeout(timer);
+    }, [page, pdf, paintedDocument, contentVersion, resourceId, scale]);
+
     // Zoom changes every page's painted height — re-pin so we don't drift.
     const scaleBootRef = useRef(true);
     useEffect(() => {
@@ -489,6 +536,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
 
     const openFindBar = useCallback(() => {
       if (!pdf) return;
+      setIndexRequested(true);
       setFindOpen(true);
       requestAnimationFrame(() => findInputRef.current?.focus({ preventScroll: true }));
     }, [pdf]);
@@ -649,13 +697,18 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           pageCount={pageCount}
           jumpValue={jumpValue}
           scale={scale}
-          textReady={textReady}
+          textReady={!indexRequested || textReady}
           indexFailed={indexFailed}
           findDisabled={!pdf}
           onJumpChange={setJumpValue}
           onJumpSubmit={handleJumpSubmit}
           onPageChange={scrollToPage}
-          onScaleChange={setScale}
+          fit={fit}
+          onFitChange={setFit}
+          onScaleChange={(next) => {
+            setFit(null);
+            setScale(next);
+          }}
           onOpenFind={openFindBar}
           offlineStatus={sourceUrl ? offlineStatus : undefined}
           onSaveOffline={
@@ -692,7 +745,14 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           />
         )}
 
-        <div ref={scrollRef} className="flex-1 overflow-auto pdf-scroll p-4 sm:p-6">
+        <div ref={scrollRef} onDoubleClick={(event) => {
+          if (window.getSelection()?.toString()) return;
+          if (event.target instanceof HTMLInputElement) return;
+          if (fit) {
+            setFit(null);
+            setScale(Math.min(3, scale * 2));
+          } else setFit("width");
+        }} className="flex-1 overflow-auto pdf-scroll p-2 sm:p-5">
           {loading && !failed && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted w-full max-w-sm mx-auto px-4">
               <span className="loading-orb" aria-hidden />

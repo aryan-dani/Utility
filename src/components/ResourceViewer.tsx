@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Files,
   ImageIcon,
   Maximize,
   PanelRight,
@@ -26,6 +27,8 @@ import {
   isImageExtension,
   isNotebookExtension,
 } from "@/lib/fileUtils";
+import { notify } from "@/lib/toast";
+import { readMaterial } from "@/lib/resources/deviceCache";
 import { MOTION } from "@/lib/motion";
 import { cleanResourceTitle } from "@/lib/titleUtils";
 import type { PdfPreviewHandle } from "@/components/PdfPreview";
@@ -74,6 +77,7 @@ interface ResourceViewerProps {
   relatedCodes?: ResourceItem[];
   relatedWriteups?: ResourceItem[];
   relatedDatasets?: ResourceItem[];
+  files?: ResourceItem[];
   assignmentSiblings?: ResourceItem[];
   onOpenRelated?: (item: ResourceItem) => void;
   initialPage?: number | null;
@@ -82,6 +86,7 @@ interface ResourceViewerProps {
 export default function ResourceViewer({
   resource,
   onClose,
+  files = [],
   relatedCodes = [],
   relatedWriteups = [],
   relatedDatasets = [],
@@ -180,9 +185,13 @@ export default function ResourceViewer({
   const [cacheProbeDone, setCacheProbeDone] = useState(
     !(isPdf && Boolean(driveId)),
   );
+  const switcher = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState("");
   const [companionOpen, setCompanionOpen] = useState(false);
 
   const textState = useResourceTextContent({
+    mirrorUrl: resource.native && ["text", "notebook"].includes(resource.native.kind)
+      ? nativeFileUrl(resource.id, resource.native.hash, resource.native.ext) : null,
     isTextFetch,
     resourceId: resource.id,
     fileUrl: resource.file_url,
@@ -198,11 +207,29 @@ export default function ResourceViewer({
       ? nativeFileUrl(resource.id, nativeMeta.hash, "pdf")
       : null;
   const [previewFinished, setPreviewFinished] = useState(false);
+  const [jpegFallback, setJpegFallback] = useState(false);
   const [firstPageVisible, setFirstPageVisible] = useState(false);
   const dismissFirstPage = useCallback(() => setPreviewFinished(true), []);
+  const [wrap, setWrap] = useState(false);
+  const [zoomImage, setZoomImage] = useState(false);
+  const [resumeImage, setResumeImage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!nativeMeta?.hash || !initialPage || initialPage <= 1) return;
+    let cancelled = false;
+    let url: string | undefined;
+    void readMaterial<Blob>(`resume:${resource.id}:${nativeMeta.hash}:${initialPage}`).then((blob) => {
+      if (cancelled || !(blob instanceof Blob)) return;
+      url = URL.createObjectURL(blob);
+      setResumeImage(url);
+    });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [initialPage, nativeMeta?.hash, resource.id]);
   const firstPageUrl = nativePdfUrl && nativeMeta?.firstPage && (!initialPage || initialPage === 1)
-    ? nativeFileUrl(resource.id, `${nativeMeta.hash}-first-v1`, "jpg")
-    : null;
+    ? nativeFileUrl(resource.id, `${nativeMeta.hash}-first-v1`, jpegFallback ? "jpg" : nativeMeta.preview?.format ?? "jpg")
+    : resumeImage;
 
   const needsCacheProbe =
     !nativePdfUrl && Boolean(driveId) && (isPdf || Boolean(nativeMeta?.convertedFrom));
@@ -268,6 +295,7 @@ export default function ResourceViewer({
     function handleKeyDown(event: KeyboardEvent) {
       const isMod = event.ctrlKey || event.metaKey || event.altKey;
 
+      if (switcher.current?.open) return;
       if (event.key === "Escape") {
         if (pdfRef.current?.closeFind()) {
           event.preventDefault();
@@ -389,9 +417,9 @@ export default function ResourceViewer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="viewer-title"
-      initial={false}
-      animate={{ opacity: 1 }}
-      exit={reduceMotion ? undefined : { opacity: 0 }}
+      initial={reduceMotion ? false : { opacity: .45, scale: .965, y: 12 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={reduceMotion ? undefined : { opacity: 0, scale: .98 }}
       transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
       className="viewer-fullscreen-shell fixed inset-0 z-modal bg-background outline-none flex flex-col overscroll-none p-2 sm:p-3"
     >
@@ -400,6 +428,27 @@ export default function ResourceViewer({
           hasRelatedBar ? "pb-16 sm:pb-20" : ""
         }`}
       >
+        <dialog ref={switcher} aria-label="Switch files" className="m-auto w-[min(30rem,92vw)] rounded-2xl border border-border bg-card text-foreground p-4 backdrop:bg-black/60">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg">{resource.subject_name}</h2>
+            <IconButton label="Close files" onClick={() => switcher.current?.close()}><X size={18} /></IconButton>
+          </div>
+          <input type="search" aria-label="Filter files" placeholder="Search this subject" value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="w-full rounded-xl border border-border bg-surface px-3 py-2" />
+          <div className="mt-3 max-h-[55dvh] overflow-auto">
+            {files.filter((item) => item.title.toLowerCase().includes(query.trim().toLowerCase())).map((item) => (
+              <button key={item.id} aria-current={item.id === resource.id}
+                className="block w-full text-left text-sm rounded-lg p-3 hover:bg-surface aria-current:bg-primary aria-current:text-primary-foreground"
+                onClick={() => {
+                  switcher.current?.close();
+                  if (item.id !== resource.id) onOpenRelated?.(item);
+                }}>
+                {cleanResourceTitle(item.title)}
+              </button>
+            ))}
+          </div>
+        </dialog>
         <WindowChrome
           className="viewer-fullscreen-chrome"
           titleId="viewer-title"
@@ -451,6 +500,12 @@ export default function ResourceViewer({
               >
                 <ExternalLink className="h-4 w-4" />
               </a>
+              {files.length > 1 && (
+                <IconButton label="Switch files" onClick={() => {
+                  switcher.current?.showModal();
+                  switcher.current?.querySelector("input")?.focus();
+                }}><Files size={17} /></IconButton>
+              )}
               <IconButton
                 label={companionOpen ? "Hide study panel" : "Study panel"}
                 title={
@@ -539,14 +594,17 @@ export default function ResourceViewer({
                 )}
               </div>
             ) : isImage ? (
-              <div className="h-full w-full overflow-auto bg-background flex items-center justify-center p-4 sm:p-8">
+              <div className="h-full w-full overflow-auto bg-background grid p-3">
+                <button type="button" aria-label={zoomImage ? "Fit image" : "Zoom image"} aria-pressed={zoomImage}
+                  className={zoomImage ? "w-max min-w-full cursor-zoom-out" : "min-h-0 cursor-zoom-in"}
+                  onClick={() => setZoomImage(!zoomImage)}>
                 {imageSrc ? (
                   // Drive and the files host are fetched by the browser. next/image would proxy them.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={imageSrc}
                     alt={cleanResourceTitle(resource.title)}
-                    className="max-w-full max-h-full object-contain rounded-xl border border-border shadow-sm bg-card"
+                    className={zoomImage ? "mx-auto max-w-none" : "mx-auto max-w-full max-h-full object-contain rounded-xl"}
                     onLoad={() => setNonTextLoading(false)}
                     onError={() => {
                       if (
@@ -563,6 +621,7 @@ export default function ResourceViewer({
                     }}
                   />
                 ) : null}
+                </button>
                 {!isLoading && loadError && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-muted bg-background/80">
                     <p className="text-sm">Could not preview image in-app.</p>
@@ -595,9 +654,16 @@ export default function ResourceViewer({
             ) : isCode ? (
               <div className="h-full w-full overflow-auto bg-background p-4 sm:p-6">
                 {textState.content !== null && (
-                  <pre className="text-xs sm:text-sm leading-relaxed font-mono text-foreground whitespace-pre tab-size-4">
-                    <code>{textState.content}</code>
-                  </pre>
+                  <>
+                    <div className="sticky top-0 flex gap-4 justify-end bg-card rounded-xl p-3 text-sm">
+                      <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? "Unwrap" : "Wrap lines"}</button>
+                      <button onClick={() => void navigator.clipboard.writeText(textState.content ?? "")
+                        .then(() => notify.success("Copied code"), () => notify.error("Copy unavailable"))}>Copy</button>
+                    </div>
+                    <pre className={wrap ? "text-sm whitespace-pre-wrap break-all" : "text-sm whitespace-pre"}>
+                      <code>{textState.content}</code>
+                    </pre>
+                  </>
                 )}
                 {!isLoading && loadError && textState.content === null && (
                   <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
@@ -617,10 +683,14 @@ export default function ResourceViewer({
                   <div className={`pointer-events-none absolute inset-0 z-10 overflow-hidden bg-background p-4 text-center ${firstPageVisible ? "" : "opacity-0"}`}>
                     {/* The files mirror publishes an already-sized first-page image. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={firstPageUrl} alt={`First page of ${cleanResourceTitle(resource.title)}`}
+                    <img src={firstPageUrl} alt={`Page ${initialPage || 1} of ${cleanResourceTitle(resource.title)}`}
                       fetchPriority="high" decoding="async" data-pdf-first-page
                       className="mx-auto max-h-[calc(100%-2rem)] max-w-full object-contain"
-                      onLoad={() => setFirstPageVisible(true)} onError={dismissFirstPage} />
+                      width={nativeMeta?.preview?.width} height={nativeMeta?.preview?.height}
+                      onLoad={() => setFirstPageVisible(true)} onError={() => {
+                        if (firstPageUrl.endsWith(".webp")) setJpegFallback(true);
+                        else dismissFirstPage();
+                      }} />
                     <p role="status" className="mt-2 text-xs text-muted">Loading the full PDF…</p>
                   </div>
                 )}

@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { preload } from "react-dom";
+import { nativeFileUrl } from "@/lib/utilityServer";
 import { usePathname, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "framer-motion";
@@ -575,6 +577,10 @@ export default function ResourcesClient() {
       const explicit = page && page > 0 ? page : null;
       const saved = explicit ? null : getReadingProgress(item.id);
       setViewerPage(explicit ?? saved);
+      if (item.native?.firstPage && (explicit ?? saved ?? 1) === 1) {
+        const preview = nativeFileUrl(item.id, `${item.native.hash}-first-v1`, item.native.preview?.format ?? "jpg");
+        if (preview) preload(preview, { as: "image", fetchPriority: "high" });
+      }
       setRecentResources(
         pushRecentResource(item, {
           academicYear,
@@ -1173,6 +1179,7 @@ export default function ResourcesClient() {
             resource={viewerResource}
             onClose={closeViewer}
             assignmentSiblings={viewerSiblings}
+            files={resources.filter((item) => item.subject_name === viewerResource.subject_name)}
             onOpenRelated={openResource}
             initialPage={viewerPage}
           />

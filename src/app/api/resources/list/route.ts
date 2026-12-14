@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getWorkspaceList, fetchWorkspaceListRaw } from "@/lib/dataFetcher";
 import { resolveWorkspace } from "@/lib/workspace";
@@ -34,10 +35,17 @@ export async function GET(request: Request) {
       ? await fetchWorkspaceListRaw(academicYear, branch, semester)
       : await getWorkspaceList(academicYear, branch, semester);
 
-    return NextResponse.json(
-      { resources, syllabusUrl, updatedAt },
+    const body = JSON.stringify({ resources, syllabusUrl, updatedAt });
+    const etag = `W/"${createHash("sha256").update(body).digest("base64url")}"`;
+    if (!isBust && request.headers.get("if-none-match") === etag) {
+      return new NextResponse(null, { status: 304, headers: { ETag: etag, "Cache-Control": PUBLIC_CATALOG_CACHE } });
+    }
+    return new NextResponse(
+      body,
       {
         headers: {
+          ETag: etag,
+          "Content-Type": "application/json",
           // Clients compare updatedAt and background-refetch; keep CDN short so
           // Drive uploads (plus revalidateTag) show up without manual cache bumps.
           "Cache-Control": isBust

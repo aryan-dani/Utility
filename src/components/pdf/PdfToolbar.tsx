@@ -27,6 +27,8 @@ export const PdfToolbar = memo(function PdfToolbar({
   onJumpChange,
   onJumpSubmit,
   onPageChange,
+  fit,
+  onFitChange,
   onScaleChange,
   onOpenFind,
   offlineStatus = "idle",
@@ -39,6 +41,8 @@ export const PdfToolbar = memo(function PdfToolbar({
   pageCount: number;
   jumpValue: string;
   scale: number;
+  fit: "width" | "page" | null;
+  onFitChange: (mode: "width" | "page") => void;
   textReady: boolean;
   indexFailed?: boolean;
   findDisabled: boolean;
@@ -106,7 +110,7 @@ export const PdfToolbar = memo(function PdfToolbar({
         <IconButton
           size="sm"
           label="Zoom out"
-          onClick={() => onScaleChange(Math.max(0.7, +(scale - 0.15).toFixed(2)))}
+          onClick={() => onScaleChange(Math.max(0.1, +(scale - 0.15).toFixed(2)))}
         >
           <ZoomOut className="h-3.5 w-3.5" />
         </IconButton>
@@ -116,16 +120,16 @@ export const PdfToolbar = memo(function PdfToolbar({
         <IconButton
           size="sm"
           label="Zoom in"
-          onClick={() => onScaleChange(Math.min(2.4, +(scale + 0.15).toFixed(2)))}
+          onClick={() => onScaleChange(Math.min(3, +(scale + 0.15).toFixed(2)))}
         >
           <ZoomIn className="h-3.5 w-3.5" />
         </IconButton>
         <button
           type="button"
-          onClick={() => onScaleChange(1)}
+          onClick={() => onFitChange(fit === "width" ? "page" : "width")}
           className="min-h-11 sm:min-h-8 px-2.5 rounded-md text-xs font-semibold text-muted hover:text-foreground"
         >
-          Fit
+          {fit === "width" ? "Fit page" : "Fit width"}
         </button>
       </ToolbarGroup>
 

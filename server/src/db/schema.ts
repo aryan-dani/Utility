@@ -66,6 +66,7 @@ export const resources = pgTable(
       ext: string;
       convertedFrom?: string;
       firstPage?: true;
+      preview?: { format: "jpg" | "webp"; width: number; height: number; bytes: number };
     } | null>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -89,6 +90,7 @@ export type CatalogResourceJson = {
     ext: string;
     convertedFrom?: string;
     firstPage?: true;
+    preview?: { format: "jpg" | "webp"; width: number; height: number; bytes: number };
   } | null;
   drive_file_id: string | null;
 };

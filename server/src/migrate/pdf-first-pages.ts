@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb, closeDb } from "../db/client.js";
 import { resources } from "../db/schema.js";
 import { env } from "../lib/env.js";
-import { ensurePdfFirstPage, MIN_PREVIEW_PDF_BYTES } from "../lib/pdfFirstPage.js";
+import { ensurePdfFirstPage, optimizeFirstPage, MIN_PREVIEW_PDF_BYTES } from "../lib/pdfFirstPage.js";
 import { publishCatalogSnapshot } from "../worker/jobs/driveSync.js";
 
 async function main() {
@@ -16,11 +16,13 @@ async function main() {
   let unavailable = 0;
   for (const row of rows) {
     const native = row.native;
-    if (!native || native.firstPage || native.bytes < MIN_PREVIEW_PDF_BYTES) continue;
+    if (!native || native.preview || native.bytes < MIN_PREVIEW_PDF_BYTES) continue;
     const ready = await ensurePdfFirstPage(FILES_ROOT, row.id, native.hash, native.bytes).catch(() => false);
     if (!ready) { unavailable++; continue; }
+    const preview = await optimizeFirstPage(FILES_ROOT, row.id, native.hash).catch(() => null);
+    const metadata = JSON.stringify({ firstPage: true, preview: preview ?? undefined });
     const changed = await db.update(resources).set({
-      native: sql`${resources.native} || '{"firstPage": true}'::jsonb`,
+      native: sql`${resources.native} || ${metadata}::jsonb`,
     }).where(and(eq(resources.id, row.id), sql`${resources.native}->>'hash' = ${native.hash}`))
       .returning({ id: resources.id });
     published += changed.length;

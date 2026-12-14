@@ -132,3 +132,43 @@ test("student tools keep their navigation and render at phone width", async ({ p
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
   }
 });
+
+test("reader reuses verified bytes and switches files without losing the subject", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "Fixture generation uses Chromium PDF printing");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setContent("<h1>Unit one</h1><p style='break-before:page'>Revision</p>");
+  const pdf = await page.pdf();
+  const native = { kind: "pdf", ext: "pdf", bytes: pdf.length, hash: "a".repeat(32) };
+  const file = { ...example, native };
+  await context.route("**/api/resources/list?*", route => route.fulfill({
+    json: { resources: [file, { ...file, title: "AISA Unit 2.pdf", id: "revision-2" }] },
+  }));
+  let reads = 0;
+  await context.route("**/r/*/*.pdf", async route => {
+    reads++;
+    await route.fulfill({
+      status: 206, body: pdf, contentType: "application/pdf",
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-expose-headers": "Content-Range",
+        "content-range": `bytes 0-${pdf.length - 1}/${pdf.length}`,
+      },
+    });
+  });
+  await page.goto(`/resources?${scope}`);
+  const open = page.getByRole("button", { name: "Open AISA Unit 1" });
+  await open.click();
+  const canvas = page.locator(".pdf-scroll canvas").first();
+  await expect(canvas).toBeVisible();
+  await expect.poll(async () => (await canvas.boundingBox())?.width).toBeLessThanOrEqual(390);
+  await expect(page.getByText("Indexing…")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close viewer" }).click();
+  await expect(canvas).toHaveCount(0);
+  await open.click();
+  await expect(canvas).toBeVisible();
+  expect(reads).toBe(1);
+  await page.getByRole("button", { name: "Switch files" }).click();
+  await page.getByRole("searchbox", { name: "Filter files" }).fill("Unit 2");
+  await page.getByRole("button", { name: "AISA Unit 2", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: /AISA Unit 2/ })).toBeVisible();
+});

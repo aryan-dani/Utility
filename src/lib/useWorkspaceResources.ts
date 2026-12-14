@@ -1,5 +1,6 @@
 "use client";
 
+import { readMaterial, removeMaterial, storeMaterial } from "./resources/deviceCache";
 import { useEffect, useState } from "react";
 import type { ResourceItem } from "@/lib/dataFetcher";
 import { useAcademicStore } from "@/store/academicStore";
@@ -22,6 +23,7 @@ type CacheEntry = {
   /** Server workspace_catalogs.updated_at — used to detect Drive syncs. */
   updatedAt: string | null;
   savedAt?: number;
+  etag?: string;
 };
 
 /** Paint saved catalogs immediately, with a short freshness window between reads. */
@@ -40,7 +42,7 @@ function storageKey(key: string): string {
   return `${STORAGE_PREFIX}${key}`;
 }
 
-function isFresh(entry: CacheEntry | undefined, ttl: number): entry is CacheEntry {
+function isFresh(entry: CacheEntry | undefined, ttl: number): boolean {
   if (!entry?.savedAt) return false;
   return Date.now() - entry.savedAt < ttl;
 }
@@ -71,17 +73,17 @@ function readSession(key: string): CacheEntry | null {
 
 function writeSession(key: string, entry: CacheEntry) {
   if (typeof window === "undefined") return;
-  if (entry.resources.length === 0) return;
-  const raw = JSON.stringify(entry);
-  try {
-    sessionStorage.setItem(storageKey(key), raw);
-  } catch {
-    // quota / private mode — ignore
+  if (entry.resources.length === 0) {
+    void removeMaterial(storageKey(key));
+    return;
   }
+  const raw = JSON.stringify(entry);
+  void storeMaterial("catalog", storageKey(key), raw);
   try {
-    localStorage.setItem(storageKey(key), raw);
+    sessionStorage.removeItem(storageKey(key));
+    localStorage.removeItem(storageKey(key));
   } catch {
-    // quota / private mode — ignore
+    // Private browsing.
   }
 }
 
@@ -134,6 +136,21 @@ export function catalogChanged(
   return false;
 }
 
+async function restoreCatalog(key: string) {
+  const existing = getCachedEntry(key);
+  if (existing) return existing;
+  const raw = await readMaterial<string>(storageKey(key));
+  if (!raw) return null;
+  try {
+    const parsed: CacheEntry = JSON.parse(raw);
+    if (Array.isArray(parsed?.resources) && isFresh(parsed, STORAGE_TTL_MS)) {
+      cache.set(key, parsed);
+      return parsed;
+    }
+  } catch { /* Refresh malformed catalogs. */ }
+  return null;
+}
+
 async function fetchWorkspaceFromNetwork(
   academicYear: string,
   branch: string,
@@ -144,12 +161,20 @@ async function fetchWorkspaceFromNetwork(
   if (existing) return existing;
 
   const promise = (async () => {
+    const saved = await restoreCatalog(key);
+    if (saved && (isFresh(saved, FRESH_CATALOG_MS) || navigator.onLine === false)) return saved;
     // No fixed ?v= bump — uploads revalidate server tags; client always
     // revalidates in the background and compares updatedAt.
     const res = await fetch(
       `/api/resources/list?year=${encodeURIComponent(academicYear)}&branch=${encodeURIComponent(branch)}&semester=${semester}`,
-      { signal: AbortSignal.timeout(12_000) },
+      { signal: AbortSignal.timeout(12_000), headers: saved?.etag ? { "If-None-Match": saved.etag } : {} },
     );
+    if (res.status === 304 && saved) {
+      const fresh = { ...saved, savedAt: Date.now() };
+      cache.set(key, fresh);
+      writeSession(key, fresh);
+      return fresh;
+    }
     if (!res.ok) throw new Error("Failed to load resources");
     const data = await res.json();
     const resources: ResourceItem[] = Array.isArray(data.resources)
@@ -167,6 +192,7 @@ async function fetchWorkspaceFromNetwork(
       subjects: deriveSubjects(resources),
       syllabusUrl,
       updatedAt,
+      etag: res.headers.get("etag") ?? undefined,
       savedAt: Date.now(),
     };
     cache.set(key, entry);
@@ -200,6 +226,7 @@ export function clearWorkspaceResourcesCache(
 ): void {
   const key = cacheKey(academicYear, branch, semester);
   cache.delete(key);
+  void removeMaterial(storageKey(key));
   if (typeof window !== "undefined") {
     try {
       sessionStorage.removeItem(storageKey(key));
@@ -247,41 +274,31 @@ export function useWorkspaceResources(): WorkspaceResourcesState & {
 
   useEffect(() => {
     let cancelled = false;
-    const painted = getCachedEntry(key);
-    if (painted) {
-      queueMicrotask(() => {
-        if (cancelled) return;
-        setResources(painted.resources);
-        setSubjects(painted.subjects);
-        setSyllabusUrl(painted.syllabusUrl);
-        setLoading(false);
-        setError(null);
-      });
+    function paint(entry: CacheEntry) {
+      setResources(entry.resources);
+      setSubjects(entry.subjects);
+      setSyllabusUrl(entry.syllabusUrl);
+      setLoading(false);
+      setError(null);
     }
 
-    if (painted && (isFresh(painted, FRESH_CATALOG_MS) || navigator.onLine === false)) {
-      return () => { cancelled = true; };
+    async function load() {
+      const painted = await restoreCatalog(key);
+      if (cancelled) return;
+      if (painted) {
+        paint(painted);
+        if (isFresh(painted, FRESH_CATALOG_MS) || navigator.onLine === false) return;
+      }
+      try {
+        const entry = await fetchWorkspaceFromNetwork(academicYear, branch, semester);
+        if (!cancelled && (!painted || painted.etag !== entry.etag || catalogChanged(painted, entry))) paint(entry);
+      } catch (err) {
+        if (cancelled || painted) return;
+        setError(err instanceof Error ? err.message : "Failed to load");
+        setLoading(false);
+      }
     }
-
-    // Revalidate older catalogs in the background while their saved copy stays visible.
-    fetchWorkspaceFromNetwork(academicYear, branch, semester)
-      .then((entry) => {
-        if (cancelled) return;
-        if (catalogChanged(painted, entry) || !painted) {
-          setResources(entry.resources);
-          setSubjects(entry.subjects);
-          setSyllabusUrl(entry.syllabusUrl);
-        }
-        setLoading(false);
-        setError(null);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (!painted) {
-          setError(err instanceof Error ? err.message : "Failed to load");
-        }
-        setLoading(false);
-      });
+    void load();
 
     return () => {
       cancelled = true;
