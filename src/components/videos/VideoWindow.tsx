@@ -1,0 +1,156 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  VIDEO_ROW_ESTIMATE,
+  VIDEO_ROW_OVERSCAN,
+  chunkRows,
+  videoColumnCount,
+  visibleRowRange,
+} from "@/lib/videoWindow";
+
+function useColumnCount(): number {
+  const [columns, setColumns] = useState(1);
+  useEffect(() => {
+    const read = () => setColumns(videoColumnCount(window.innerWidth));
+    const frame = requestAnimationFrame(read);
+    window.addEventListener("resize", read);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", read);
+    };
+  }, []);
+  return columns;
+}
+
+/**
+ * Windowed grid. The catalog order is unchanged, so a Part 1 row stays
+ * immediately before its Part 2. Off-screen lectures are not mounted.
+ */
+export function VideoWindow<T>({
+  items,
+  getKey,
+  refreshing = false,
+  onNearEnd,
+  renderItem,
+}: {
+  items: readonly T[];
+  getKey: (item: T) => string;
+  refreshing?: boolean;
+  onNearEnd?: () => void;
+  renderItem: (item: T) => ReactNode;
+}) {
+  const columns = useColumnCount();
+  const rows = useMemo(() => chunkRows(items, columns), [items, columns]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const head = items.length > 0 ? getKey(items[0]) : "";
+  const shapeKey = `${head}:${columns}`;
+  const [shape, setShape] = useState(shapeKey);
+  const [heights, setHeights] = useState<number[]>([]);
+  const [scrollY, setScrollY] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(800);
+  const [listTop, setListTop] = useState(0);
+
+  if (shape !== shapeKey) {
+    setShape(shapeKey);
+    setHeights([]);
+  }
+
+  const range = visibleRowRange({
+    scrollY,
+    viewportHeight,
+    listTop,
+    rowCount: rows.length,
+    heights,
+    estimate: VIDEO_ROW_ESTIMATE,
+    overscan: VIDEO_ROW_OVERSCAN,
+  });
+
+  useEffect(() => {
+    const read = () => {
+      const root = listRef.current;
+      setScrollY(window.scrollY);
+      setViewportHeight(window.innerHeight);
+      if (!root) return;
+      const top = root.getBoundingClientRect().top + window.scrollY;
+      setListTop((prev) => (Math.abs(prev - top) < 1 ? prev : top));
+    };
+    const frame = requestAnimationFrame(read);
+    window.addEventListener("scroll", read, { passive: true });
+    window.addEventListener("resize", read);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, [rows.length]);
+
+  useEffect(() => {
+    const root = listRef.current;
+    if (!root) return;
+    const measure = () => {
+      const next = new Map<number, number>();
+      for (const node of root.querySelectorAll<HTMLElement>("[data-row-index]")) {
+        const index = Number(node.dataset.rowIndex);
+        if (!Number.isInteger(index)) continue;
+        const gap = Number.parseFloat(getComputedStyle(node).marginBottom) || 0;
+        const height = node.getBoundingClientRect().height + gap;
+        if (height > 0) next.set(index, height);
+      }
+      if (next.size === 0) return;
+      setHeights((prev) => {
+        const merged = prev.slice();
+        let changed = false;
+        for (const [index, height] of next) {
+          if (Math.abs((merged[index] ?? 0) - height) > 1) {
+            merged[index] = height;
+            changed = true;
+          }
+        }
+        return changed ? merged : prev;
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [range.start, range.end, rows.length, columns]);
+
+  useEffect(() => {
+    const node = endRef.current;
+    if (!node || !onNearEnd) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onNearEnd();
+      },
+      { rootMargin: "480px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [onNearEnd, rows.length]);
+
+  return (
+    <div
+      ref={listRef}
+      role="list"
+      aria-busy={refreshing}
+      className={`transition-opacity duration-150 ${refreshing ? "opacity-70" : ""}`}
+      style={{ paddingTop: range.top }}
+    >
+      {rows.slice(range.start, range.end).map((row, offset) => {
+        const index = range.start + offset;
+        return (
+          <ul
+            key={getKey(row[0])}
+            data-row-index={index}
+            className="mb-7 grid grid-cols-1 gap-x-4 sm:grid-cols-2 xl:grid-cols-3"
+          >
+            {row.map((item) => renderItem(item))}
+          </ul>
+        );
+      })}
+      <div style={{ height: range.bottom }} />
+      <div ref={endRef} className="h-px" aria-hidden />
+    </div>
+  );
+}

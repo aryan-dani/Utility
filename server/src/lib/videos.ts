@@ -243,3 +243,34 @@ export async function purgeUserVideoRows(db: Pick<Db, "select" | "delete" | "exe
     .set({ addedBy: null, updatedAt: new Date() })
     .where(eq(videoResources.addedBy, uid));
 }
+
+export type VideoListCursor = {
+  upvotes: number;
+  createdAt: Date;
+  id: string;
+};
+
+/** Opaque keyset for the browse order: upvotes, then newest, then id. */
+export function encodeVideoCursor(row: VideoListCursor): string {
+  return Buffer.from(
+    JSON.stringify({ u: row.upvotes, t: row.createdAt.toISOString(), id: row.id }),
+    "utf8",
+  ).toString("base64url");
+}
+
+export function decodeVideoCursor(raw: string): VideoListCursor | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as {
+      u?: unknown;
+      t?: unknown;
+      id?: unknown;
+    };
+    if (typeof parsed.u !== "number" || !Number.isInteger(parsed.u) || parsed.u < 0) return null;
+    if (typeof parsed.t !== "string" || typeof parsed.id !== "string" || parsed.id.length < 8) return null;
+    const createdAt = new Date(parsed.t);
+    if (Number.isNaN(createdAt.getTime())) return null;
+    return { upvotes: parsed.u, createdAt, id: parsed.id };
+  } catch {
+    return null;
+  }
+}

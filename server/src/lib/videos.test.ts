@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyReport,
+  decodeVideoCursor,
+  encodeVideoCursor,
   isVideoPublisherAccount,
   buildVideoRequestInsert,
   bulkOutcome,
@@ -29,6 +31,22 @@ describe("video publisher", () => {
       isVideoPublisherAccount({ email: "daniaryan212@gmail.com" }, false),
     ).toBe(false);
     expect(isVideoPublisherAccount({ email: null }, true)).toBe(false);
+  });
+});
+
+describe("video list cursor", () => {
+  it("round-trips the browse keyset and rejects a broken cursor", () => {
+    const cursor = encodeVideoCursor({
+      upvotes: 0,
+      createdAt: new Date("2026-12-15T15:20:00.000Z"),
+      id: "400f0db9-1e30-422f-8cdb-30899b362ca7",
+    });
+    expect(decodeVideoCursor(cursor)).toEqual({
+      upvotes: 0,
+      createdAt: new Date("2026-12-15T15:20:00.000Z"),
+      id: "400f0db9-1e30-422f-8cdb-30899b362ca7",
+    });
+    expect(decodeVideoCursor("not-a-cursor")).toBeNull();
   });
 });
 

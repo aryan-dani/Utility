@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Bookmark, Flag, Search, ThumbsUp, Video } from "lucide-react";
 import { useAcademicStore } from "@/store/academicStore";
@@ -12,6 +12,8 @@ import { isImeKey } from "@/lib/videosIme";
 import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtubeId";
 import { notify } from "@/lib/toast";
 import { VideoDialog } from "@/components/videos/VideoDialog";
+import { VideoWindow } from "@/components/videos/VideoWindow";
+import { VIDEO_BROWSE_PAGE, VIDEO_SEARCH_PAGE } from "@/lib/videoWindow";
 import { VideoSelect, type VideoOption } from "@/components/videos/VideoSelect";
 import {
   Button,
@@ -110,6 +112,13 @@ export default function VideosClient() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const videosRef = useRef(videos);
+  const nextCursorRef = useRef<string | null>(null);
+  const pagingRef = useRef(false);
+  const listGenRef = useRef(0);
+  const openIdRef = useRef(openId);
+  useEffect(() => {
+    openIdRef.current = openId;
+  }, [openId]);
   const [reload, setReload] = useState(0);
   const [requestOpen, setRequestOpen] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
@@ -158,50 +167,118 @@ export default function VideosClient() {
     return () => window.removeEventListener("popstate", sync);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      setRefreshing(true);
+  const listQuery = useCallback(
+    (cursor?: string | null) => {
       const params = new URLSearchParams({
         academic_year: academicYear,
         branch,
         semester: String(semester),
       });
       const trimmed = query.trim();
-      if (trimmed.length >= 2) params.set("q", trimmed);
+      const searching = trimmed.length >= 2;
+      if (searching) params.set("q", trimmed);
       if (subject) params.set("subject", subject);
       if (unit) params.set("unit", unit);
       if (kind) params.set("kind", kind);
       if (language.trim()) params.set("language", language.trim());
+      params.set("limit", String(searching ? VIDEO_SEARCH_PAGE : VIDEO_BROWSE_PAGE));
+      if (!searching && cursor) params.set("cursor", cursor);
+      return { path: `/v1/videos?${params.toString()}`, searching };
+    },
+    [academicYear, branch, semester, query, subject, unit, kind, language],
+  );
 
-      void videosFetch(`/v1/videos?${params.toString()}`).then(async (res) => {
-        if (cancelled) return;
-        if (!res?.ok) {
-          if (videosRef.current.length === 0) {
-            setFailed(true);
-            setVideos([]);
-          } else {
-            notify.error("Search didn't finish. Showing the last results.");
+  const applyPage = useCallback((page: VideoRow[], cursor: string | null, replace: boolean) => {
+    setVideos((prev) => {
+      const base = replace ? [] : prev;
+      const seen = new Set(base.map((row) => row.id));
+      const next = [...base, ...page.filter((row) => !seen.has(row.id))];
+      videosRef.current = next;
+      return next;
+    });
+    nextCursorRef.current = cursor;
+  }, []);
+
+  useEffect(() => {
+    const gen = ++listGenRef.current;
+    pagingRef.current = true;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setRefreshing(true);
+      nextCursorRef.current = null;
+      const load = async () => {
+        let cursor: string | null = null;
+        let first = true;
+        let guard = 0;
+        do {
+          const { path, searching } = listQuery(cursor);
+          const res = await videosFetch(path);
+          if (cancelled || gen !== listGenRef.current) return;
+          if (!res?.ok) {
+            if (videosRef.current.length === 0 || first) {
+              setFailed(true);
+              setVideos([]);
+              videosRef.current = [];
+            } else {
+              notify.error("Search didn't finish. Showing the last results.");
+            }
+            setRefreshing(false);
+            setLoading(false);
+            pagingRef.current = false;
+            return;
           }
-          setRefreshing(false);
-          setLoading(false);
-          return;
-        }
-        const data = (await res.json()) as { videos?: VideoRow[]; units?: string[] };
-        const next = data.videos ?? [];
-        videosRef.current = next;
-        setVideos(next);
-        if (Array.isArray(data.units)) setUnitOptions(data.units);
-        setFailed(false);
+          const data = (await res.json()) as {
+            videos?: VideoRow[];
+            units?: string[];
+            next_cursor?: string | null;
+          };
+          const page = data.videos ?? [];
+          const nextCursor = searching ? null : (data.next_cursor ?? null);
+          applyPage(page, nextCursor, first);
+          if (Array.isArray(data.units)) setUnitOptions(data.units);
+          setFailed(false);
+          first = false;
+          cursor = nextCursor;
+          const opened = openIdRef.current;
+          guard += 1;
+          if (!opened || page.some((row) => row.youtube_id === opened) || videosRef.current.some((row) => row.youtube_id === opened)) {
+            cursor = null;
+          }
+        } while (cursor && guard < 5);
+        if (cancelled || gen !== listGenRef.current) return;
         setRefreshing(false);
         setLoading(false);
-      });
+        pagingRef.current = false;
+      };
+      void load();
     }, 0);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [academicYear, branch, semester, query, subject, unit, kind, language, reload]);
+  }, [applyPage, listQuery, reload]);
+
+  const loadMore = useCallback(() => {
+    const cursor = nextCursorRef.current;
+    if (!cursor || pagingRef.current) return;
+    const gen = listGenRef.current;
+    pagingRef.current = true;
+    const { path } = listQuery(cursor);
+    void videosFetch(path)
+      .then(async (res) => {
+        if (gen !== listGenRef.current) return;
+        if (!res?.ok) {
+          nextCursorRef.current = null;
+          notify.error("Couldn't load more videos.");
+          return;
+        }
+        const data = (await res.json()) as { videos?: VideoRow[]; next_cursor?: string | null };
+        applyPage(data.videos ?? [], data.next_cursor ?? null, false);
+      })
+      .finally(() => {
+        if (gen === listGenRef.current) pagingRef.current = false;
+      });
+  }, [applyPage, listQuery]);
 
   useEffect(() => {
     if (!canPublish) return;
@@ -551,12 +628,13 @@ export default function VideosClient() {
             }
           />
         ) : (
-          <ul
-            aria-busy={refreshing}
-            className={`grid grid-cols-1 gap-x-4 gap-y-7 transition-opacity duration-150 sm:grid-cols-2 xl:grid-cols-3 ${refreshing ? "opacity-70" : ""}`}
-          >
-            {videos.map((video) => (
-              <li key={video.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+          <VideoWindow
+            items={videos}
+            getKey={(video) => video.id}
+            refreshing={refreshing}
+            onNearEnd={loadMore}
+            renderItem={(video) => (
+              <li key={video.id} data-video-card="" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
                 <button
                   type="button"
                   onClick={() => openVideo(video.youtube_id)}
@@ -649,8 +727,8 @@ export default function VideosClient() {
                   ) : null}
                 </div>
               </li>
-            ))}
-          </ul>
+            )}
+          />
         )}
       </div>
 
@@ -1101,6 +1179,8 @@ function VideoThumb({ youtubeId, fallback }: { youtubeId: string; fallback: stri
       <img
         src={src}
         alt=""
+        loading="lazy"
+        decoding="async"
         className="aspect-video w-full object-cover"
         onLoad={(event) => {
           const img = event.currentTarget;

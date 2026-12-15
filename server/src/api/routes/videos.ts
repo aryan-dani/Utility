@@ -17,7 +17,9 @@ import {
   VIDEO_KINDS,
   buildVideoRequestInsert,
   bulkOutcome,
+  decodeVideoCursor,
   escapeLike,
+  encodeVideoCursor,
   fetchYouTubeOEmbed,
   insertVideoRequest,
   isUniqueViolation,
@@ -54,6 +56,7 @@ const listSchema = z.object({
   language: z.string().trim().max(16).optional(),
   q: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
+  cursor: z.string().trim().min(1).max(500).optional(),
 });
 
 const postSchema = z.object({
@@ -175,6 +178,9 @@ videoRoutes.get("/", async (c) => {
   const db = getDb();
   const tokens = videoQueryTokens(q.q ?? "");
   const fullQuery = (q.q ?? "").trim().normalize("NFC").toLowerCase();
+  const searching = tokens.length > 0 && fullQuery.length >= 2;
+  const cursor = !searching && q.cursor ? decodeVideoCursor(q.cursor) : null;
+  if (q.cursor && !searching && !cursor) return c.json({ error: "Invalid cursor" }, 400);
 
   const conditions = [
     eq(videoResources.academicYear, q.academic_year),
@@ -186,8 +192,22 @@ videoRoutes.get("/", async (c) => {
   if (q.unit) conditions.push(eq(videoResources.unit, q.unit));
   if (q.kind) conditions.push(eq(videoResources.kind, q.kind));
   if (q.language) conditions.push(eq(videoResources.language, q.language.toLowerCase()));
+  if (cursor) {
+    conditions.push(sql`(
+      ${videoResources.upvotes} < ${cursor.upvotes}
+      OR (
+        ${videoResources.upvotes} = ${cursor.upvotes}
+        AND ${videoResources.createdAt} < ${cursor.createdAt}
+      )
+      OR (
+        ${videoResources.upvotes} = ${cursor.upvotes}
+        AND ${videoResources.createdAt} = ${cursor.createdAt}
+        AND ${videoResources.id} < ${cursor.id}
+      )
+    )`);
+  }
 
-  if (tokens.length > 0 && fullQuery.length >= 2) {
+  if (searching) {
     const tokenMatch = tokens.map((token) => {
       const pattern = likePattern(token);
       return sql`(
@@ -218,8 +238,9 @@ videoRoutes.get("/", async (c) => {
           ) DESC`,
           desc(videoResources.upvotes),
           desc(videoResources.createdAt),
+          desc(videoResources.id),
         ]
-      : [desc(videoResources.upvotes), desc(videoResources.createdAt)];
+      : [desc(videoResources.upvotes), desc(videoResources.createdAt), desc(videoResources.id)];
 
   const unitScope = [
     eq(videoResources.academicYear, q.academic_year),
@@ -228,13 +249,14 @@ videoRoutes.get("/", async (c) => {
   ];
   if (!admin) unitScope.push(eq(videoResources.status, "visible"));
 
+  const pageSize = q.limit ?? 50;
   const [rows, unitRows] = await Promise.all([
     db
       .select()
       .from(videoResources)
       .where(and(...conditions))
       .orderBy(...order)
-      .limit(q.limit ?? 50),
+      .limit(pageSize),
     db
       .selectDistinct({ unit: videoResources.unit })
       .from(videoResources)
@@ -257,6 +279,10 @@ videoRoutes.get("/", async (c) => {
         ),
       ),
       units,
+      next_cursor:
+        !searching && rows.length === pageSize
+          ? encodeVideoCursor(rows[rows.length - 1])
+          : null,
     },
     200,
     { "Cache-Control": "private, no-store" },
