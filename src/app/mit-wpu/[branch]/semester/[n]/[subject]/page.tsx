@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import {
   branchLabel,
   branchSlug,
@@ -22,7 +22,8 @@ export const revalidate = 86400;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
-  return mitWpuSubjectPaths();
+  const paths = await mitWpuSubjectPaths();
+  return paths.map(({ branch, semester, subject }) => ({ branch, n: semester, subject }));
 }
 
 type Props = {
@@ -61,13 +62,6 @@ export default async function MitWpuSubjectPage({ params }: Props) {
   const branch = parseBranchParam(rawBranch);
   const semester = parseSemesterParam(rawN);
   if (!branch || !semester) notFound();
-
-  const redirectTo = officialRedirectSlug(branch, semester, subjectSlug);
-  if (redirectTo) {
-    permanentRedirect(
-      `/mit-wpu/${branchSlug(branch)}/semester/${semester}/${redirectTo}`,
-    );
-  }
 
   const official = findOfficialSubject(branch, semester, subjectSlug);
   const { subjects, resources } = await loadSemesterCatalog(branch, semester);

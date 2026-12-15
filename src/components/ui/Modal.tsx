@@ -50,7 +50,7 @@ export function Modal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-modal flex items-center justify-center p-4 sm:p-6"
+          className="phone-dialog-layer fixed inset-0 z-modal flex items-center justify-center p-4 sm:p-6"
         >
           <m.button
             type="button"
@@ -72,7 +72,7 @@ export function Modal({
             transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
             className={cn(
               "relative z-modal w-full rounded-2xl border border-border bg-card shadow-lg",
-              "max-h-[min(85vh,720px)] flex flex-col overflow-hidden",
+              "max-h-[min(85dvh,720px,100%)] flex flex-col overflow-hidden",
               sizeClasses[size],
               className,
             )}
@@ -99,7 +99,7 @@ export function Modal({
                 )}
               </div>
             )}
-            <div className="overflow-y-auto flex-1 p-4 sm:p-5">{children}</div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain flex-1 p-4 sm:p-5">{children}</div>
           </m.div>
         </div>
       )}

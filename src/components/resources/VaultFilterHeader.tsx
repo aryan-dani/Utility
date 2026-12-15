@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { m as motion } from "framer-motion";
 import type { ResourceFilter } from "@/lib/resourceUrl";
 import { RESOURCE_FILTERS } from "@/lib/resources/filters";
@@ -32,6 +32,7 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
   onClearFilters: () => void;
 }) {
   const { reduce, spring } = useMotionSafe();
+  const hasFilters = Boolean(searchQuery) || (selectedFilter !== "all" && selectedFilter !== "social");
 
   return (
     <div className="vault-filters flex flex-col gap-2 border-b border-border pb-2">
@@ -40,8 +41,7 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
           <h2 className="text-xl font-bold text-foreground tracking-tight">
             {selectedSubject}
           </h2>
-          {(searchQuery ||
-            (selectedFilter !== "all" && selectedFilter !== "social")) && (
+          {hasFilters && (
             <div className="flex items-center gap-2">
               <Badge>
                 {filteredCount} {filteredCount !== 1 ? "results" : "result"}
@@ -63,20 +63,28 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
       </div>
 
       {selectedFilter !== "social" && (
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
-          <Input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search files and topics…"
-            className="min-h-11 pl-9"
-            aria-label="Search vault"
-          />
+        <div className="flex min-w-0 items-center gap-1.5">
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted pointer-events-none" />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search files and topics…"
+              className="min-h-11 pl-9"
+              aria-label="Search vault"
+              enterKeyHint="search"
+            />
+          </div>
+          {hasFilters && (
+            <button type="button" aria-label="Clear filters" onClick={onClearFilters} className="tap-target shrink-0 rounded-lg border border-border bg-surface lg:hidden">
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          )}
         </div>
       )}
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1 -mb-1 scrollbar-none relative">
+      <div className="flex gap-1.5 overflow-x-auto overscroll-x-contain pb-1 -mb-1 scrollbar-none relative">
         {RESOURCE_FILTERS.map(({ value, label, Icon }) => {
           const count = filterCounts[value] ?? 0;
           const active =
@@ -91,8 +99,9 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
               key={value}
               variant={active ? "primary" : "secondary"}
               size="sm"
+              aria-pressed={active}
               onClick={() => onSelectFilter(value)}
-              className={`inline-flex items-center gap-1.5 h-8 min-h-8 px-2.5 text-xs font-medium whitespace-nowrap flex-shrink-0 relative ${
+              className={`inline-flex items-center gap-1.5 min-h-11 md:min-h-8 px-2.5 text-xs font-medium whitespace-nowrap flex-shrink-0 relative ${
                 active ? "border-transparent shadow-xs" : ""
               }`}
             >

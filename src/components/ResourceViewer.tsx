@@ -519,7 +519,7 @@ export default function ResourceViewer({
               <IconButton
                 label="Fullscreen"
                 title="Fullscreen (F)"
-                className="hidden sm:inline-flex"
+                className="max-sm:hidden"
                 onClick={() => {
                   if (!document.fullscreenElement) {
                     containerRef.current?.requestFullscreen().catch(() => {});

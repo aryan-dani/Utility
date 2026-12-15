@@ -382,7 +382,7 @@ export default function GPAClient() {
                 setShowCoursePicker(true);
                 setIsCalculated(false);
               }}
-              className="group inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
+              className="group inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
               Change course table
@@ -404,6 +404,7 @@ export default function GPAClient() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="min-h-11 sm:min-h-8"
                     onClick={() => {
                       setMarks({});
                       setIsCalculated(false);
@@ -416,6 +417,7 @@ export default function GPAClient() {
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="min-h-11 sm:min-h-8"
                     onClick={() => window.print()}
                   >
                     <Printer className="w-3.5 h-3.5" />
@@ -431,6 +433,7 @@ export default function GPAClient() {
               value={activeTab}
               onChange={setActiveTab}
               size="sm"
+              className="w-full sm:w-auto"
               aria-label="GPA calculator mode"
               options={TAB_OPTIONS}
             />

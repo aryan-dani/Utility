@@ -1,9 +1,48 @@
 import withPWAInit from '@ducanh2912/next-pwa';
 import bundleAnalyzer from '@next/bundle-analyzer';
+import { BRANCHES, SEMESTERS } from './src/lib/academic/scope.ts';
+import { slugifySubject } from './src/lib/subjectSlug.ts';
+import {
+  AIDS_SEM_3_SUBJECTS_2026,
+  AIDS_SEM_4_SUBJECTS,
+  AIDS_SEM_5_SUBJECTS,
+} from './src/lib/syllabusData.ts';
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
 });
+
+const subjectRedirects = [
+  ...[
+    [3, AIDS_SEM_3_SUBJECTS_2026],
+    [4, AIDS_SEM_4_SUBJECTS],
+    [5, AIDS_SEM_5_SUBJECTS],
+  ].flatMap(([semester, subjects]) => subjects.flatMap(({ code, name }) => {
+      const alias = slugifySubject(code);
+      const canonicalSlug = slugifySubject(name);
+      if (!alias || alias === canonicalSlug) return [];
+      return [{
+        source: `/mit-wpu/:branch([Aa][Ii][Dd][Ss])/semester/:n(0*${semester})/${alias}`,
+        destination: `/mit-wpu/aids/semester/${semester}/${canonicalSlug}`,
+        permanent: true,
+      }];
+    })),
+  ...BRANCHES.map((name) => name.toLowerCase()).flatMap((branch) => {
+    const branchPattern = [...branch].map((char) => `[${char.toUpperCase()}${char}]`).join("");
+    return [
+      {
+        source: `/mit-wpu/:branch((?!${branch}/)${branchPattern})/semester/:n(${SEMESTERS.join("|")})/:subject`,
+        destination: `/mit-wpu/${branch}/semester/:n/:subject`,
+        permanent: true,
+      },
+      ...SEMESTERS.map((semester) => ({
+        source: `/mit-wpu/:branch(${branchPattern})/semester/:n(0+${semester})/:subject`,
+        destination: `/mit-wpu/${branch}/semester/${semester}/:subject`,
+        permanent: true,
+      })),
+    ];
+  }),
+];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -19,6 +58,8 @@ const nextConfig = {
   },
   bundlePagesRouterDependencies: true,
   experimental: {
+    // Subject alias rules match mixed-case branch names without matching a canonical path.
+    caseSensitiveRoutes: true,
     agentUpgrade: "security",
     // lucide-react is already optimized by default
     optimizePackageImports: ["framer-motion"],
@@ -68,6 +109,12 @@ const nextConfig = {
         destination: "https://utilityos.tech/:path*",
         permanent: true,
       },
+      {
+        source: "/resources/:path+",
+        destination: "/resources",
+        permanent: true,
+      },
+      ...subjectRedirects,
     ];
   },
   async headers() {

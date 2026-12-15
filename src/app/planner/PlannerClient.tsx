@@ -1043,7 +1043,7 @@ export default function PlannerClient() {
                 variant="primary"
                 size="sm"
                 onClick={() => setPromptOpen(true)}
-                className="h-8 min-h-8 px-3 text-xs"
+                className="min-h-11 md:min-h-8 px-3 text-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add tasks
@@ -1110,7 +1110,7 @@ export default function PlannerClient() {
                 </IconButton>
               </div>
 
-              <div className="relative xl:hidden">
+              <div className="relative ml-auto sm:ml-0 xl:hidden">
                 <button
                   type="button"
                   onClick={() => setMoreOpen((o) => !o)}
@@ -1214,7 +1214,7 @@ export default function PlannerClient() {
                   label: (
                     <span className="inline-flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Calendar</span>
+                      <span>Calendar</span>
                     </span>
                   ),
                 },
@@ -1223,7 +1223,7 @@ export default function PlannerClient() {
                   label: (
                     <span className="inline-flex items-center gap-1.5">
                       <List className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">List</span>
+                      <span>List</span>
                     </span>
                   ),
                 },
@@ -1232,7 +1232,7 @@ export default function PlannerClient() {
                   label: (
                     <span className="inline-flex items-center gap-1.5">
                       <Columns className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Kanban</span>
+                      <span>Kanban</span>
                     </span>
                   ),
                 },

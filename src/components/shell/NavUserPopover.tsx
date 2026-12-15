@@ -68,7 +68,7 @@ export function NavUserPopover({
             bottom: coords.bottom,
             zIndex: 150,
           }}
-          className="bg-card/98 border border-border/85 rounded-2xl shadow-2xl overflow-hidden p-1.5 flex flex-col gap-0.5"
+          className="glass-panel glass-popover border rounded-2xl overflow-hidden p-1.5 flex flex-col gap-0.5"
         >
           <AppLink
             href="/profile"

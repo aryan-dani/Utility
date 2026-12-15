@@ -206,14 +206,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
         </button>
       </header>
       <div className="desk-grid">
-        <AppLink href={recentHref || `/resources?${qs}`} className="reading-cover"
-          onPointerMove={(event) => {
-            if (event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-            const cover = event.currentTarget;
-            const bounds = cover.getBoundingClientRect();
-            cover.style.setProperty("--light-x", `${event.clientX - bounds.left}px`);
-            cover.style.setProperty("--light-y", `${event.clientY - bounds.top}px`);
-          }}>
+        <AppLink href={recentHref || `/resources?${qs}`} className="reading-cover">
           <span className="reading-label"><BookOpen size={17} /> {recentHref ? "Continue reading" : "Resource Vault"}</span>
           <strong className="font-display">{snap.recentTitle || "Your course library"}</strong>
           <span className="reading-action">{recentHref ? `${snap.recentSubject || "Resume file"} · Page ${snap.recentPage || 1}` : "Browse course material"} <ArrowRight size={18} /></span>
@@ -228,7 +221,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="h-7 min-h-7 px-2.5 text-xs tabular-nums"
+                className="min-h-11 sm:min-h-7 px-2.5 text-xs tabular-nums"
                 onClick={() => startFocusMinutes(25, scopeLabel || "Focus")}
               >
                 <Timer className="w-3.5 h-3.5" />
@@ -238,7 +231,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
                 href="/notes"
                 variant="secondary"
                 size="sm"
-                className="h-7 min-h-7 px-2.5 text-xs"
+                className="min-h-11 sm:min-h-7 px-2.5 text-xs"
               >
                 <StickyNote className="w-3.5 h-3.5" />
                 Notes
@@ -291,7 +284,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
           <AppLink href={`/syllabus?${qs}`} className="text-primary inline-flex min-h-11 items-center gap-2">Explore your syllabus <ArrowRight size={16} /></AppLink>
         </section>}
       </div>
-      <h2 className="font-display mt-8 mb-4 text-3xl">Study tools</h2>
+      <h2 className="font-display mt-6 mb-3 text-2xl sm:mt-8 sm:mb-4 sm:text-3xl">Study tools</h2>
       <div className="desk-tools">
         <form
           onSubmit={ask}
@@ -307,7 +300,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
             placeholder={`Ask about ${branch} sem ${semester}`}
             aria-label="Ask AI prompt"
           />
-          <Button type="submit" size="sm" className="mt-auto w-full">
+          <Button type="submit" size="sm" className="mt-auto min-h-11 sm:min-h-8 w-full">
             Ask
             <ArrowRight className="w-3.5 h-3.5" />
           </Button>
@@ -335,7 +328,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
         {/* Utilities dock — one height */}
         <form
           onSubmit={openCode}
-          className={`${TILE} gap-2`}
+          className={`${TILE} col-span-2 sm:col-span-1 gap-2`}
         >
           <ClipboardCopy className="w-4 h-4 shrink-0 text-muted" />
           <span className="sr-only">Lab clipboard</span>
@@ -344,7 +337,9 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
             value={code}
             onChange={(event) => setCode(event.target.value)}
             placeholder="Share code"
-            className="min-w-0 flex-1 h-8 px-2.5 text-xs font-mono"
+            className="min-w-0 flex-1 min-h-11 sm:min-h-9 px-2.5 text-xs font-mono"
+            enterKeyHint="go"
+            autoCapitalize="none"
             aria-label="Clipboard share code"
           />
         </form>

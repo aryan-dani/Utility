@@ -18,6 +18,9 @@ import {
   type SyllabusOfficialSubject,
 } from "@/lib/syllabusData";
 import { absoluteUrl } from "@/lib/seo";
+import { slugifySubject } from "@/lib/subjectSlug";
+
+export { slugifySubject };
 
 export const MIT_WPU_YEAR = DEFAULT_ACADEMIC_YEAR;
 
@@ -60,19 +63,7 @@ export function parseBranchParam(value: string): Branch | null {
 }
 
 export function parseSemesterParam(value: string): Semester | null {
-  const n = Number(value);
-  return (SEMESTERS as readonly number[]).includes(n) ? (n as Semester) : null;
-}
-
-export function slugifySubject(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
+  return SEMESTERS.find((semester) => String(semester) === value) ?? null;
 }
 
 export function isJunkSubjectSlug(slug: string): boolean {

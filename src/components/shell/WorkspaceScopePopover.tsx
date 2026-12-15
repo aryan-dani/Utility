@@ -74,7 +74,7 @@ export function WorkspaceScopePopover({
             width: coords.width,
             zIndex: 120,
           }}
-          className="bg-card/98 border border-border/85 rounded-2xl shadow-2xl p-3"
+          className="glass-panel glass-popover border rounded-2xl p-3"
         >
           <div className="flex items-center justify-between mb-2.5">
             <p className="text-[10px] font-bold tracking-[0.16em] uppercase text-muted/70">

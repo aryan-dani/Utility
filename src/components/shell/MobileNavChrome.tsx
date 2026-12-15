@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import dynamic from "next/dynamic";
 import AppLink from "@/components/ui/AppLink";
 import {
+  ChevronDown,
   Layers,
   LogIn,
   MoreHorizontal,
@@ -33,12 +34,14 @@ const ScopeSelector = dynamic(
   { ssr: false },
 );
 
+export type MobilePanel = "workspace" | "more" | null;
+
 export function MobileNavChrome({
   academicYear,
   branch,
   semester,
-  moreOpen,
-  setMoreOpen,
+  panel,
+  setPanel,
   moreLinks,
   isAdmin,
   userEmail,
@@ -53,14 +56,13 @@ export function MobileNavChrome({
   setUserEmail,
   updateUrl,
   isActive,
-  tabActive,
   scopedHref,
 }: {
   academicYear: AcademicYear;
   branch: Branch;
   semester: Semester;
-  moreOpen: boolean;
-  setMoreOpen: (open: boolean) => void;
+  panel: MobilePanel;
+  setPanel: (panel: MobilePanel) => void;
   moreLinks: NavLinkItem[];
   isAdmin: boolean;
   userEmail: string | undefined;
@@ -75,46 +77,48 @@ export function MobileNavChrome({
   setUserEmail: (email: string | undefined) => void;
   updateUrl: (year: AcademicYear, branch: string, sem: number) => void;
   isActive: (href: string) => boolean;
-  tabActive: (href: string) => boolean;
   scopedHref: (href: string) => string;
 }) {
   return (
     <>
       <header
         data-app-chrome=""
-        className="glass-panel mobile-glass-header fixed top-0 inset-x-0 w-full max-w-[100vw] h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-border/80 bg-card/97 z-sticky flex items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:hidden transition-colors"
+        className="glass-panel mobile-glass-header fixed top-0 inset-x-0 border-b z-sticky flex items-center justify-between gap-1.5 md:hidden"
       >
         <AppLink
           href="/"
           onClick={() => setSearchQuery("")}
-          className="text-sm font-bold tracking-tight text-foreground flex items-center gap-2 min-h-11 min-w-0"
+          className="text-base font-bold tracking-tight text-foreground flex items-center gap-2 min-h-11 min-w-0"
         >
-          <div className="w-6 h-6 rounded-lg bg-foreground flex items-center justify-center text-background shrink-0">
-            <Layers className="w-3.5 h-3.5" />
+          <div className="w-8 h-8 rounded-xl bg-foreground flex items-center justify-center text-background shrink-0">
+            <Layers className="w-[17px] h-[17px]" />
           </div>
           <span className="font-display font-medium truncate">Utility</span>
         </AppLink>
 
         <div className="flex items-center gap-1 shrink-0">
-          <FocusTimerPill />
+          <FocusTimerPill compact />
           <button
             type="button"
-            className="inline-flex items-center max-w-[7.5rem] min-h-11 px-2 rounded-lg text-2xs font-semibold text-muted truncate"
-            onClick={() => setMoreOpen(true)}
+            className="inline-flex items-center gap-1 min-h-11 px-2 rounded-xl text-xs tabular-nums font-semibold text-foreground whitespace-nowrap"
+            onClick={() => setPanel("workspace")}
             aria-label="Workspace"
+            aria-haspopup="dialog"
+            aria-expanded={panel === "workspace"}
           >
             {branch} · S{semester}
+            <ChevronDown className="h-3 w-3 text-muted" aria-hidden />
           </button>
           <button
             type="button"
-            className="tap-target shrink-0 rounded-lg text-muted hover:text-foreground hover:bg-surface/50 active:bg-surface border border-transparent transition-colors"
+            className="tap-target shrink-0 rounded-xl text-foreground active:bg-surface"
             onClick={() => setCommandPaletteOpen(true)}
             aria-label="Search resources"
             title="Search (Ctrl+K)"
           >
             <Search className="w-5 h-5" />
           </button>
-          <div className="max-w-[2.75rem]">
+          <div className="phone-account w-11 shrink-0">
             <NavUserMenu
               collapsed
               academicYear={academicYear}
@@ -136,105 +140,109 @@ export function MobileNavChrome({
             href: scopedHref(tab.href),
             label: tab.label,
             icon: <tab.Icon className="w-5 h-5" />,
-            active: tabActive(tab.href),
+            active: isActive(tab.href),
           })),
           {
             label: "More",
             icon: <MoreHorizontal className="w-5 h-5" />,
-            active: moreOpen,
-            onClick: () => setMoreOpen(true),
+            active: panel === "more" || moreLinks.some((item) => isActive(item.href)),
+            onClick: () => setPanel("more"),
+            expanded: panel === "more",
           },
         ]}
       />
 
-      {moreOpen && (
-        <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-          <div className="px-1 pb-2">
-            <div className="bg-card border border-border/80 p-3 rounded-2xl mb-3">
-              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted/70 mb-2">
-                Workspace
-              </p>
-              <ScopeSelector
-                academicYear={academicYear}
-                branch={branch}
-                semester={semester}
-                variant="sidebar"
-                onAcademicYearChange={(val) => updateUrl(val, branch, semester)}
-                onBranchChange={(val) => updateUrl(academicYear, val, semester)}
-                onSemesterChange={(val) => updateUrl(academicYear, branch, val)}
-              />
-            </div>
-            <nav aria-label="More destinations">
-              {[
-                { title: "Study", links: moreLinks.filter((link) => link.href === "/ask" || ACADEMIC_LINKS.includes(link)) },
-                { title: "Productivity", links: moreLinks.filter((link) => TOOL_LINKS.includes(link)) },
-                { title: "Campus and support", links: moreLinks.filter((link) => link.href !== "/ask" && !ACADEMIC_LINKS.includes(link) && !TOOL_LINKS.includes(link)) },
-              ].map(({ title, links }) => (
-                <section key={title} className="mb-4">
-                  <h3 className="px-3 text-xs font-semibold text-muted">{title}</h3>
-                  <div className="grid grid-cols-2 gap-1">
-                    {links.map((item) => (
-                      <AppLink
-                        key={item.href}
-                        href={scopedHref(item.href)}
-                        onClick={() => {
-                          setSearchQuery("");
-                          setMoreOpen(false);
-                        }}
-                        className={`flex items-center gap-3 min-h-11 px-3 rounded-lg text-sm ${
-                          isActive(item.href)
-                            ? "bg-foreground text-background"
-                            : "text-foreground hover:bg-surface"
-                        }`}
-                      >
-                        <item.Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </AppLink>
-                    ))}
-                  </div>
-                </section>
-              ))}
-              {isAdmin && (
-                <AppLink
-                  href="/admin"
-                  onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3 min-h-11 px-3 rounded-lg text-sm text-foreground hover:bg-surface"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  Admin
-                </AppLink>
+      {panel && (
+        <Sheet open onClose={() => setPanel(null)} title={panel === "workspace" ? "Workspace" : "More"}>
+          {panel === "workspace" ? (
+            <ScopeSelector
+              academicYear={academicYear}
+              branch={branch}
+              semester={semester}
+              variant="phone"
+              onAcademicYearChange={(val) => updateUrl(val, branch, semester)}
+              onBranchChange={(val) => updateUrl(academicYear, val, semester)}
+              onSemesterChange={(val) => updateUrl(academicYear, branch, val)}
+            />
+          ) : (
+            <div className="space-y-4">
+              <nav aria-label="More destinations">
+                {[
+                  { title: "Study", links: moreLinks.filter((link) => link.href === "/ask" || ACADEMIC_LINKS.includes(link)) },
+                  { title: "Productivity", links: moreLinks.filter((link) => TOOL_LINKS.includes(link)) },
+                  { title: "Campus and support", links: moreLinks.filter((link) => link.href !== "/ask" && !ACADEMIC_LINKS.includes(link) && !TOOL_LINKS.includes(link)) },
+                ].map(({ title, links }) => (
+                  <section key={title} className="mb-4 space-y-1.5">
+                    <h3 className="px-1 text-xs font-semibold text-muted">{title}</h3>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {links.map((item) => (
+                        <AppLink
+                          key={item.href}
+                          href={scopedHref(item.href)}
+                          onClick={() => {
+                            setSearchQuery("");
+                            setPanel(null);
+                          }}
+                          aria-current={isActive(item.href) ? "page" : undefined}
+                          className={`flex min-w-0 items-center gap-2 min-h-12 px-2.5 rounded-xl text-sm leading-tight ${
+                            isActive(item.href)
+                              ? "bg-foreground text-background"
+                              : "bg-surface/60 text-foreground active:bg-surface"
+                          }`}
+                        >
+                          <item.Icon className="w-4 h-4 shrink-0" />
+                          <span className="min-w-0 break-words">{item.label}</span>
+                        </AppLink>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                {isAdmin && (
+                  <AppLink
+                    href="/admin"
+                    onClick={() => setPanel(null)}
+                    className="flex items-center gap-3 min-h-11 px-3 rounded-lg text-sm text-foreground hover:bg-surface"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    Admin
+                  </AppLink>
+                )}
+              </nav>
+
+              {!userEmail && (
+                <div className="grid grid-cols-2 gap-2 border-t border-border/50 pt-3">
+                  <AppLink
+                    href="/signup"
+                    id="mobile-more-create-account"
+                    onClick={() => setPanel(null)}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 px-2 rounded-xl bg-foreground text-background font-semibold text-sm active:scale-95"
+                  >
+                    <UserPlus className="w-4 h-4 shrink-0" />
+                    Create account
+                  </AppLink>
+                  <AppLink
+                    href="/login"
+                    onClick={() => setPanel(null)}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 px-2 rounded-xl border border-border text-foreground font-semibold text-sm active:scale-95"
+                  >
+                    <LogIn className="w-4 h-4 shrink-0" />
+                    Sign in
+                  </AppLink>
+                </div>
               )}
-            </nav>
 
-            {!userEmail && (
-              <div className="flex flex-col gap-2 mt-4 pt-3 border-t border-border/50">
-                <AppLink
-                  href="/signup"
-                  id="mobile-more-create-account"
-                  onClick={() => setMoreOpen(false)}
-                  className="flex w-full items-center justify-center gap-2 py-2.5 rounded-xl bg-foreground text-background font-semibold text-sm hover:opacity-90 transition-[opacity,transform] active:scale-95"
-                >
-                  <UserPlus className="w-4 h-4" />
-                  Create account
-                </AppLink>
-                <AppLink
-                  href="/login"
-                  onClick={() => setMoreOpen(false)}
-                  className="flex w-full items-center justify-center gap-2 py-2 rounded-xl border border-border text-foreground font-semibold text-sm hover:bg-surface transition-[background-color,transform] active:scale-95"
-                >
-                  <LogIn className="w-4 h-4" />
-                  Sign in
-                </AppLink>
+              <div>
+                <Suspense fallback={null}>
+                  <CampusMirrorPill />
+                </Suspense>
+                <SegmentedThemeToggle theme={theme} setTheme={setTheme} />
               </div>
-            )}
-
-            <div className="mt-4">
-              <Suspense fallback={null}>
-                <CampusMirrorPill />
-              </Suspense>
-              <SegmentedThemeToggle theme={theme} setTheme={setTheme} />
+              <div className="flex flex-wrap gap-x-4 border-t border-border/60 text-sm text-muted">
+                <AppLink href="/privacy" className="inline-flex min-h-11 items-center" onClick={() => setPanel(null)}>Privacy</AppLink>
+                <AppLink href="/account/delete" className="inline-flex min-h-11 items-center" onClick={() => setPanel(null)}>Delete account</AppLink>
+              </div>
             </div>
-          </div>
+          )}
         </Sheet>
       )}
     </>

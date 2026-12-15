@@ -39,7 +39,7 @@ import {
 } from "@/components/shell/navConfig";
 import { NavigationUrlSync } from "@/components/shell/NavigationUrlSync";
 import { SidebarDock } from "@/components/shell/SidebarDock";
-import { MobileNavChrome } from "@/components/shell/MobileNavChrome";
+import { MobileNavChrome, type MobilePanel } from "@/components/shell/MobileNavChrome";
 import { useMotionSafe } from "@/lib/motion";
 
 export type { NavLinkItem };
@@ -69,7 +69,7 @@ function NavigationInner() {
 
   const standalone = useIsStandalone();
   const motionSafe = useMotionSafe();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
   const collapsed = useLocalStorageBoolean("sidebar-collapsed", false);
   const [userEmail, setUserEmail] = useState<string | undefined>();
   const [isAdmin, setIsAdmin] = useState(false);
@@ -81,7 +81,7 @@ function NavigationInner() {
   const prefsAppliedRef = useRef(false);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => setMoreOpen(false));
+    const id = requestAnimationFrame(() => setMobilePanel(null));
     return () => cancelAnimationFrame(id);
   }, [pathname]);
 
@@ -250,7 +250,7 @@ function NavigationInner() {
           <header
             aria-hidden="true"
             data-app-chrome=""
-            className="fixed top-0 inset-x-0 h-[calc(3.5rem+env(safe-area-inset-top))] border-b border-border/80 bg-card/97 z-sticky md:hidden"
+            className="glass-panel mobile-glass-header fixed top-0 inset-x-0 border-b z-sticky md:hidden"
           />
         </>
       )}
@@ -296,8 +296,8 @@ function NavigationInner() {
           academicYear={academicYear}
           branch={branch}
           semester={semester}
-          moreOpen={moreOpen}
-          setMoreOpen={setMoreOpen}
+          panel={mobilePanel}
+          setPanel={setMobilePanel}
           moreLinks={moreLinks}
           isAdmin={isAdmin}
           userEmail={userEmail}
@@ -312,7 +312,6 @@ function NavigationInner() {
           setUserEmail={setUserEmail}
           updateUrl={updateUrl}
           isActive={isActive}
-          tabActive={isActive}
           scopedHref={scopedHref}
         />
       )}

@@ -12,7 +12,7 @@ import {
   type FocusRun,
 } from "@/lib/focusTimer";
 
-export function FocusTimerPill() {
+export function FocusTimerPill({ compact = false }: { compact?: boolean }) {
   const [run, setRun] = useState<FocusRun | null>(null);
   const [clock, setClock] = useState("");
 
@@ -47,12 +47,13 @@ export function FocusTimerPill() {
   return (
     <AppLink
       href="/timer"
-      className="inline-flex items-center gap-1.5 h-8 max-w-[11rem] px-2 rounded-lg border border-border bg-card text-xs font-medium tabular-nums text-foreground"
+      className={`inline-flex items-center gap-1.5 px-2 rounded-lg border border-border bg-card text-xs font-medium tabular-nums text-foreground ${compact ? "min-h-11" : "h-8 max-w-[11rem]"}`}
+      aria-label={`Focus timer, ${clock} remaining`}
       title={run.label}
     >
       <Timer className="w-3.5 h-3.5 shrink-0" />
       <span>{clock}</span>
-      <span className="truncate text-muted">{run.label}</span>
+      {!compact && <span className="truncate text-muted">{run.label}</span>}
     </AppLink>
   );
 }

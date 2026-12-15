@@ -11,6 +11,7 @@ export type TabBarItem = {
   label: string;
   icon: ReactNode;
   active?: boolean;
+  expanded?: boolean;
   onClick?: () => void;
 };
 
@@ -33,7 +34,7 @@ export function TabBar({
         className,
       )}
     >
-      <ul className="grid grid-cols-5 h-14">
+      <ul className="grid grid-cols-5 h-full">
         {items.map((item) => {
           const content = (
             <>
@@ -47,7 +48,7 @@ export function TabBar({
             </>
           );
           const classNameInner = cn(
-            "relative isolate flex flex-col items-center justify-center gap-0.5 h-full min-h-11 text-muted",
+            "relative isolate flex flex-col items-center justify-center gap-0.5 h-full min-h-11 w-full rounded-[1.3rem] text-muted",
             item.active && "text-primary font-semibold",
           );
           return (
@@ -64,7 +65,8 @@ export function TabBar({
                 <button
                   type="button"
                   onClick={item.onClick}
-                  aria-pressed={item.active}
+                  aria-expanded={item.expanded}
+                  aria-haspopup={item.expanded === undefined ? undefined : "dialog"}
                   className={cn(classNameInner, "w-full")}
                 >
                   {content}

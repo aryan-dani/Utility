@@ -793,7 +793,7 @@ export default function CommandPalette() {
   return (
     <AnimatePresence>
       {isCommandPaletteOpen && (
-        <div className="fixed inset-0 z-launcher flex items-start justify-center pt-[calc(4rem+env(safe-area-inset-top))] sm:pt-24 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="phone-command-layer fixed inset-0 z-launcher flex items-start justify-center pt-16 sm:pt-24 px-4 pb-4">
           <motion.div
             {...motionSafe.fade}
             transition={{ duration: motionSafe.duration }}
@@ -808,9 +808,9 @@ export default function CommandPalette() {
             aria-label="Command palette"
             {...motionSafe.pop}
             transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
-            className="relative w-full max-w-2xl os-window shadow-window flex flex-col z-10"
+            className="relative w-full max-w-2xl max-h-full min-h-0 os-window shadow-window flex flex-col z-10"
           >
-            <div className="relative flex items-center px-4 py-3 border-b border-border bg-card">
+            <div className="relative flex min-h-14 shrink-0 items-center px-4 py-2.5 border-b border-border bg-card/40">
               <Search className="w-5 h-5 text-muted shrink-0 mr-3" />
               <input
                 ref={inputRef}
@@ -839,7 +839,7 @@ export default function CommandPalette() {
 
             <div
               ref={listRef}
-              className="max-h-[60vh] overflow-y-auto p-2.5 space-y-4 custom-scrollbar"
+              className="min-h-0 max-h-[60dvh] overflow-y-auto overscroll-contain p-2.5 space-y-4 custom-scrollbar"
             >
               {filteredItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">

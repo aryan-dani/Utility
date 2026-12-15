@@ -13,7 +13,7 @@ import {
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/lib/cn";
 
-export type ScopeSelectorVariant = "sidebar" | "inline" | "settings";
+export type ScopeSelectorVariant = "sidebar" | "inline" | "settings" | "phone";
 
 export interface ScopeSelectorProps {
   academicYear: AcademicYear;
@@ -38,6 +38,40 @@ export function ScopeSelector({
   className,
   disabled = false,
 }: ScopeSelectorProps) {
+  if (variant === "phone") {
+    return (
+      <div className={cn("grid grid-cols-2 gap-3", className)}>
+        <label className="col-span-2 grid gap-1.5 text-sm font-medium">
+          Academic year
+          <select className="phone-select" disabled={disabled} value={academicYear} onChange={(event) => {
+            const option = ACADEMIC_YEAR_OPTIONS.find(({ value }) => value === event.target.value);
+            if (option) onAcademicYearChange(option.value);
+          }}>
+            {ACADEMIC_YEAR_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+          Branch
+          <select className="phone-select" disabled={disabled} value={branch} onChange={(event) => {
+            const option = BRANCH_OPTIONS.find(({ value }) => value === event.target.value);
+            if (option) onBranchChange(option.value);
+          }}>
+            {BRANCH_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+          Semester
+          <select className="phone-select" disabled={disabled} value={semester} onChange={(event) => {
+            const option = SEMESTER_OPTIONS_SHORT.find(({ value }) => value === Number(event.target.value));
+            if (option) onSemesterChange(option.value);
+          }}>
+            {SEMESTER_OPTIONS_SHORT.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+    );
+  }
+
   if (variant === "settings") {
     return (
       <div className={cn("flex flex-col gap-5", className)}>

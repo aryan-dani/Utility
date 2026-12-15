@@ -193,6 +193,7 @@ export const AskChatTab = memo(function AskChatTab({
               size="sm"
               label={sidebarOpen ? "Hide chat history" : "Show chat history"}
               onClick={onToggleSidebar}
+              className="max-md:min-h-11 max-md:min-w-11"
             >
               <ChevronLeft
                 className={`w-3.5 h-3.5 transition-transform ${
@@ -215,7 +216,7 @@ export const AskChatTab = memo(function AskChatTab({
                 size="sm"
                 searchable
                 searchPlaceholder="Search documents…"
-                className="w-full max-w-full sm:max-w-xs"
+                className="w-full max-w-full sm:max-w-xs max-md:min-h-11"
               />
             </div>
           </div>
@@ -240,19 +241,19 @@ export const AskChatTab = memo(function AskChatTab({
 
           <div
             ref={scrollContainerRef}
-            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-6 relative [overflow-anchor:none]"
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 sm:px-6 py-3 sm:py-6 relative [overflow-anchor:none]"
           >
             {messages.length === 0 ? (
-              <div className="min-h-full flex flex-col items-center justify-center text-center px-4">
-                <div className="w-16 h-16 bg-surface border border-border flex items-center justify-center mb-6 rounded-2xl shadow-sm">
-                  <Brain className="w-8 h-8 text-foreground" />
+              <div className="min-h-full flex flex-col items-center justify-center text-center sm:px-4">
+                <div className="w-10 h-10 sm:w-16 sm:h-16 bg-surface border border-border flex items-center justify-center mb-2 sm:mb-6 rounded-xl sm:rounded-2xl shadow-sm">
+                  <Brain className="w-5 h-5 sm:w-8 sm:h-8 text-foreground" />
                 </div>
                 <PageHeader
-                  className="mb-4 sm:flex-col sm:items-center [&_p]:hidden"
+                  className="mb-2 sm:mb-4 sm:flex-col sm:items-center [&_p]:hidden"
                   title="Ask AI"
                 />
                 <NotesDisclaimer compact className="mb-3 max-w-md mx-auto" />
-                <p className="text-xs text-muted mb-8 max-w-md mx-auto leading-relaxed">
+                <p className="text-xs text-muted mb-3 sm:mb-8 max-w-md mx-auto leading-relaxed">
                   Ask AI can be wrong. Report a response from any answer.{" "}
                   <AppLink
                     href="/privacy"
@@ -268,7 +269,7 @@ export const AskChatTab = memo(function AskChatTab({
                       key={prompt}
                       type="button"
                       onClick={() => handleSendMessageGuarded(prompt)}
-                      className="text-left px-3.5 py-2.5 bg-card hover:bg-surface/50 text-sm text-muted hover:text-foreground transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] leading-snug w-full h-full"
+                      className="text-left min-h-11 px-3.5 py-2.5 bg-card hover:bg-surface/50 text-sm text-muted hover:text-foreground transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] leading-snug w-full h-full"
                     >
                       {prompt}
                     </button>
@@ -292,7 +293,7 @@ export const AskChatTab = memo(function AskChatTab({
                   return (
                     <div
                       key={m.id}
-                      className={`flex gap-3 group/msg ${
+                      className={`flex gap-1.5 sm:gap-3 group/msg ${
                         m.role === "user" ? "justify-end" : ""
                       }`}
                     >
@@ -305,12 +306,12 @@ export const AskChatTab = memo(function AskChatTab({
                       <div
                         className={
                           m.role === "user"
-                            ? "w-fit max-w-[min(85%,28rem)] bg-foreground text-background rounded-2xl rounded-br-md px-3.5 py-2 shadow-sm"
-                            : "max-w-full sm:max-w-[85%] bg-transparent px-2 sm:px-4 py-3 relative group/bubble"
+                            ? "w-fit min-w-0 max-w-[min(85%,28rem)] bg-foreground text-background rounded-2xl rounded-br-md px-3.5 py-2 shadow-sm"
+                            : "min-w-0 flex-1 sm:max-w-[85%] bg-transparent px-1 sm:px-4 py-2 sm:py-3 relative group/bubble"
                         }
                       >
                         {m.role === "user" ? (
-                          <p className="text-sm whitespace-pre-wrap">{content}</p>
+                          <p className="text-sm whitespace-pre-wrap wrap-anywhere">{content}</p>
                         ) : (
                           <div className="relative">
                             <MessageContent
@@ -332,7 +333,7 @@ export const AskChatTab = memo(function AskChatTab({
                                 onCitationClick={(marker) => onOpenCitation(marker, msgSources)}
                               />
                             )}
-                            <div className="absolute top-0 right-0 flex items-center opacity-100 md:opacity-0 md:group-hover/bubble:opacity-100 transition-opacity">
+                            <div className="mt-1 flex items-center justify-end md:absolute md:mt-0 md:top-0 md:right-0 md:opacity-0 md:group-hover/bubble:opacity-100 md:focus-within:opacity-100 transition-opacity">
                               <ReportButton
                                 disabled={isLoading && isLastMessage}
                                 onClick={() => onOpenReport(content.slice(0, 2000))}

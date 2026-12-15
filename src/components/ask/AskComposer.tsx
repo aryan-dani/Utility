@@ -141,7 +141,7 @@ export const AskComposer = memo(function AskComposer({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (input.trim() && !isLoading) {
         const sent = onSendMessage(input);
@@ -151,7 +151,7 @@ export const AskComposer = memo(function AskComposer({
   };
 
   return (
-    <div className="shrink-0 px-4 sm:px-6 pb-3 md:pb-4 md:safe-bottom pt-1">
+    <div className="shrink-0 px-3 sm:px-6 pb-2 md:pb-4 md:safe-bottom pt-1">
       <form id="chat-form" onSubmit={handleSubmit} className="mx-auto w-full max-w-2xl">
         <div className="mb-2">
           <Segmented
@@ -178,6 +178,8 @@ export const AskComposer = memo(function AskComposer({
                 : "Ask a question…"
             }
             rows={1}
+            aria-label="Ask a question"
+            enterKeyHint="send"
             className="block min-h-11 w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-2 text-sm font-normal leading-relaxed text-foreground outline-none placeholder:text-muted custom-scrollbar"
             disabled={isLoading}
           />
@@ -192,19 +194,22 @@ export const AskComposer = memo(function AskComposer({
                     size="sm"
                     onClick={onRegenerate}
                     disabled={isLoading}
+                    aria-label="Regenerate"
+                    className="max-md:min-h-11 max-md:min-w-11 max-md:px-0"
                   >
                     <RotateCw className="w-3.5 h-3.5" />
-                    Regenerate
+                    <span className="hidden md:inline">Regenerate</span>
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={onClearMessages}
-                    className="hover:text-destructive"
+                    aria-label="Clear messages"
+                    className="hover:text-destructive max-md:min-h-11 max-md:min-w-11 max-md:px-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    Clear
+                    <span className="hidden md:inline">Clear</span>
                   </Button>
                 </>
               ) : (
@@ -222,11 +227,7 @@ export const AskComposer = memo(function AskComposer({
                 size="sm"
                 label={isListening ? "Stop listening" : "Voice input"}
                 onClick={toggleListening}
-                className={
-                  isListening
-                    ? "border-destructive bg-destructive text-destructive-foreground ring-2 ring-destructive/30 hover:bg-destructive hover:text-destructive-foreground"
-                    : undefined
-                }
+                className={`max-md:min-h-11 max-md:min-w-11 ${isListening ? "border-destructive bg-destructive text-destructive-foreground ring-2 ring-destructive/30 hover:bg-destructive hover:text-destructive-foreground" : ""}`}
               >
                 <Mic className="w-4 h-4" />
               </IconButton>
@@ -235,7 +236,7 @@ export const AskComposer = memo(function AskComposer({
                 type={isLoading ? "button" : "submit"}
                 disabled={!isLoading && !input.trim()}
                 onClick={isLoading ? onStop : undefined}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-foreground text-background shadow-xs transition-[transform,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100"
+                className="inline-flex h-11 w-11 md:h-8 md:w-8 items-center justify-center rounded-lg bg-foreground text-background shadow-xs transition-[transform,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30 disabled:active:scale-100"
                 title={isLoading ? "Stop generating" : "Send"}
                 aria-label={isLoading ? "Stop generating" : "Send"}
               >
@@ -249,7 +250,7 @@ export const AskComposer = memo(function AskComposer({
           </div>
         </div>
 
-        <p className="mt-2 text-center text-[11px] leading-relaxed text-muted">
+        <p className="hidden md:block mt-2 text-center text-[11px] leading-relaxed text-muted">
           Enter to send · Shift+Enter for a new line · Answers can be wrong
         </p>
       </form>

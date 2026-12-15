@@ -46,7 +46,7 @@ function ToasterProvider() {
       richColors={false}
       expand={false}
       visibleToasts={2}
-      mobileOffset={{ bottom: "calc(4rem + env(safe-area-inset-bottom))", left: 12, right: 12 }}
+      mobileOffset={{ bottom: "var(--phone-dock-clearance)", left: 12, right: 12 }}
       duration={4000}
       offset={
         standalone

@@ -59,6 +59,8 @@ describe("mitWpuCatalog", () => {
     expect(parseBranchParam("aids")).toBe("AIDS");
     expect(parseBranchParam("nope")).toBeNull();
     expect(parseSemesterParam("5")).toBe(5);
+    expect(parseSemesterParam("05")).toBeNull();
+    expect(parseSemesterParam("5.0")).toBeNull();
     expect(parseSemesterParam("99")).toBeNull();
   });
 

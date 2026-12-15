@@ -68,6 +68,8 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
                   <Input
                     id={sub.id}
                     type="number"
+                    inputMode="decimal"
+                    className="min-h-11 sm:min-h-9"
                     max={100}
                     inputSize="sm"
                     placeholder="Marks / 100"
@@ -100,6 +102,8 @@ export const SemesterStrategyTab = memo(function SemesterStrategyTab({
                   <Input
                     id={sub.id}
                     type="number"
+                    inputMode="decimal"
+                    className="min-h-11 sm:min-h-9"
                     max={60}
                     inputSize="sm"
                     placeholder="Internals / 60"

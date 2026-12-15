@@ -9,6 +9,8 @@ import { Providers } from '@/components/Providers';
 import { AuthGate } from '@/components/AuthGate';
 import InstallPrompt from '@/components/pwa/InstallPrompt';
 import { SW_RECOVERY_SCRIPT } from '@/components/pwa/swRecoveryScript';
+import { GlassLighting } from '@/components/shell/GlassLighting';
+import { PhoneViewport } from '@/components/shell/PhoneViewport';
 import { ServerStatusBanner } from '@/components/shell/ServerStatusBanner';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -44,6 +46,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
 };
 
 const searchConsoleVerification = searchVerification();
@@ -108,7 +111,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: SW_RECOVERY_SCRIPT }}
         />
       </head>
-      <body className={`${manrope.className} antialiased min-h-dvh bg-background text-foreground overflow-x-hidden`}>
+      <body className={`${manrope.className} antialiased min-h-dvh bg-background text-foreground overflow-x-clip`}>
+        <GlassLighting />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded-md focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:text-background"
@@ -116,10 +120,11 @@ export default function RootLayout({
           Skip to main content
         </a>
         <Providers>
-          <div className="flex min-h-dvh w-full">
+          <PhoneViewport />
+          <div className="app-frame flex min-h-dvh w-full">
             <Navigation />
-            <div className="flex-1 flex flex-col min-w-0 w-full min-h-dvh">
-              <main id="main-content" role="main" className="flex-1 min-h-0 w-full flex flex-col pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pt-0 md:pb-0">
+            <div className="app-column flex-1 flex flex-col min-w-0 w-full min-h-dvh">
+              <main id="main-content" className="app-main flex-1 min-h-0 w-full flex flex-col">
                 <ServerStatusBanner />
                 <Suspense
                   fallback={

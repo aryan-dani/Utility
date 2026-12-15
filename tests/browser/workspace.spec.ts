@@ -64,6 +64,38 @@ test("search keeps keyboard focus and returns to its trigger", async ({ page }) 
   await expect(trigger).toBeFocused();
 });
 
+test("the installed phone shell reserves dock space and separates Workspace from More", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-installed-app", "");
+  await expect(page.locator("footer")).toBeHidden();
+
+  const dock = page.getByRole("navigation", { name: "Primary", exact: true });
+  await expect(dock).toBeVisible();
+  const dockTop = (await dock.boundingBox())!.y;
+  const clearance = await page.locator("main").evaluate((main) => Number.parseFloat(getComputedStyle(main).paddingBottom));
+  expect(clearance).toBeGreaterThanOrEqual(720 - dockTop);
+
+  const workspaceTrigger = page.getByRole("button", { name: "Workspace", exact: true });
+  await workspaceTrigger.click();
+  const workspace = page.getByRole("dialog", { name: "Workspace" });
+  await expect(workspace.getByLabel("Academic year")).toBeVisible();
+  await expect(workspace.getByLabel("Branch")).toBeVisible();
+  await expect(workspace.getByLabel("Semester")).toBeVisible();
+  await workspace.getByLabel("Semester").selectOption("4");
+  await expect(page).toHaveURL(/semester=4/);
+  await page.keyboard.press("Escape");
+  await expect(workspace).toBeHidden();
+  await expect(workspaceTrigger).toBeFocused();
+
+  await dock.getByRole("button", { name: "More" }).click();
+  const more = page.getByRole("dialog", { name: "More" });
+  await expect(more.getByRole("link", { name: "GPA Calculator" })).toBeVisible();
+  await expect(more.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  await expect(more.getByRole("link", { name: "Delete account" })).toHaveAttribute("href", "/account/delete");
+});
+
 test("returning reader uses the file's saved semester and page", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("utility_recent_resources", JSON.stringify([{
     id: "stored-file", title: "Systems", subject_name: "OS", branch: "CSE",
@@ -167,6 +199,10 @@ test("reader reuses verified bytes and switches files without losing the subject
   await open.click();
   const canvas = page.locator(".pdf-scroll canvas").first();
   await expect(canvas).toBeVisible();
+  const toolbar = page.locator(".pdf-toolbar");
+  await expect(toolbar.getByRole("button", { name: "Zoom in" })).toBeInViewport();
+  await expect(toolbar.getByRole("button", { name: "Find in document" })).toBeInViewport();
+  expect(await toolbar.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(Math.ceil((await toolbar.boundingBox())!.width));
   await expect.poll(async () => (await canvas.boundingBox())?.width).toBeLessThanOrEqual(390);
   await expect(page.getByText("Indexing…")).toHaveCount(0);
   await page.getByRole("button", { name: "Close viewer" }).click();
