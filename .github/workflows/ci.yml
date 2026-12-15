@@ -59,3 +59,13 @@ jobs:
       - run: npm run ci:build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+      - name: Upload visual test failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-diffs
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-diff.png
+          if-no-files-found: ignore
+          retention-days: 7

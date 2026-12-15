@@ -203,6 +203,14 @@ test("reader reuses verified bytes and switches files without losing the subject
   await expect(toolbar.getByRole("button", { name: "Zoom in" })).toBeInViewport();
   await expect(toolbar.getByRole("button", { name: "Find in document" })).toBeInViewport();
   expect(await toolbar.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(Math.ceil((await toolbar.boundingBox())!.width));
+  await toolbar.getByRole("button", { name: "Next page" }).click();
+  await expect.poll(() => page.locator(".pdf-scroll").evaluate((element) =>
+    element.scrollTop > 0 && element.scrollHeight - element.clientHeight - element.scrollTop <= 1,
+  )).toBe(true);
+  const pageNumber = toolbar.getByRole("textbox", { name: "Page number" });
+  await expect(pageNumber).toHaveValue("2");
+  await toolbar.getByRole("button", { name: "Previous page" }).click();
+  await expect(pageNumber).toHaveValue("1");
   await expect.poll(async () => (await canvas.boundingBox())?.width).toBeLessThanOrEqual(390);
   await expect(page.getByText("Indexing…")).toHaveCount(0);
   await page.getByRole("button", { name: "Close viewer" }).click();

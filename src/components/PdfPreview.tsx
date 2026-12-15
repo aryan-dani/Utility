@@ -641,7 +641,10 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           } else if (anchorPageRef.current != null) {
             return;
           }
-          const next = pageAtScrollTop(
+          // A short final page can reach the bottom without reaching the top edge.
+          const reachedEnd = root.scrollTop > 0 &&
+            root.scrollHeight - root.clientHeight - root.scrollTop <= 1;
+          const next = reachedEnd ? pageCount : pageAtScrollTop(
             root.scrollTop,
             pageCount,
             heightsRef.current,
