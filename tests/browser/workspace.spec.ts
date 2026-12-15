@@ -34,9 +34,9 @@ for (const width of [320, 390, 820, 1440, 1920]) {
         await expect(library).toHaveCSS("width", "358px");
         await expect(library.locator("strong")).toHaveText("Your course library");
       }
-      // The Windows reference and Linux Chromium rasterize small text differently.
-      const maxDiffPixelRatio = width === 390 && process.platform === "linux" ? 0.04 : 0.025;
-      await expect(library).toHaveScreenshot(`reading-cover-${width}.png`, { maxDiffPixelRatio });
+      // At phone size, Linux Chromium rasterizes the label and title differently.
+      const platform = width === 390 && process.platform === "linux" ? "-linux" : "";
+      await expect(library).toHaveScreenshot(`reading-cover-${width}${platform}.png`, { maxDiffPixelRatio: 0.025 });
     }
     await page.screenshot({ path: info.outputPath("home.png") });
     await page.goto(`/resources?${scope}`);
