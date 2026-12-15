@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { chunkRows, visibleRowRange } from "./videoWindow";
+import { catalogNextCursor, chunkRows, visibleRowRange } from "./videoWindow";
+
+describe("catalog cursor", () => {
+  it("pages when the server sends a cursor and keeps a legacy full page otherwise", () => {
+    expect(catalogNextCursor({ next_cursor: "abc" }, false)).toEqual({ paged: true, cursor: "abc" });
+    expect(catalogNextCursor({ next_cursor: null }, false)).toEqual({ paged: true, cursor: null });
+    expect(catalogNextCursor({}, false)).toEqual({ paged: false, cursor: null });
+    expect(catalogNextCursor({ next_cursor: "abc" }, true)).toEqual({ paged: true, cursor: null });
+  });
+});
 
 describe("video window", () => {
   it("keeps Part 1 immediately before Part 2 in the same server order", () => {

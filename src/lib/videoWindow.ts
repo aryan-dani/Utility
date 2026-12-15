@@ -4,6 +4,18 @@ export const VIDEO_BROWSE_PAGE = 12;
 /** Search stays one ranked page. The grid still windows those rows. */
 export const VIDEO_SEARCH_PAGE = 24;
 
+/** Used only when the server does not speak cursors yet, so a short page cannot drop lectures. */
+export const VIDEO_LEGACY_PAGE = 50;
+
+export function catalogNextCursor(
+  data: { next_cursor?: string | null },
+  searching: boolean,
+): { paged: boolean; cursor: string | null } {
+  const paged = Object.prototype.hasOwnProperty.call(data, "next_cursor");
+  if (searching || !paged) return { paged, cursor: null };
+  return { paged, cursor: data.next_cursor ?? null };
+}
+
 export const VIDEO_ROW_ESTIMATE = 420;
 export const VIDEO_ROW_OVERSCAN = 1;
 

@@ -13,7 +13,7 @@ import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtube
 import { notify } from "@/lib/toast";
 import { VideoDialog } from "@/components/videos/VideoDialog";
 import { VideoWindow } from "@/components/videos/VideoWindow";
-import { VIDEO_BROWSE_PAGE, VIDEO_SEARCH_PAGE } from "@/lib/videoWindow";
+import { VIDEO_BROWSE_PAGE, VIDEO_LEGACY_PAGE, VIDEO_SEARCH_PAGE, catalogNextCursor } from "@/lib/videoWindow";
 import { VideoSelect, type VideoOption } from "@/components/videos/VideoSelect";
 import {
   Button,
@@ -168,7 +168,7 @@ export default function VideosClient() {
   }, []);
 
   const listQuery = useCallback(
-    (cursor?: string | null) => {
+    (cursor?: string | null, limit?: number) => {
       const params = new URLSearchParams({
         academic_year: academicYear,
         branch,
@@ -181,7 +181,7 @@ export default function VideosClient() {
       if (unit) params.set("unit", unit);
       if (kind) params.set("kind", kind);
       if (language.trim()) params.set("language", language.trim());
-      params.set("limit", String(searching ? VIDEO_SEARCH_PAGE : VIDEO_BROWSE_PAGE));
+      params.set("limit", String(limit ?? (searching ? VIDEO_SEARCH_PAGE : VIDEO_BROWSE_PAGE)));
       if (!searching && cursor) params.set("cursor", cursor);
       return { path: `/v1/videos?${params.toString()}`, searching };
     },
@@ -232,8 +232,19 @@ export default function VideosClient() {
             units?: string[];
             next_cursor?: string | null;
           };
-          const page = data.videos ?? [];
-          const nextCursor = searching ? null : (data.next_cursor ?? null);
+          let page = data.videos ?? [];
+          const cursorInfo = catalogNextCursor(data, searching);
+          let nextCursor = cursorInfo.cursor;
+          if (!searching && !cursorInfo.paged && first && page.length >= VIDEO_BROWSE_PAGE) {
+            const wide = await videosFetch(listQuery(null, VIDEO_LEGACY_PAGE).path);
+            if (cancelled || gen !== listGenRef.current) return;
+            if (wide?.ok) {
+              const wideData = (await wide.json()) as { videos?: VideoRow[]; units?: string[] };
+              page = wideData.videos ?? page;
+              if (Array.isArray(wideData.units)) data.units = wideData.units;
+              nextCursor = null;
+            }
+          }
           applyPage(page, nextCursor, first);
           if (Array.isArray(data.units)) setUnitOptions(data.units);
           setFailed(false);
