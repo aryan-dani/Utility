@@ -51,6 +51,11 @@ export const SW_RECOVERY_SCRIPT = `(function(){
   function probeOrigin(){
     if(!isCanonicalHost(location.hostname)) return;
     if(!navigator.onLine) return;
+    // Only probe /ok.txt when the HTML came from SW/disk cache — live network
+    // HTML already proved the origin is reachable on this navigation.
+    if(documentCameFromNetwork()){ window.__uoOriginProbed=1; return; }
+    if(window.__uoOriginProbed) return;
+    window.__uoOriginProbed=1;
     var controller=typeof AbortController!=="undefined"?new AbortController():null;
     var timedOut=false;
     var timer=setTimeout(function(){

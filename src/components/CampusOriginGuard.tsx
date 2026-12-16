@@ -34,6 +34,12 @@ export function CampusOriginGuard() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!shouldProbeCanonicalOrigin(window.location.hostname)) return;
+    const win = window as Window & { __uoOriginProbed?: boolean };
+    if (win.__uoOriginProbed || documentCameFromNetwork()) {
+      markOriginHealthy();
+      return;
+    }
+    win.__uoOriginProbed = true;
 
     const controller = new AbortController();
     let cancelled = false;

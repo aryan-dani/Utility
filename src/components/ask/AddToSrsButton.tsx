@@ -85,7 +85,7 @@ export const AddToSrsButton = memo(function AddToSrsButton({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 bottom-full mb-2 w-56 bg-card border border-border shadow-popover rounded-2xl overflow-hidden z-[100] p-1.5 flex flex-col gap-0.5">
+        <div className="glass-panel glass-popover absolute right-0 bottom-full mb-2 w-56 border border-border shadow-popover rounded-2xl overflow-hidden z-[100] p-1.5 flex flex-col gap-0.5">
           <div className="px-3 py-1.5 border-b border-border/60 mb-1">
             <p className="text-[9px] uppercase font-extrabold tracking-wider text-muted">
               Select SRS Deck

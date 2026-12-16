@@ -45,7 +45,7 @@ sudo bash deploy/host/30-unattended.sh
 sudo bash deploy/host/40-srv-layout.sh
 ```
 
-Edit `/srv/utility/.env` (chmod 600) and fill Firebase, Drive, Groq, Gemini, R2 keys yourself. Never paste secrets into chat.
+Edit `/srv/utility/.env` (chmod 600) and fill Firebase, Drive, Groq and Gemini keys. Put R2 credentials in `/srv/utility/backup.env` as described in Phase 6.
 
 ```bash
 bash deploy/scripts/check-env.sh   # prints OK/MISSING only — never values
@@ -157,10 +157,21 @@ docker compose -f deploy/utility/compose.yml exec -T postgres \
 
 ## Phase 6 — Backups (Cloudflare R2)
 
-1. Create an R2 bucket (e.g. `utility-backups`) and an API token scoped to that bucket.
-2. Set in `/srv/utility/.env`: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`.
-3. Nightly 02:30 IST: `pg_dump` + files → restic → R2; keep 14 days.
-4. Weekly restore test into throwaway DB `utility_restore`.
+1. In Cloudflare R2, create a private Standard bucket named `utility-backups` with no jurisdiction override. Create a bucket-scoped S3 API token with **Object Read & Write** access. Record its S3 Access Key ID and Secret Access Key and your Cloudflare Account ID. Set an email budget alert under **Manage Account → Billing → Billable Usage** and check projected storage and operations there before enabling scheduled backups. The Standard free allowance is shared by the account and Cloudflare bills usage beyond it. [R2 pricing](https://developers.cloudflare.com/r2/pricing/) · [Budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/)
+2. On Kuro, create `/srv/utility/backup.env` owned by `kuro` with mode `600`. Generate a unique Restic password for a new repository and keep a recovery copy in your password manager. If the repository already exists, use its existing password. Optional Healthchecks ping URLs go in this file as well.
+
+   ```dotenv
+   AWS_ACCESS_KEY_ID=<R2_ACCESS_KEY_ID>
+   AWS_SECRET_ACCESS_KEY=<R2_SECRET_ACCESS_KEY>
+   AWS_DEFAULT_REGION=auto
+   RESTIC_REPOSITORY=s3:https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com/utility-backups
+   RESTIC_PASSWORD=<RESTIC_RECOVERY_PASSWORD>
+   ```
+
+3. Before deployment, copy the candidate `deploy/utility/compose.yml`, `deploy/utility/verify-offsite.sh` and `deploy/utility/backup/` into the same secured staging directory on Kuro. Run `bash verify-offsite.sh` from there. Use `bash verify-offsite.sh --initialize` only the first time, after confirming the bucket is empty and reserved for these backups. The script builds the candidate backup image and runs one-shot containers on the live database network.
+4. Require `[backup] done`, a verified Restic download, a matching dump SHA-256, successful restore and table counts in a temporary database, and `[restore-test] ok`. Check that `/v1/admin/status` reports current backup and restore timestamps and that `health_meta.last_backup_backend` and `health_meta.last_restore_backend` are both `r2`. A failed check keeps the release on hold.
+5. Nightly backup at 02:30 IST keeps 14 daily snapshots of PostgreSQL and private notes. The public file mirror and conversions can be rebuilt from Drive.
+6. Sunday restore checks at 05:00 IST verify the snapshot and restore it into a uniquely named temporary database. Keep tunnel and identity recovery credentials in the operator's password manager separately.
 
 **Uptime:** UptimeRobot free monitors on:
 - `https://api.utilityos.tech/health`
@@ -168,7 +179,7 @@ docker compose -f deploy/utility/compose.yml exec -T postgres \
 - `https://files.utilityos.tech/healthz`
 - `https://utility-files.aryandani.com/healthz`
 
-**Job pings:** optional Healthchecks.io URLs in `HEALTHCHECKS_SYNC_URL` / `HEALTHCHECKS_BACKUP_URL`.
+**Job pings** use the optional Healthchecks.io URLs in `HEALTHCHECKS_SYNC_URL`, `HEALTHCHECKS_BACKUP_URL` and `HEALTHCHECKS_RESTORE_URL`. Set backup and restore alerts after 26 hours and eight days without a successful ping.
 
 ---
 
@@ -212,3 +223,14 @@ Capped at 25k Firestore reads/day; resumable via `migrate_checkpoint`. After two
 - Published ports bind to `127.0.0.1` only (Docker bypasses UFW).
 - `/internal/*` requires `X-Utility-Key`. `/v1/*` requires Firebase ID tokens.
 - Secrets live only in `/srv/utility/.env` (600). Never commit them.
+
+---
+
+## Optional: serve `utilityos.tech` from `kuro` (zero Vercel CDN usage for primary domain)
+
+If traffic approaches Vercel Hobby's 1M CDN requests/month limit, run the standalone Next.js `web` profile on `kuro` behind Cloudflare (keeping `planner-flax-six.vercel.app` as the campus fallback):
+
+1. Add `NEXT_PUBLIC_FIREBASE_*` keys from `.env.local` / Vercel into `/srv/utility/.env`.
+2. Start the `web` service on `127.0.0.1:18102`:
+   `COMPOSE_FILE=deploy/utility/compose.yml docker compose --profile web up -d --build web`
+3. Uncomment `utilityos.tech` and `www.utilityos.tech` in `/etc/cloudflared/utility.yml`, restart `cloudflared@utility`, and point the apex/`www` DNS records in Cloudflare (proxied / orange cloud) to the tunnel (`<TUNNEL_ID>.cfargotunnel.com`).

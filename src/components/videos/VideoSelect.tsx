@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export type VideoOption = { value: string; label: string };
@@ -30,7 +30,7 @@ export function VideoSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [box, setBox] = useState({ top: 0, left: 0, width: 0 });
+  const [box, setBox] = useState({ top: 0, left: 0, width: 0, opensUp: false });
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -59,11 +59,11 @@ export function VideoSelect({
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
       const below = window.innerHeight - rect.bottom;
       const menuMax = Math.min(288, window.innerHeight * 0.4);
-      const top =
-        below < 180 && rect.top > below
-          ? Math.max(8, rect.top - menuMax - 6)
-          : rect.bottom + 6;
-      setBox({ top, left, width });
+      const opensUp = below < 180 && rect.top > below;
+      const top = opensUp
+        ? Math.max(8, rect.top - menuMax - 6)
+        : rect.bottom + 6;
+      setBox({ top, left, width, opensUp });
     };
     place();
     window.addEventListener("resize", place);
@@ -123,7 +123,11 @@ export function VideoSelect({
         <span className={cn("truncate", !selected && "text-muted")}>
           {selected?.label ?? placeholder}
         </span>
-        <ChevronDown className={cn("h-3 w-3 shrink-0 text-muted", open && "rotate-180")} />
+        {box.opensUp && open ? (
+          <ChevronUp className="h-3 w-3 shrink-0 text-foreground" />
+        ) : (
+          <ChevronDown className={cn("h-3 w-3 shrink-0", open ? "text-foreground" : "text-muted")} />
+        )}
       </button>
       {open
         ? createPortal(
@@ -132,7 +136,7 @@ export function VideoSelect({
               id={listId}
               role="listbox"
               style={{ top: box.top, left: box.left, width: box.width }}
-              className="fixed z-[250] max-h-[min(18rem,40vh)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-1 shadow-popover"
+              className="fixed z-[250] max-h-[min(18rem,40vh)] overflow-y-auto overscroll-contain glass-panel glass-popover rounded-2xl border border-border p-1 shadow-popover"
             >
               {options.length > 8 ? (
                 <input
@@ -140,7 +144,7 @@ export function VideoSelect({
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Search…"
                   aria-label="Filter options"
-                  className="mb-1 h-8 w-full rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                  className="mb-1 h-8 w-full rounded-lg border border-border bg-surface px-2 text-xs text-foreground outline-none focus-seamless"
                 />
               ) : null}
               {filtered.map((option) => {

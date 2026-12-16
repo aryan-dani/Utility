@@ -405,7 +405,7 @@ export function SidebarDock({
               href="/"
               onClick={() => setSearchQuery("")}
               aria-label="Utility OS Home"
-              className="flex items-center group min-w-0"
+              className="inline-flex w-fit items-center group min-w-0 rounded-xl pr-2.5"
             >
               <div className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center shadow-md shrink-0">
                 <Layers className="w-5 h-5" />
@@ -504,8 +504,8 @@ export function SidebarDock({
                           </div>
                         </div>
                         <ChevronDown
-                          className={`w-3.5 h-3.5 text-muted transition-transform duration-200 shrink-0 ${
-                            scopeOpen ? "rotate-180" : ""
+                          className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                            scopeOpen ? "text-foreground" : "text-muted"
                           }`}
                         />
                       </>
@@ -744,7 +744,7 @@ export function SidebarDock({
                 href="https://www.aryandani.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-extrabold hover:underline hover:text-foreground text-muted/80 transition-colors"
+                className="font-extrabold hover:underline hover:text-foreground text-muted/80 transition-colors rounded-md px-1"
               >
                 Aryan Dani
               </a>

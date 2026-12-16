@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { ArrowLeft, Check, MoreHorizontal } from "lucide-react";
 import { PageShell } from "@/components/ui/LayoutPrimitives";
 import {
@@ -59,12 +59,12 @@ export default function SharedPlanView({ plan }: { plan: SharedPlan }) {
       <div className="flex flex-col gap-4 mb-6 pb-5 border-b border-border">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
-            <Link
+            <AppLink
               href="/planner"
               className="inline-flex items-center gap-1.5 text-[11px] text-muted hover:text-foreground mb-2 transition-colors"
             >
               <ArrowLeft className="w-3 h-3" /> Back to my planner
-            </Link>
+            </AppLink>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{plan.title}</h1>
             <div className="flex items-center gap-2 mt-1">
               <span className="text-xs text-muted">

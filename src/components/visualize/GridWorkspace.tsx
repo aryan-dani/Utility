@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { GridCanvas } from "@/components/visualize/GridCanvas";
 import { PlaybackToolbar } from "@/components/visualize/PlaybackToolbar";
 import { StepExplanation } from "@/components/visualize/StepExplanation";
@@ -295,7 +295,7 @@ export function GridWorkspace({
                 Reset grid
               </GhostAction>
               <GhostAction onClick={handleSaveMaze} disabled={isSaving}>
-                {isSaving ? "Saving…" : "Save maze"}
+                {isSaving ? "Savingâ€¦" : "Save maze"}
               </GhostAction>
             </div>
           ) : (
@@ -312,9 +312,9 @@ export function GridWorkspace({
             <p className="text-sm text-muted text-center">
               {saveMessage}{" "}
               {!signedIn && (
-                <Link href="/login" className="underline text-foreground">
+                <AppLink href="/login" className="underline text-foreground">
                   Sign in
-                </Link>
+                </AppLink>
               )}
             </p>
           ) : null
@@ -332,9 +332,9 @@ export function GridWorkspace({
                   This cell ({activeNode.row}, {activeNode.col}): walked{" "}
                   {activeNode.gCost}
                   {activeNode.hCost !== Infinity
-                    ? ` · guess ${activeNode.hCost.toFixed(1)} · total ${
+                    ? ` Â· guess ${activeNode.hCost.toFixed(1)} Â· total ${
                         activeNode.fCost === Infinity
-                          ? "∞"
+                          ? "âˆž"
                           : activeNode.fCost.toFixed(1)
                       }`
                     : ""}

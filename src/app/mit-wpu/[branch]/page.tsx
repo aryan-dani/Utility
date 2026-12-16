@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { notFound } from "next/navigation";
 import { BRANCHES, SEMESTERS } from "@/lib/academic/scope";
 import {
@@ -80,24 +80,24 @@ export default async function MitWpuBranchPage({ params }: Props) {
       <ul className="grid gap-2 sm:grid-cols-2">
         {SEMESTERS.map((semester) => (
           <li key={semester}>
-            <Link
+            <AppLink
               href={`/mit-wpu/${branchSlug(branch)}/semester/${semester}`}
               className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-surface transition-colors"
             >
               <span>Semester {semester}</span>
               <span className="text-muted">View →</span>
-            </Link>
+            </AppLink>
           </li>
         ))}
       </ul>
 
       <div className="mt-8 flex flex-wrap gap-4 text-sm">
-        <Link href="/gpa" className="underline-offset-2 hover:underline">
+        <AppLink href="/gpa" className="underline-offset-2 hover:underline">
           GPA calculator
-        </Link>
-        <Link href="/mit-wpu" className="underline-offset-2 hover:underline">
+        </AppLink>
+        <AppLink href="/mit-wpu" className="underline-offset-2 hover:underline">
           All branches
-        </Link>
+        </AppLink>
       </div>
 
       <MitWpuSignInCta />

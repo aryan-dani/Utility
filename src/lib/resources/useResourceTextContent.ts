@@ -3,6 +3,7 @@
 import { readMaterial, storeMaterial } from "./deviceCache";
 import { useEffect, useState } from "react";
 import { fetchCachedDriveFile, matchCachedDriveFile } from "@/lib/driveFileCache";
+import { utilityFetch } from "@/lib/utilityServer";
 
 const MAX_TEXT_BYTES = 8 * 1024 * 1024;
 
@@ -76,10 +77,17 @@ export function useResourceTextContent({
           }
           let stored: string | null = null;
           try {
-            const previewRes = await fetch(
-              `/api/resources/text?id=${encodeURIComponent(resourceId)}`,
-              { signal: abort.signal },
+            const homeRes = await utilityFetch(
+              `/public/resources/${encodeURIComponent(resourceId)}/text`,
+              { public: true, signal: abort.signal, timeoutMs: 8_000 },
             );
+            const previewRes =
+              homeRes && homeRes.ok
+                ? homeRes
+                : await fetch(
+                    `/api/resources/text?id=${encodeURIComponent(resourceId)}`,
+                    { signal: abort.signal },
+                  );
             if (previewRes.ok) {
               const payload = (await previewRes.json()) as { text?: string };
               if (typeof payload.text === "string" && payload.text.length > 0) {

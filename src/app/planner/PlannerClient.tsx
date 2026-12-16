@@ -1121,7 +1121,7 @@ export default function PlannerClient() {
                   <MoreHorizontal className="w-4 h-4" />
                 </button>
                 {moreOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 z-30 w-44 bg-card border border-border rounded-xl shadow-popover p-1 flex flex-col">
+                  <div className="glass-panel glass-popover absolute right-0 top-full mt-1.5 z-30 w-44 border border-border rounded-2xl shadow-popover p-1 flex flex-col">
                     <button
                       type="button"
                       onClick={() => {

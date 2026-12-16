@@ -180,7 +180,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
-      - /srv/utility/.env
+      - path: /srv/utility/backup.env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_USER: utility
@@ -199,6 +200,57 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
+    networks:
+      - utility_internal
+      - utility_egress
+    logging: *default-logging
+
+  # Opt-in Next.js origin on kuro to serve utilityos.tech through Cloudflare and
+  # eliminate Vercel CDN request exhaustion (keeps planner-flax-six.vercel.app as fallback).
+  web:
+    profiles: ["web"]
+    image: utility-web:${UTILITY_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deploy/utility/web.Dockerfile
+      args:
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-utilityos.tech}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-${FIREBASE_PROJECT_ID:-}}
+        NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET:-}
+        NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID:-}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
+        NEXT_PUBLIC_UTILITY_API_ORIGINS: ${NEXT_PUBLIC_UTILITY_API_ORIGINS:-https://api.utilityos.tech,https://utility-api.aryandani.com}
+        NEXT_PUBLIC_UTILITY_FILES_ORIGINS: ${NEXT_PUBLIC_UTILITY_FILES_ORIGINS:-https://files.utilityos.tech,https://utility-files.aryandani.com}
+    env_file:
+      - /srv/utility/.env
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18102:3000"
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      UTILITY_API_URL: http://api:18100
+      TZ: Asia/Kolkata
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/ok.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1536M
     networks:
       - utility_internal
       - utility_egress

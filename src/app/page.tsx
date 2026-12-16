@@ -1,4 +1,4 @@
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import type { Metadata } from "next";
 import HomeHeatmap from "./HomeHeatmap";
 import HomeStats from "./HomeStats";
@@ -8,7 +8,7 @@ import { getHomeStats } from "@/lib/dataFetcher";
 import { BRANCHES, SEMESTERS } from "@/lib/academic/scope";
 import { homeJsonLd, indexableMeta, jsonLdScript } from "@/lib/seo";
 
-/** Hourly ISR — catalog stats heal via revalidateTag("home-stats") after sync. */
+/** Hourly ISR â€” catalog stats heal via revalidateTag("home-stats") after sync. */
 export const revalidate = 3600;
 export const metadata: Metadata = indexableMeta("/");
 
@@ -41,7 +41,7 @@ export default async function Home() {
         <HomeHeatmap />
       </section>
 
-      <nav aria-label="Course indexes" className="page-gutter mx-auto w-full max-w-7xl pb-5"><Link className="text-sm text-primary underline" href="/mit-wpu">Browse all MIT-WPU course indexes</Link></nav>
+      <nav aria-label="Course indexes" className="page-gutter mx-auto w-full max-w-7xl pb-5"><AppLink className="inline-flex rounded-lg px-2 py-1 -mx-2 text-sm text-primary underline underline-offset-4" href="/mit-wpu">Browse all MIT-WPU course indexes</AppLink></nav>
       <HomeStats
         subjects={subjectCount}
         resources={resourceCount}

@@ -1,10 +1,15 @@
+import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../db/client.js";
-import { clipboardShares, clipboards, workspaceCatalogs } from "../../db/schema.js";
+import { clipboardShares, clipboards, resourceContent, resources, workspaceCatalogs } from "../../db/schema.js";
 import { retrieve } from "../../lib/retrieve.js";
 import { rateIpOr429 } from "../middleware/rateLimit.js";
 import { z } from "zod";
+
+const RESOURCE_ID_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-a[a-f0-9]{3}-[a-f0-9]{12}$/i;
+const PREVIEW_MAX_CHARS = 900 * 1024;
+const CATALOG_CACHE_HEADER = "public, max-age=30, s-maxage=60, stale-while-revalidate=300";
 
 /** Unauthenticated reads. Share ids are unguessable; rows expire in 24h. */
 export const publicRoutes = new Hono();
@@ -56,20 +61,50 @@ publicRoutes.get("/catalog", async (c) => {
   if (!/^\d{4}-\d{4}$/.test(year) || !/^[A-Z]{2,12}$/.test(branch) || !Number.isInteger(semester)) {
     return c.json({ error: "Invalid scope" }, 400);
   }
-  c.header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
   const rows = await getDb()
     .select()
     .from(workspaceCatalogs)
     .where(eq(workspaceCatalogs.id, `${year}__${branch}__${semester}`))
     .limit(1);
   const row = rows[0];
-  if (!row) {
-    return c.json({ resources: [], subjects: [], syllabusUrl: null, updatedAt: null });
+  const updatedAt = row ? row.updatedAt.toISOString() : null;
+  const payload = row
+    ? { ...row.payload, updatedAt }
+    : { resources: [], subjects: [], syllabusUrl: null, updatedAt: null };
+  const body = JSON.stringify(payload);
+  const etag = `W/"${createHash("sha256").update(body).digest("base64url")}"`;
+  c.header("Cache-Control", CATALOG_CACHE_HEADER);
+  c.header("ETag", etag);
+  if (updatedAt) c.header("X-Catalog-Updated-At", updatedAt);
+  if (c.req.header("if-none-match") === etag) {
+    return c.body(null, 304);
   }
-  return c.json({
-    ...row.payload,
-    updatedAt: row.updatedAt.toISOString(),
-  });
+  return c.text(body, 200, { "Content-Type": "application/json" });
+});
+
+/** Public source/notebook text preview for a synced vault resource. */
+publicRoutes.get("/resources/:id/text", async (c) => {
+  const id = (c.req.param("id") ?? "").trim();
+  if (!RESOURCE_ID_RE.test(id)) {
+    return c.json({ error: "Invalid id" }, 400);
+  }
+  const db = getDb();
+  const rows = await db
+    .select({ content: resourceContent.content })
+    .from(resourceContent)
+    .innerJoin(resources, eq(resources.id, resourceContent.resourceId))
+    .where(eq(resourceContent.resourceId, id))
+    .limit(1);
+  const raw = rows[0]?.content;
+  if (typeof raw !== "string" || raw.length === 0) {
+    return c.json({ error: "No preview" }, 404);
+  }
+  const text = raw.length > PREVIEW_MAX_CHARS ? raw.slice(0, PREVIEW_MAX_CHARS) : raw;
+  return c.json(
+    { text },
+    200,
+    { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" },
+  );
 });
 
 publicRoutes.get("/clipboard/:id", async (c) => {

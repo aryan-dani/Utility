@@ -50,10 +50,20 @@ export async function fetchAdminStatus(
   const cached = readCache(uid);
   if (cached) return cached;
 
-  const token = await getIdToken();
-  const res = await fetch("/api/admin/me", {
-    headers: { Authorization: `Bearer ${token}` },
+  const { utilityFetch } = await import("@/lib/utilityServer");
+  const homeRes = await utilityFetch("/v1/admin/me", {
+    timeoutMs: 6_000,
+    expectedUid: uid,
   });
+  let res: Response;
+  if (homeRes?.ok) {
+    res = homeRes;
+  } else {
+    const token = await getIdToken();
+    res = await fetch("/api/admin/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  }
   if (!res.ok) {
     const status: AdminStatus = { isAdmin: false, email: null };
     writeCache(uid, status);

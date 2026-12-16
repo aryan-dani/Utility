@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import AppLink from "@/components/ui/AppLink";
-import { ChevronDown, UserPlus } from "lucide-react";
+import { ChevronUp, UserPlus } from "lucide-react";
 import type { AcademicYear, Branch, Semester } from "@/store/academicStore";
 import { clearLocalUserData } from "@/lib/localUserData";
 import { useAcademicStore } from "@/store/academicStore";
@@ -198,7 +198,11 @@ export default function NavUserMenu({
           )}
         </div>
         {!collapsed && (
-          <ChevronDown className="w-3.5 h-3.5 text-muted group-hover:text-foreground transition-colors shrink-0 mr-0.5" />
+          <ChevronUp
+            className={`w-3.5 h-3.5 shrink-0 mr-0.5 transition-colors ${
+              userMenuOpen ? "text-foreground" : "text-muted group-hover:text-foreground"
+            }`}
+          />
         )}
       </button>
 

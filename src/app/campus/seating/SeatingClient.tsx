@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { Search, ChevronLeft } from "lucide-react";
 import type { FacultySeat } from "@/lib/ishani";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, PageShell } from "@/components/ui";
@@ -52,13 +52,13 @@ export default function SeatingClient({
   return (
     <PageShell>
       <div className="mb-7">
-        <Link
+        <AppLink
           href="/campus"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors mb-4"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
           Campus
-        </Link>
+        </AppLink>
         <PageHeader
           divider
           eyebrow="Faculty seating"
@@ -85,7 +85,7 @@ export default function SeatingClient({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, cabin, department…"
+                placeholder="Search name, cabin, departmentâ€¦"
                 className="pl-9"
               />
             </div>

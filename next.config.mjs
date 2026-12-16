@@ -46,6 +46,8 @@ const subjectRedirects = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Opt-in standalone bundle when self-hosting `web` on kuro-server.
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "1" ? { output: "standalone" } : {}),
   // Stop next dev from writing AGENTS.md / CLAUDE.md into the repo root.
   agentRules: false,
   images: {
@@ -183,6 +185,42 @@ const nextConfig = {
             value: "public, max-age=300, s-maxage=86400",
           },
           { key: "Content-Type", value: "application/json" },
+        ],
+      },
+      {
+        source: "/pdf.worker.min.mjs",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=2592000, stale-while-revalidate=31536000",
+          },
+        ],
+      },
+      {
+        source: "/find-highlight.css",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=604800, stale-while-revalidate=2592000",
+          },
+        ],
+      },
+      {
+        source: "/(favicon\\.ico|apple-icon\\.png|icon-192x192\\.png|icon-512x512\\.png|utility-logo\\.svg|utility-logo\\.png|utility-logo\\.webp|utility-logo-og\\.png)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=604800, stale-while-revalidate=2592000",
+          },
+        ],
+      },
+      {
+        source: "/screenshots/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=2592000, stale-while-revalidate=31536000",
+          },
         ],
       },
       {
@@ -326,8 +364,27 @@ const config = isDev
             options: {
               cacheName: "next-static",
               expiration: {
-                maxEntries: 128,
+                maxEntries: 512,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
+          // Serve versioned/static public assets CacheFirst instead of Workbox's
+          // default StaleWhileRevalidate, avoiding background CDN hits per navigation.
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin &&
+              /\.(?:png|svg|ico|webp|jpg|jpeg|woff2|css|mjs)$/i.test(url.pathname) &&
+              !url.pathname.startsWith("/_next/") &&
+              url.pathname !== "/sw.js" &&
+              url.pathname !== "/campus-nav-sw.js" &&
+              !/^\/workbox-[^/]+\.js$/i.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "public-static-assets",
+              expiration: {
+                maxEntries: 96,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
               },
             },
           },

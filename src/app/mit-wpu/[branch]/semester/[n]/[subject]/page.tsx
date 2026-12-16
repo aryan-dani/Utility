@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { notFound } from "next/navigation";
 import {
   branchLabel,
@@ -174,23 +174,23 @@ export default async function MitWpuSubjectPage({ params }: Props) {
 
       <p className="mt-6 text-sm text-muted">
         Related:{" "}
-        <Link href="/gpa" className="underline-offset-2 hover:underline">
+        <AppLink href="/gpa" className="underline-offset-2 hover:underline">
           GPA calculator
-        </Link>
+        </AppLink>
         {" · "}
-        <Link
+        <AppLink
           href="/mit-wpu/ask-ai"
           className="underline-offset-2 hover:underline"
         >
           Ask AI
-        </Link>
+        </AppLink>
         {" · "}
-        <Link
+        <AppLink
           href={`/mit-wpu/${branchSlug(branch)}/semester/${semester}`}
           className="underline-offset-2 hover:underline"
         >
           Semester {semester}
-        </Link>
+        </AppLink>
       </p>
 
       <MitWpuSignInCta action="open these files in the vault or Ask AI about this subject" />

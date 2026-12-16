@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { groundedChatFetch } from "@/lib/utilityServer";
 import { notify } from "@/lib/toast";
@@ -35,10 +35,10 @@ export function StudyCompanion(props: CompanionProps) {
       <div className="p-5 space-y-4">
         <h2 className="font-display text-2xl">Study this file</h2>
         {authResolved ? (
-          <Link href={`/login?redirectTo=${encodeURIComponent(returnPath)}`} className="text-primary underline">
+          <AppLink href={`/login?redirectTo=${encodeURIComponent(returnPath)}`} className="text-primary underline">
             Sign in to ask a question or save flashcards
-          </Link>
-        ) : <p role="status">Checking your session…</p>}
+          </AppLink>
+        ) : <p role="status">Checking your sessionâ€¦</p>}
         <button className="block min-h-11 text-sm" onClick={props.onCollapse}>Back to file</button>
       </div>
     </aside>
@@ -218,7 +218,7 @@ function StudentPanel({ resource, onJump, onCollapse }: CompanionProps) {
                 </div>
               ))}
               {asking && (
-                <p className="text-xs text-muted">Looking through this file…</p>
+                <p className="text-xs text-muted">Looking through this fileâ€¦</p>
               )}
             </div>
             <form onSubmit={openAsk} className="space-y-2">

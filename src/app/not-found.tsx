@@ -1,4 +1,4 @@
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { PageHeader } from "@/components/ui";
 
 export default function NotFound() {
@@ -16,30 +16,30 @@ export default function NotFound() {
         description="That route does not exist, or the resource moved."
       />
       <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
-        <Link
+        <AppLink
           href="/"
           className="px-5 py-2.5 rounded-xl bg-foreground text-background text-sm font-semibold hover:opacity-90 shadow-sm"
         >
           Home
-        </Link>
-        <Link
+        </AppLink>
+        <AppLink
           href="/mit-wpu"
           className="px-5 py-2.5 rounded-xl border border-border bg-card text-foreground text-sm font-semibold hover:bg-surface shadow-xs"
         >
           MIT-WPU indexes
-        </Link>
-        <Link
+        </AppLink>
+        <AppLink
           href="/gpa"
           className="px-5 py-2.5 rounded-xl border border-border bg-card text-foreground text-sm font-semibold hover:bg-surface shadow-xs"
         >
           GPA calculator
-        </Link>
-        <Link
+        </AppLink>
+        <AppLink
           href="/visualize"
           className="px-5 py-2.5 rounded-xl border border-border bg-card text-foreground text-sm font-semibold hover:bg-surface shadow-xs"
         >
           Visualize
-        </Link>
+        </AppLink>
       </div>
     </div>
   );

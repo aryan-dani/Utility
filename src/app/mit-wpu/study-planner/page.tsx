@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { absoluteUrl, jsonLdScript, SITE_NAME } from "@/lib/seo";
 import { MitWpuPage, MitWpuSignInCta } from "@/components/seo/MitWpuChrome";
 
@@ -58,12 +58,12 @@ export default function StudyPlannerLandingPage() {
         <li>Links into syllabus and resources for the subjects you are tracking</li>
         <li>Optional share links for public plans you choose to publish</li>
       </ul>
-      <Link
+      <AppLink
         href="/signup"
         className="inline-flex items-center rounded-xl bg-foreground text-background px-4 py-2.5 text-sm font-semibold"
       >
         Sign up to open the planner
-      </Link>
+      </AppLink>
       <MitWpuSignInCta action="save planner tasks and see them on the home desk" />
     </MitWpuPage>
   );

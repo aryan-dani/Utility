@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowLeft, Layers, Loader2, Eye, EyeOff } from "lucide-react";
 import { auth } from "@/lib/firebase/auth";
@@ -138,14 +138,14 @@ function SignupContent() {
     return (
       <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-3" role="status">
         <span className="loading-orb" aria-hidden />
-        <p className="text-xs font-medium text-muted tracking-wide">Signed in, continuing…</p>
+        <p className="text-xs font-medium text-muted tracking-wide">Signed in, continuingâ€¦</p>
       </div>
     );
   }
 
   return (
     <div data-auth-page="" className="relative flex min-h-dvh py-6 items-center justify-center px-4 overflow-hidden">
-      {/* Pre-softened radial ambient backdrop — zero runtime 80px filter blur */}
+      {/* Pre-softened radial ambient backdrop â€” zero runtime 80px filter blur */}
       <div
         className="absolute inset-0 overflow-hidden pointer-events-none -z-20"
         aria-hidden
@@ -156,13 +156,13 @@ function SignupContent() {
       <div className="noise-overlay opacity-30" />
 
       <div className="w-full max-w-sm relative z-10">
-        <Link
+        <AppLink
           href="/"
           className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground mb-8 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to home
-        </Link>
+        </AppLink>
 
         <motion.div 
           initial={false}
@@ -194,7 +194,7 @@ function SignupContent() {
 
           {(googleLoading || githubLoading) && (
             <p className="mb-4 text-xs text-muted text-center" role="status">
-              Continuing in this window…
+              Continuing in this windowâ€¦
             </p>
           )}
 
@@ -258,7 +258,7 @@ function SignupContent() {
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Creating account…
+                  Creating accountâ€¦
                 </>
               ) : (
                 "Create account"
@@ -324,18 +324,18 @@ function SignupContent() {
 
         <p className="text-center text-xs text-muted mt-6">
           Already have an account?{" "}
-          <Link
+          <AppLink
             href={`/login?redirectTo=${encodeURIComponent(redirectTo)}`}
             className="font-medium text-foreground hover:underline"
           >
             Sign in
-          </Link>
+          </AppLink>
         </p>
         <p className="text-center text-xs text-muted/80 mt-3 leading-relaxed">
           By continuing you agree to Utility&apos;s{" "}
-          <Link href="/privacy" className="font-medium text-foreground hover:underline">
+          <AppLink href="/privacy" className="font-medium text-foreground hover:underline">
             privacy policy
-          </Link>
+          </AppLink>
           .
         </p>
       </div>
@@ -348,7 +348,7 @@ export default function SignupPage() {
     <Suspense fallback={
       <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-3" role="status">
         <span className="loading-orb" aria-hidden />
-        <p className="text-xs font-medium text-muted tracking-wide">Loading…</p>
+        <p className="text-xs font-medium text-muted tracking-wide">Loadingâ€¦</p>
       </div>
     }>
       <SignupContent />

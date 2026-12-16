@@ -136,7 +136,7 @@ export function ScopeSelector({
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2",
+          "glass-panel flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2",
           className,
         )}
       >

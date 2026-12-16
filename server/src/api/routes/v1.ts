@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { createUIMessageStream, createUIMessageStreamResponse, generateText, streamText } from "ai";
 import { getServerLanguageModel, isAiConfigured } from "../../lib/aiProvider.js";
+import { isAdminAccount } from "../../lib/env.js";
 import { z } from "zod";
 import { desc, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -23,6 +24,15 @@ import { rateOr429 } from "../middleware/rateLimit.js";
 export const v1Routes = new Hono<AppVars>();
 
 v1Routes.use("*", requireUser);
+
+v1Routes.get("/admin/me", (c) => {
+  const user = c.get("user");
+  return c.json(
+    { isAdmin: isAdminAccount(user), email: user.email ?? null },
+    200,
+    { "Cache-Control": "private, no-store" },
+  );
+});
 
 v1Routes.get("/search", async (c) => {
   const limited = rateOr429(c, "search", 20);

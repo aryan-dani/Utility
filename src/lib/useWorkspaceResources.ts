@@ -4,6 +4,7 @@ import { readMaterial, removeMaterial, storeMaterial } from "./resources/deviceC
 import { useEffect, useState } from "react";
 import type { ResourceItem } from "@/lib/dataFetcher";
 import { useAcademicStore } from "@/store/academicStore";
+import { utilityFetch } from "@/lib/utilityServer";
 
 export type WorkspaceResourcesState = {
   resources: ResourceItem[];
@@ -28,7 +29,7 @@ type CacheEntry = {
 
 /** Paint saved catalogs immediately, with a short freshness window between reads. */
 const STORAGE_TTL_MS = 1000 * 60 * 60 * 24 * 7;
-const FRESH_CATALOG_MS = 30_000;
+const FRESH_CATALOG_MS = 2 * 60_000;
 const STORAGE_PREFIX = "utility.workspace.v6:";
 
 const cache = new Map<string, CacheEntry>();
@@ -163,12 +164,30 @@ async function fetchWorkspaceFromNetwork(
   const promise = (async () => {
     const saved = await restoreCatalog(key);
     if (saved && (isFresh(saved, FRESH_CATALOG_MS) || navigator.onLine === false)) return saved;
-    // No fixed ?v= bump — uploads revalidate server tags; client always
-    // revalidates in the background and compares updatedAt.
-    const res = await fetch(
-      `/api/resources/list?year=${encodeURIComponent(academicYear)}&branch=${encodeURIComponent(branch)}&semester=${semester}`,
-      { signal: AbortSignal.timeout(12_000), headers: saved?.etag ? { "If-None-Match": saved.etag } : {} },
-    );
+    const qs = `year=${encodeURIComponent(academicYear)}&branch=${encodeURIComponent(branch)}&semester=${semester}`;
+    let res: Response | null = await utilityFetch(`/public/catalog?${qs}`, {
+      public: true,
+      timeoutMs: 6_000,
+    }).catch(() => null);
+    let data: { resources?: unknown; syllabusUrl?: unknown; updatedAt?: unknown } | null = null;
+    if (res?.ok) {
+      data = await res.json().catch(() => null);
+      // Empty Postgres catalog with null updatedAt: fall back to Vercel/Firestore.
+      if (!data || (!Array.isArray(data.resources) || (data.resources.length === 0 && !data.updatedAt))) {
+        res = null;
+        data = null;
+      }
+    } else if (res && res.status !== 304) {
+      res = null;
+    }
+    if (!res) {
+      // No fixed ?v= bump — uploads revalidate server tags; client always
+      // revalidates in the background and compares updatedAt.
+      res = await fetch(`/api/resources/list?${qs}`, {
+        signal: AbortSignal.timeout(12_000),
+        headers: saved?.etag ? { "If-None-Match": saved.etag } : {},
+      });
+    }
     if (res.status === 304 && saved) {
       const fresh = { ...saved, savedAt: Date.now() };
       cache.set(key, fresh);
@@ -176,15 +195,15 @@ async function fetchWorkspaceFromNetwork(
       return fresh;
     }
     if (!res.ok) throw new Error("Failed to load resources");
-    const data = await res.json();
-    const resources: ResourceItem[] = Array.isArray(data.resources)
-      ? data.resources
+    data ??= await res.json();
+    const resources: ResourceItem[] = Array.isArray(data?.resources)
+      ? (data.resources as ResourceItem[])
       : [];
     const syllabusUrl =
-      (typeof data.syllabusUrl === "string" && data.syllabusUrl) ||
+      (typeof data?.syllabusUrl === "string" && data.syllabusUrl) ||
       deriveSyllabusUrlFromResources(resources);
     const updatedAt =
-      typeof data.updatedAt === "string" && data.updatedAt
+      typeof data?.updatedAt === "string" && data.updatedAt
         ? data.updatedAt
         : res.headers.get("X-Catalog-Updated-At");
     const entry: CacheEntry = {
@@ -192,7 +211,9 @@ async function fetchWorkspaceFromNetwork(
       subjects: deriveSubjects(resources),
       syllabusUrl,
       updatedAt,
-      etag: res.headers.get("etag") ?? undefined,
+      etag: res.url.includes("/api/resources/list")
+        ? (res.headers.get("etag") ?? undefined)
+        : undefined,
       savedAt: Date.now(),
     };
     cache.set(key, entry);
@@ -291,7 +312,8 @@ export function useWorkspaceResources(): WorkspaceResourcesState & {
       }
       try {
         const entry = await fetchWorkspaceFromNetwork(academicYear, branch, semester);
-        if (!cancelled && (!painted || painted.etag !== entry.etag || catalogChanged(painted, entry))) paint(entry);
+        const etagUpdated = Boolean(entry.etag && painted?.etag !== entry.etag);
+        if (!cancelled && (!painted || etagUpdated || catalogChanged(painted, entry))) paint(entry);
       } catch (err) {
         if (cancelled || painted) return;
         setError(err instanceof Error ? err.message : "Failed to load");

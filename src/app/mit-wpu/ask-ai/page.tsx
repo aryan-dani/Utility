@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { absoluteUrl, jsonLdScript, SITE_NAME } from "@/lib/seo";
 import { MitWpuPage, MitWpuSignInCta } from "@/components/seo/MitWpuChrome";
 
@@ -51,18 +51,18 @@ export default function AskAiLandingPage() {
       <p className="text-base text-muted leading-relaxed mb-6">
         Ask questions against the notes and syllabus indexed for your branch and
         semester. Browse public{" "}
-        <Link href="/mit-wpu" className="underline-offset-2 hover:underline">
+        <AppLink href="/mit-wpu" className="underline-offset-2 hover:underline">
           MIT-WPU indexes
-        </Link>{" "}
+        </AppLink>{" "}
         without an account; chatting and file retrieval need sign-in so answers
         stay tied to materials you can access.
       </p>
-      <Link
+      <AppLink
         href="/signup"
         className="inline-flex items-center rounded-xl bg-foreground text-background px-4 py-2.5 text-sm font-semibold"
       >
         Sign up to Ask AI
-      </Link>
+      </AppLink>
       <MitWpuSignInCta action="ask questions grounded in your vault" />
     </MitWpuPage>
   );

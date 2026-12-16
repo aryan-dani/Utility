@@ -798,7 +798,7 @@ export default function CommandPalette() {
             {...motionSafe.fade}
             transition={{ duration: motionSafe.duration }}
             onClick={() => setCommandPaletteOpen(false)}
-            className="fixed inset-0 bg-background/85"
+            className="fixed inset-0 bg-background/75 backdrop-blur-sm"
           />
 
           <motion.div
@@ -810,8 +810,11 @@ export default function CommandPalette() {
             transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
             className="relative w-full max-w-2xl max-h-full min-h-0 os-window shadow-window flex flex-col z-10"
           >
-            <div className="relative flex min-h-14 shrink-0 items-center px-4 py-2.5 border-b border-border bg-card/40">
-              <Search className="w-5 h-5 text-muted shrink-0 mr-3" />
+            <div
+              data-glass-cursor-native=""
+              className="relative flex min-h-14 shrink-0 items-center px-4 py-2.5 gap-2 border-b border-border bg-card/40"
+            >
+              <Search className="w-5 h-5 text-muted shrink-0 mr-1" />
               <input
                 ref={inputRef}
                 type="text"
@@ -819,19 +822,18 @@ export default function CommandPalette() {
                 placeholder="Search files, subjects and tools"
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
-                className="flex-1 bg-transparent border-none outline-none text-base font-medium text-foreground placeholder:text-muted/50 pr-4 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
+                className="flex-1 min-w-0 bg-transparent border-none outline-none focus-seamless text-base font-medium text-foreground placeholder:text-muted/50 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
               />
               {query && (
                 <IconButton
                   size="sm"
                   label="Clear search"
                   onClick={() => handleQueryChange("")}
-                  className="mr-2"
                 >
                   <X className="w-4 h-4" />
                 </IconButton>
               )}
-              <Kbd className="hidden sm:inline-flex">Esc</Kbd>
+              <Kbd className="hidden sm:inline-flex shrink-0">Esc</Kbd>
             </div>
 
             {clip && <CommandClipboardPanel clip={clip} />}

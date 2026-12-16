@@ -10,8 +10,8 @@ export function corsMiddleware() {
   return cors({
     origin: (origin) => (origin && allowed.has(origin) ? origin : null),
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: ["Authorization", "Content-Type", "X-Utility-Key"],
-    exposeHeaders: ["Retry-After", "X-Utility-Source-Count", "X-Utility-Sources"],
+    allowHeaders: ["Authorization", "Content-Type", "If-None-Match", "X-Utility-Key"],
+    exposeHeaders: ["ETag", "Retry-After", "X-Catalog-Updated-At", "X-Utility-Source-Count", "X-Utility-Sources"],
     maxAge: 600,
   });
 }

@@ -34,7 +34,7 @@ export default function HomeStats({
         {stats.map(({ label, value }) => (
           <div
             key={label}
-            className="bg-card border border-border card-premium-hover p-6 rounded-2xl shadow-card text-center relative overflow-hidden"
+            className="glass-panel bg-card border border-border card-premium-hover p-6 rounded-2xl shadow-card text-center relative overflow-hidden"
           >
             <p className="text-4xl font-semibold text-foreground tracking-tight tabular-nums">
               <StatFigure value={value} />

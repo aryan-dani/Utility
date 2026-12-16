@@ -230,18 +230,24 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid rgb(var(--foreground) / 0.45);
+  outline: 2px solid transparent;
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--foreground) / 0.45);
   border-radius: inherit;
 }
 
 /* Inputs/selects: prefer border + soft glow over a second outline */
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
+:is(input, textarea, select):not(.focus-seamless):focus-visible {
   outline: none;
   border-color: rgb(var(--foreground) / 0.45);
   box-shadow: 0 0 0 3px rgb(var(--foreground) / 0.08);
+}
+
+.focus-seamless:focus,
+.focus-seamless:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
 }
 
 /* Native selects: keep option lists readable in light and dark */
@@ -286,8 +292,9 @@ a:focus-visible,
 [role="button"]:focus-visible,
 [role="tab"]:focus-visible,
 summary:focus-visible {
-  outline: 2px solid rgb(var(--foreground) / 0.4);
+  outline: 2px solid transparent;
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--foreground) / 0.42);
 }
 
 
@@ -504,8 +511,8 @@ body.focus-mode-active [data-app-tabbar] {
 
 .resource-card-hover,
 .card-premium-hover {
-  border: 1px solid rgb(var(--border)) !important;
-  box-shadow: var(--elev-1);
+  border-color: rgb(var(--foreground) / var(--glass-edge, 0.16));
+  box-shadow: var(--glass-rim), var(--glass-shadow, var(--elev-1));
   transition:
     transform var(--dur-enter) var(--ease-out-premium),
     border-color var(--dur-enter) var(--ease-out-premium),
@@ -516,8 +523,8 @@ body.focus-mode-active [data-app-tabbar] {
 .resource-card-hover:hover,
 .card-premium-hover:hover {
   transform: translateY(-2px);
-  border-color: rgb(var(--border-strong)) !important;
-  box-shadow: var(--elev-2);
+  border-color: rgb(var(--border-strong));
+  box-shadow: var(--glass-rim), var(--elev-2);
 }
 
 .resource-card-hover:active,
@@ -1113,8 +1120,8 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 .reading-action svg { transition: transform .2s ease-out; }
 .reading-cover:hover .reading-action svg { transform: translateX(4px); }
 .desk-revision { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: clamp(1.4rem,3vw,2.5rem); border: 1px solid rgb(var(--border)); background: rgb(var(--card)); }
-.desk-tools { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; border: 1px solid rgb(var(--border)); border-radius: 1rem; overflow: hidden; background: rgb(var(--border)); }
-.desk-ask { grid-column: 1 / -1; display: flex; align-items: center; gap: .8rem; background: rgb(var(--card)); padding: 1rem; }
+.desk-tools { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .45rem; padding: .45rem; border: 1px solid rgb(var(--border)); border-radius: 1.25rem; overflow: hidden; }
+.desk-ask { grid-column: 1 / -1; display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; border-radius: 1rem; }
 .desk-ask > p { white-space: nowrap; }
 .desk-ask > button { width: auto; margin: 0; }
 .file-entry { display: flex; align-items: center; gap: .25rem; padding-inline: .65rem; background: rgb(var(--card)); }
@@ -1225,15 +1232,15 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 .glass-cursor-shape::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 2px;
   border-radius: inherit;
-  padding: 3px;
+  padding: 1px;
   border: 1px solid var(--cursor-edge);
   background: radial-gradient(ellipse at var(--cursor-light-x, 50%) var(--cursor-light-y, 50%),
-    var(--cursor-glint), rgb(var(--cursor-silver) / .27) 48%, rgb(var(--cursor-silver) / .12));
+    var(--cursor-glint), rgb(var(--cursor-silver) / .24) 48%, rgb(var(--cursor-silver) / .1));
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  opacity: var(--cursor-rim-opacity);
+  opacity: calc(var(--cursor-rim-opacity) * .8);
 }
 .glass-cursor-shape::after {
   content: "";
@@ -1294,9 +1301,9 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 }
 pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 /* Paint the pointer light into backgrounds, below all text and controls. */
-:is(.glass-panel,.shell-island,.os-window,.reading-cover,.desk-search,.desk-grid > section,
+:is(.glass-panel,.glass-popover,.shell-island,.os-window,.reading-cover,.desk-search,.desk-grid > section,
     .desk-tools,.os-toolbar,.viewer-fullscreen-chrome,.vault-filters,[data-app-tabbar],
-    [role=menu],dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,[data-auth-page] > .max-w-sm,
+    [role=menu],[role=listbox],dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,[data-auth-page] > .max-w-sm,
     .bg-card:is(.rounded-xl,.rounded-2xl,.rounded-3xl),
     .border:is(.rounded-2xl,.rounded-3xl).bg-surface,
     :is(section,article,aside,form).border:is(.bg-card,.bg-background,.bg-surface)) {
@@ -1316,7 +1323,7 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 :is(.glass-panel,.shell-island,.desk-grid,.os-window,[role=dialog]) :is(.bg-card,.bg-surface).rounded-xl,
 :is(.rounded-lg,.rounded-xl).border.bg-surface,
 :is(button,a)[aria-pressed=true],.desk-tools > :is(a,button,.desk-ask),
-:is(.shell-island,[data-app-tabbar],[role=menu]) :is(button,a):where(:hover,:focus-visible):not(.bg-primary,.bg-foreground,.bg-destructive) {
+:is(aside.shell-island,[data-app-tabbar],[role=menu]) :is(button,a[class*="rounded-"]):where(:hover,:focus-visible):not(.bg-primary,.bg-foreground,.bg-destructive) {
   --glass-reactive: 1;
   background-image: radial-gradient(ellipse 14rem 9rem at var(--glass-x, 50%) var(--glass-y, 50%),
     rgb(var(--glass-beam) / calc(var(--glass-intensity) * var(--glass-beam-strength) * .5)), transparent 78%),
@@ -1325,10 +1332,6 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 }
 :is(button,input,select,textarea).border:not(.bg-primary,.bg-destructive) {
   box-shadow: var(--glass-rim);
-}
-:is(input,textarea,select):focus-visible {
-  outline: 2px solid rgb(var(--foreground)/.8);
-  outline-offset: 2px;
 }
 :is(h3,h4,h5,h6,button,input,textarea,select,.font-sans,.file-entry-open,.shell-island) {
   font-family: var(--font-display), system-ui, sans-serif;
@@ -1346,11 +1349,14 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 :is(.vault-filters,.viewer-fullscreen-chrome,.os-toolbar) {
   --glass-surface-fill: rgb(var(--card)/.88);
 }
+:is(.glass-popover,.os-window,[role=dialog].bg-card,dialog,.rounded-t-2xl.bg-card) {
+  --glass-surface-fill: rgb(var(--card)/.91);
+}
 @supports (backdrop-filter: blur(1px)) {
   @media (prefers-reduced-transparency: no-preference) {
-    :is(.os-toolbar,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu],.mobile-glass-header,
+    :is(.os-toolbar,.os-window,dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu],[role=listbox],.mobile-glass-header,
         aside.shell-island,.glass-popover,[data-app-tabbar]) {
-      backdrop-filter: blur(14px);
+      backdrop-filter: blur(18px) saturate(140%);
     }
   }
 }
@@ -1417,7 +1423,7 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
     --glass-atmosphere: transparent;
   }
   .glass-backdrop { display: none; }
-  :is(.vault-filters,.viewer-fullscreen-chrome,.os-toolbar) { --glass-surface-fill: var(--glass-fill); }
+  :is(.vault-filters,.viewer-fullscreen-chrome,.os-toolbar,.glass-popover,.os-window,[role=dialog].bg-card,dialog,.rounded-t-2xl.bg-card) { --glass-surface-fill: var(--glass-fill); }
 }
 @media print {
   .glass-backdrop { display: none; }

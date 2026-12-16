@@ -59,7 +59,7 @@ export function Modal({
             {...motionSafe.fade}
             transition={{ duration: motionSafe.duration }}
             onClick={onClose}
-            className="absolute inset-0 bg-background/90"
+            className="absolute inset-0 bg-background/75 backdrop-blur-sm"
           />
 
           <m.div
@@ -71,7 +71,7 @@ export function Modal({
             {...motionSafe.pop}
             transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
             className={cn(
-              "relative z-modal w-full rounded-2xl border border-border bg-card shadow-lg",
+              "glass-panel relative z-modal w-full rounded-2xl border border-border bg-card shadow-lg",
               "max-h-[min(85dvh,720px,100%)] flex flex-col overflow-hidden",
               sizeClasses[size],
               className,

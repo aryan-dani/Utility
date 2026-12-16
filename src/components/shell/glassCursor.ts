@@ -27,7 +27,7 @@ function resolvePointer(hit: Element, previousCursor: string | undefined) {
   if (!DRAWN_CURSORS.has(cursor)) return;
   if (style.userSelect !== "none" && !control && cursor !== "pointer" && cursor !== "grab" && cursor !== "grabbing") {
     const hasText = Array.from(hit.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
-    if (hasText || hit.closest("p,h1,h2,h3,h4,h5,h6,label,pre,code,dt,dd,td,th")) return;
+    if (hasText || hit.closest("p,h1,h2,h3,h4,h5,h6,label,pre,code,dt,dd,td,th,li,blockquote")) return;
   }
   return { control: control ?? (cursor === "pointer" ? hit : null), cursor };
 }
@@ -35,11 +35,18 @@ function resolvePointer(hit: Element, previousCursor: string | undefined) {
 function targetFrame(target: Element, rect: DOMRect): Frame {
   const style = getComputedStyle(target);
   const corners = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius];
+  const fallbackCorner = Math.min(rect.height / 2, 10);
   const radii = corners.flatMap((corner) => {
     const [horizontal, vertical = horizontal] = corner.split(" ");
     const toPixels = (value: string, size: number) =>
       (parseFloat(value) || 0) * (value.endsWith("%") ? size / 100 : 1);
-    return [toPixels(horizontal, rect.width) + RIM_INSET, toPixels(vertical, rect.height) + RIM_INSET];
+    const rx = toPixels(horizontal, rect.width);
+    const ry = toPixels(vertical, rect.height);
+    // Avoid sharp 0px wireframe boxes on unrounded inline links/tiles.
+    return [
+      (rx > 0 ? rx : fallbackCorner) + RIM_INSET,
+      (ry > 0 ? ry : fallbackCorner) + RIM_INSET,
+    ];
   });
   return {
     left: rect.left - RIM_INSET,
@@ -139,16 +146,26 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
       return next + (current - next) * Math.exp(-elapsed / 26);
     }
 
-    frame = frame && (snapped || rimOpacity > 0)
-      ? {
-          left: ease(frame.left, destination.left),
-          top: ease(frame.top, destination.top),
-          width: ease(frame.width, destination.width),
-          height: ease(frame.height, destination.height),
-          radii: frame.radii.map((value, index) => ease(value, destination.radii[index])),
-        }
-      : dot;
-    rimOpacity = ease(rimOpacity, alpha, 0.01);
+    // Never shrink a huge card frame into a free dot or drag across distant targets.
+    const jumpDistance = frame
+      ? Math.hypot(frame.left - destination.left, frame.top - destination.top)
+      : 0;
+    if (!snapped) {
+      frame = dot;
+      rimOpacity = 0;
+    } else if (!frame || rimOpacity === 0 || jumpDistance > 220) {
+      frame = destination;
+      rimOpacity = ease(rimOpacity, alpha, 0.01);
+    } else {
+      frame = {
+        left: ease(frame.left, destination.left),
+        top: ease(frame.top, destination.top),
+        width: ease(frame.width, destination.width),
+        height: ease(frame.height, destination.height),
+        radii: frame.radii.map((value, index) => ease(value, destination.radii[index])),
+      };
+      rimOpacity = ease(rimOpacity, alpha, 0.01);
+    }
     layer.dataset.state = snapped ? "snapped" : "dot";
     layer.toggleAttribute("data-pressed", pressed);
     layer.style.clipPath = snapped ? clippingInsets(snapped) : "";

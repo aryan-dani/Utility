@@ -1,4 +1,4 @@
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { jsonLdScript } from "@/lib/seo";
 import { breadcrumbJsonLd } from "@/lib/mitWpuHelpers";
 
@@ -23,12 +23,12 @@ export function MitWpuBreadcrumbs({ items }: { items: Crumb[] }) {
                 {last ? (
                   <span className="text-foreground font-medium">{item.name}</span>
                 ) : (
-                  <Link
+                  <AppLink
                     href={item.path}
                     className="hover:text-foreground underline-offset-2 hover:underline"
                   >
                     {item.name}
-                  </Link>
+                  </AppLink>
                 )}
               </li>
             );
@@ -47,20 +47,20 @@ export function MitWpuSignInCta({
   return (
     <p className="mt-8 rounded-2xl border border-border bg-surface/60 px-4 py-3 text-sm text-muted leading-relaxed">
       Browse titles here, then{" "}
-      <Link
+      <AppLink
         href="/resources"
         className="text-foreground font-semibold underline-offset-2 hover:underline"
       >
         open the Resource Vault
-      </Link>{" "}
+      </AppLink>{" "}
       without signing in. Create a free account to {action}.{" "}
-      <Link href="/signup" className="text-foreground font-semibold underline-offset-2 hover:underline">
+      <AppLink href="/signup" className="text-foreground font-semibold underline-offset-2 hover:underline">
         Create account
-      </Link>
-      {" · "}
-      <Link href="/login" className="text-foreground font-semibold underline-offset-2 hover:underline">
+      </AppLink>
+      {" Â· "}
+      <AppLink href="/login" className="text-foreground font-semibold underline-offset-2 hover:underline">
         Sign in
-      </Link>
+      </AppLink>
     </p>
   );
 }

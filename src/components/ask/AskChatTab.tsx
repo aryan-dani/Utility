@@ -374,7 +374,7 @@ export const AskChatTab = memo(function AskChatTab({
                 size="sm"
                 onClick={scrollToBottom}
                 label="Scroll to latest message"
-                className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-card shadow-popover z-10"
+                className="glass-panel glass-popover absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full shadow-popover z-10"
               >
                 <ArrowDown className="w-4 h-4" />
               </IconButton>

@@ -98,8 +98,12 @@ export type UtilityFetchOptions = {
   signal?: AbortSignal;
   /** Bind delayed operations to the account that created them. */
   expectedUid?: string;
-  /** Skip auth header (unused for /v1; reserved). */
+  /** Skip auth header (for public home-server routes like /public/*). */
   public?: boolean;
+  /** Optional cache mode override (defaults to no-store for user routes). */
+  cache?: RequestCache;
+  /** Optional extra headers (e.g. If-None-Match). */
+  headers?: Record<string, string>;
 };
 
 export async function utilityFetch(
@@ -125,7 +129,7 @@ export async function utilityFetch(
   for (const [index, origin] of origins.entries()) {
     if (deadline.aborted) break;
     try {
-      const headers: Record<string, string> = {};
+      const headers: Record<string, string> = { ...(opts.headers ?? {}) };
       if (token) headers.Authorization = `Bearer ${token}`;
       if (opts.body !== undefined) headers["Content-Type"] = "application/json";
       const signals = [deadline];
@@ -138,7 +142,7 @@ export async function utilityFetch(
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         signal: AbortSignal.any(signals),
-        cache: "no-store",
+        cache: opts.cache ?? (opts.public ? "default" : "no-store"),
       });
       // Try the campus fallback when the primary host is sick.
       if (res.status >= 500 && read) {

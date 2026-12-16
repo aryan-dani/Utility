@@ -29,7 +29,7 @@ export function CampusMirrorPill() {
   const href = campusFallbackUrl(pathname, search ? `?${search}` : "");
 
   return (
-    <span className="inline-flex items-center gap-1 h-8 pl-2 pr-1 rounded-lg border border-border bg-card text-2xs text-muted">
+    <span className="glass-panel inline-flex items-center gap-1 h-8 pl-2.5 pr-1 rounded-xl border border-border bg-card text-2xs text-muted">
       <a href={href} className="font-medium text-foreground hover:underline">
         Campus mirror
       </a>

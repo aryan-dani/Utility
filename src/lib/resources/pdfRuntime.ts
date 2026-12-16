@@ -1,4 +1,4 @@
-const workerUrl = "/pdf.worker.min.mjs";
+const workerUrl = "/pdf.worker.min.mjs?v=5.4.296";
 let runtime: Promise<typeof import("pdfjs-dist")> | undefined;
 
 export function loadPdfRuntime() {

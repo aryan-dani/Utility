@@ -38,7 +38,7 @@ type HeatCell = {
 };
 
 function getCellColor(count: number, inRange: boolean): string {
-  if (!inRange) return 'bg-transparent border-transparent pointer-events-none';
+  if (!inRange) return 'bg-muted/[0.04] border-border/30 opacity-40 pointer-events-none';
   if (count === 0) return 'bg-muted/15 border-border hover:border-border-strong';
   if (count <= 2) return 'bg-foreground/25 border-border';
   if (count <= 5) return 'bg-foreground/45 border-border';
@@ -206,7 +206,7 @@ export default function ActivityHeatmap() {
   if (!loading && totalContributions === 0) {
     const signedIn = Boolean(navUser);
     return (
-      <div className="w-full min-w-0 bg-card border border-border p-4 sm:p-5 rounded-xl">
+      <div className="glass-panel w-full min-w-0 bg-card border border-border p-4 sm:p-5 rounded-2xl">
         <p className="text-sm font-medium text-foreground">
           {signedIn ? "No study logs yet" : "Sign in to track your streak"}
         </p>
@@ -224,7 +224,7 @@ export default function ActivityHeatmap() {
   }
 
   return (
-    <div className="w-full min-w-0 bg-card border border-border p-4 sm:p-5 rounded-xl">
+    <div className="glass-panel w-full min-w-0 bg-card border border-border p-4 sm:p-5 rounded-2xl">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4 pb-4 border-b border-border">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
@@ -280,7 +280,7 @@ export default function ActivityHeatmap() {
               gridTemplateColumns: `2.25rem repeat(${weeks.length}, minmax(0, 1fr))`,
             }}
           >
-            <div className="sticky left-0 z-10 bg-card" />
+            <div className="sticky left-0 z-10 bg-card/85 backdrop-blur-sm rounded-sm" />
             {weeks.map((_, colIdx) => (
               <div key={`month-${colIdx}`} className="relative h-4 min-w-0">
                 {monthLabels[colIdx] ? (
@@ -293,7 +293,7 @@ export default function ActivityHeatmap() {
 
             {WEEKDAYS.map((dayName, rowIdx) => (
               <Fragment key={dayName}>
-                <span className="sticky left-0 z-10 flex items-center justify-end bg-card pr-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <span className="sticky left-0 z-10 flex items-center justify-end bg-card/85 backdrop-blur-sm rounded-sm pr-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
                   {dayName}
                 </span>
                 {weeks.map((week) => {

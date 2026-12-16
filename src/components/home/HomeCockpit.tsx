@@ -71,7 +71,7 @@ function subscribeCockpit(onStoreChange: () => void) {
 }
 
 const TILE =
-  "bg-card px-4 sm:px-5 flex items-center gap-3 text-sm font-medium h-14 hover:bg-surface/60 transition-colors focus-visible:outline-offset-[-2px]";
+  "glass-panel rounded-xl bg-card/45 hover:bg-surface/65 border border-foreground/[0.08] px-4 sm:px-5 flex items-center gap-3 text-sm font-medium h-14 transition-[background-color,border-color] focus-visible:outline-offset-[-2px]";
 
 export function HomeCockpit() {
   const session = useNavUserSession();
@@ -272,7 +272,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
           )}
           <AppLink
             href={`/planner?${qs}`}
-            className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline underline-offset-4"
+            className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 -mx-2 text-xs font-medium text-foreground hover:bg-surface/60 transition-colors"
           >
             Open planner
             <ArrowRight className="w-3 h-3" />
@@ -288,7 +288,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
       <div className="desk-tools">
         <form
           onSubmit={ask}
-          className="desk-ask"
+          className="desk-ask glass-panel bg-card/55 border border-foreground/[0.08]"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
             Ask AI
@@ -299,6 +299,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
             onChange={(event) => setPrompt(event.target.value)}
             placeholder={`Ask about ${branch} sem ${semester}`}
             aria-label="Ask AI prompt"
+            className="bg-background/55 border-foreground/15"
           />
           <Button type="submit" size="sm" className="mt-auto min-h-11 sm:min-h-8 w-full">
             Ask
@@ -337,7 +338,7 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
             value={code}
             onChange={(event) => setCode(event.target.value)}
             placeholder="Share code"
-            className="min-w-0 flex-1 min-h-11 sm:min-h-9 px-2.5 text-xs font-mono"
+            className="min-w-0 flex-1 min-h-11 sm:min-h-9 px-2.5 text-xs font-mono bg-background/55 border-foreground/15"
             enterKeyHint="go"
             autoCapitalize="none"
             aria-label="Clipboard share code"

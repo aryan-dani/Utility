@@ -128,7 +128,7 @@ export function renderWithCitations(
         >
           <span className="truncate">{label}</span>
           {source?.snippet && (
-            <span className="hidden group-hover/cite:block absolute left-0 bottom-full z-30 mb-1 w-64 max-w-[70vw] rounded-lg border border-border bg-card p-2 text-left text-xs font-sans text-foreground shadow-popover">
+            <span className="glass-panel glass-popover hidden group-hover/cite:block absolute left-0 bottom-full z-30 mb-1 w-64 max-w-[70vw] rounded-xl border border-border p-2 text-left text-xs font-sans text-foreground shadow-popover">
               {source.snippet}
             </span>
           )}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { absoluteUrl, jsonLdScript, SITE_NAME } from "@/lib/seo";
 import { MitWpuPage, MitWpuSignInCta } from "@/components/seo/MitWpuChrome";
 
@@ -53,12 +53,12 @@ export default function FocusTimerLandingPage() {
         MIT-WPU syllabus and planner. Sign in to keep sessions with the rest of
         your study streak.
       </p>
-      <Link
+      <AppLink
         href="/signup"
         className="inline-flex items-center rounded-xl bg-foreground text-background px-4 py-2.5 text-sm font-semibold"
       >
         Sign up to use the timer
-      </Link>
+      </AppLink>
       <MitWpuSignInCta action="run focus sessions from the home desk" />
     </MitWpuPage>
   );

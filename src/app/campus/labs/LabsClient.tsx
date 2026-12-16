@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { Search, ChevronLeft } from "lucide-react";
 import type { LabFacility } from "@/lib/ishani";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, PageShell } from "@/components/ui";
@@ -51,13 +51,13 @@ export default function LabsClient({
   return (
     <PageShell>
       <div className="mb-7">
-        <Link
+        <AppLink
           href="/campus"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors mb-4"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
           Campus
-        </Link>
+        </AppLink>
         <PageHeader
           divider
           eyebrow="Lab registry"
@@ -84,7 +84,7 @@ export default function LabsClient({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search lab, room, assistant…"
+                placeholder="Search lab, room, assistantâ€¦"
                 className="pl-9"
               />
             </div>
@@ -131,7 +131,7 @@ export default function LabsClient({
                       </h2>
                       <p className="text-xs text-muted mt-1">
                         {String(lab.roomNo || "-")}
-                        {lab.floor ? ` · ${lab.floor}` : ""}
+                        {lab.floor ? ` Â· ${lab.floor}` : ""}
                       </p>
                     </div>
                     <Badge uppercase className="shrink-0">

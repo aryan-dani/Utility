@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { BRANCHES, SEMESTERS } from "@/lib/academic/scope";
 import {
   branchLabel,
@@ -48,7 +48,7 @@ export default function MitWpuHubPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }}
       />
       <p className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">
-        MIT World Peace University · {MIT_WPU_YEAR}
+        MIT World Peace University Â· {MIT_WPU_YEAR}
       </p>
       <h1 className="font-display text-3xl sm:text-4xl tracking-tight text-foreground mb-3">
         MIT-WPU study workspace
@@ -67,7 +67,7 @@ export default function MitWpuHubPage() {
         <ul className="grid gap-3 sm:grid-cols-3">
           {BRANCHES.map((branch) => (
             <li key={branch}>
-              <Link
+              <AppLink
                 href={`/mit-wpu/${branchSlug(branch)}`}
                 className="block rounded-2xl border border-border bg-card px-4 py-4 hover:bg-surface transition-colors"
               >
@@ -75,7 +75,7 @@ export default function MitWpuHubPage() {
                 <span className="block text-sm text-muted mt-1">
                   {branchLabel(branch)}
                 </span>
-              </Link>
+              </AppLink>
             </li>
           ))}
         </ul>
@@ -87,39 +87,39 @@ export default function MitWpuHubPage() {
         </h2>
         <ul className="grid gap-2 sm:grid-cols-2 text-sm">
           <li>
-            <Link className="underline-offset-2 hover:underline font-medium" href="/videos">
+            <AppLink className="underline-offset-2 hover:underline font-medium" href="/videos">
               Semester videos
-            </Link>
+            </AppLink>
           </li>
           <li>
-            <Link className="underline-offset-2 hover:underline font-medium" href="/gpa">
+            <AppLink className="underline-offset-2 hover:underline font-medium" href="/gpa">
               MIT-WPU GPA / SGPA / CGPA calculator
-            </Link>
+            </AppLink>
           </li>
           <li>
-            <Link className="underline-offset-2 hover:underline font-medium" href="/visualize">
+            <AppLink className="underline-offset-2 hover:underline font-medium" href="/visualize">
               Algorithm visualizer
-            </Link>
+            </AppLink>
           </li>
           <li>
-            <Link className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/study-planner">
+            <AppLink className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/study-planner">
               Study planner
-            </Link>
+            </AppLink>
           </li>
           <li>
-            <Link className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/ask-ai">
+            <AppLink className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/ask-ai">
               Ask AI for syllabus
-            </Link>
+            </AppLink>
           </li>
           <li>
-            <Link className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/flashcards">
+            <AppLink className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/flashcards">
               SRS flashcards
-            </Link>
+            </AppLink>
           </li>
           <li>
-            <Link className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/focus-timer">
+            <AppLink className="underline-offset-2 hover:underline font-medium" href="/mit-wpu/focus-timer">
               Focus timer
-            </Link>
+            </AppLink>
           </li>
         </ul>
       </section>
@@ -129,8 +129,8 @@ export default function MitWpuHubPage() {
           Semesters covered
         </h2>
         <p className="text-sm text-muted mb-3">
-          Each branch lists semesters {SEMESTERS[0]}–{SEMESTERS[SEMESTERS.length - 1]}.
-          AIDS Semesters 3–5 include unit-level outlines written for Utility;
+          Each branch lists semesters {SEMESTERS[0]}â€“{SEMESTERS[SEMESTERS.length - 1]}.
+          AIDS Semesters 3â€“5 include unit-level outlines written for Utility;
           other pages list catalog subjects and resource titles only.
         </p>
       </section>

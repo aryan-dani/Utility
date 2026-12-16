@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { m as motion } from "framer-motion";
 import {
   Check,
@@ -68,7 +68,7 @@ export function ShareModal({
         setTimeout(() => setCopied(false), 2000);
       }),
       {
-        loading: "Copying…",
+        loading: "Copyingâ€¦",
         success: "Link copied",
         error: "Could not copy",
         id: "planner-link-copy",
@@ -133,12 +133,12 @@ export function ShareModal({
               <p className="text-xs text-muted mb-4">
                 Your plan needs to be saved to the cloud first.
               </p>
-              <Link
+              <AppLink
                 href="/login"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg text-xs font-bold hover:opacity-90 transition-opacity"
               >
                 <LogIn className="w-3.5 h-3.5" /> Sign in
-              </Link>
+              </AppLink>
             </div>
           ) : (
             <>

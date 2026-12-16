@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { Search, ChevronLeft, Mail, ExternalLink } from "lucide-react";
 import type { StaffMember } from "@/lib/ishani";
 import { Button, EmptyState, Input, Modal, PageHeader, PageShell } from "@/components/ui";
@@ -85,13 +85,13 @@ export default function DirectoryClient({
   return (
     <PageShell>
       <div className="mb-7">
-        <Link
+        <AppLink
           href="/campus"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors mb-4"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
           Campus
-        </Link>
+        </AppLink>
         <PageHeader
           divider
           eyebrow="Faculty directory"
@@ -118,7 +118,7 @@ export default function DirectoryClient({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, designation, email…"
+                placeholder="Search name, designation, emailâ€¦"
                 className="pl-9"
               />
             </div>

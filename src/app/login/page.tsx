@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase/auth";
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { ArrowLeft, Loader2, Eye, EyeOff, Layers } from "lucide-react";
 import { m as motion } from "framer-motion";
 import { MOTION } from "@/lib/motion";
@@ -164,14 +164,14 @@ function LoginContent() {
     return (
       <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-3" role="status">
         <span className="loading-orb" aria-hidden />
-        <p className="text-xs font-medium text-muted tracking-wide">Signed in, continuing…</p>
+        <p className="text-xs font-medium text-muted tracking-wide">Signed in, continuingâ€¦</p>
       </div>
     );
   }
 
   return (
     <div data-auth-page="" className="relative flex min-h-dvh py-6 items-center justify-center px-4 overflow-hidden">
-      {/* Pre-softened radial ambient backdrop — zero runtime 80px filter blur */}
+      {/* Pre-softened radial ambient backdrop â€” zero runtime 80px filter blur */}
       <div
         className="absolute inset-0 overflow-hidden pointer-events-none -z-20"
         aria-hidden
@@ -183,13 +183,13 @@ function LoginContent() {
 
       <div className="w-full max-w-sm relative z-10">
         {/* Back link */}
-        <Link
+        <AppLink
           href="/"
           className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground mb-8 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to home
-        </Link>
+        </AppLink>
 
         {/* Card */}
         <motion.div
@@ -316,7 +316,7 @@ function LoginContent() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                     className="pr-10"
                   />
                   <button
@@ -340,7 +340,7 @@ function LoginContent() {
                   disabled={resetLoading || loading || googleLoading || githubLoading}
                   className="text-xs font-medium text-muted hover:text-foreground disabled:opacity-50 transition-colors"
                 >
-                  {resetLoading ? "Sending reset link…" : "Forgot password?"}
+                  {resetLoading ? "Sending reset linkâ€¦" : "Forgot password?"}
                 </button>
               </div>
             </div>
@@ -355,7 +355,7 @@ function LoginContent() {
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Signing in…
+                  Signing inâ€¦
                 </>
               ) : (
                 "Sign in"
@@ -377,9 +377,9 @@ function LoginContent() {
 
         <p className="text-center text-xs text-muted/80 mt-3 leading-relaxed">
           By continuing you agree to Utility&apos;s{" "}
-          <Link href="/privacy" className="font-medium text-foreground hover:underline">
+          <AppLink href="/privacy" className="font-medium text-foreground hover:underline">
             privacy policy
-          </Link>
+          </AppLink>
           .
         </p>
       </div>
@@ -392,7 +392,7 @@ export default function LoginPage() {
     <Suspense fallback={
       <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-3" role="status">
         <span className="loading-orb" aria-hidden />
-        <p className="text-xs font-medium text-muted tracking-wide">Loading…</p>
+        <p className="text-xs font-medium text-muted tracking-wide">Loadingâ€¦</p>
       </div>
     }>
       <LoginContent />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -78,9 +78,9 @@ export default function ExamRevision({
                   <ul className="mb-3 ml-7 space-y-1 text-sm text-muted">
                     {matches.map((file) => (
                       <li key={file.id}>
-                        <Link className="underline underline-offset-2" href={buildResourcesHref({
+                        <AppLink className="underline underline-offset-2" href={buildResourcesHref({
                           ...scope, subject: file.subject_name, view: file.id,
-                        })}>{cleanResourceTitle(file.title)}</Link>
+                        })}>{cleanResourceTitle(file.title)}</AppLink>
                       </li>
                     ))}
                   </ul>
@@ -89,8 +89,8 @@ export default function ExamRevision({
             );
           })}
           <div className="flex flex-wrap gap-4 text-sm">
-            <Link className="underline underline-offset-2" href={vaultHref}>Browse all course files</Link>
-            <Link className="underline underline-offset-2" href={buildResourcesHref({ ...scope, subject: subject.name, filter: "pyq" })}>Previous-year questions</Link>
+            <AppLink className="underline underline-offset-2" href={vaultHref}>Browse all course files</AppLink>
+            <AppLink className="underline underline-offset-2" href={buildResourcesHref({ ...scope, subject: subject.name, filter: "pyq" })}>Previous-year questions</AppLink>
           </div>
         </section>
 
@@ -98,19 +98,19 @@ export default function ExamRevision({
           <h3 id="exam-revision-schedule" className="font-semibold">Suggested schedule</h3>
           <p className="text-sm text-muted">Each remaining unit is estimated at {REVISION_MINUTES_PER_UNIT} minutes.</p>
           {!date ? <p className="text-sm">Choose an exam date to plan your revision.</p> : !schedule ? (
-            <p role="status" className="text-sm">Choose a future date and enter 15–480 minutes per day.</p>
+            <p role="status" className="text-sm">Choose a future date and enter 15â€“480 minutes per day.</p>
           ) : (
             <>
               {schedule.unscheduledMinutes > 0 && (
                 <p role="status" className="text-sm">{schedule.unscheduledMinutes} minutes of revision remain unscheduled.</p>
               )}
-              {schedule.days.length === 0 && <p className="text-sm">You’ve reviewed every unit.</p>}
+              {schedule.days.length === 0 && <p className="text-sm">Youâ€™ve reviewed every unit.</p>}
               <ol className="space-y-2 text-sm">
                 {schedule.days.map((day) => (
                   <li key={day.date} className="rounded-lg border border-border p-3">
                     <time dateTime={day.date} className="font-medium">{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" })}</time>
                     <ul className="mt-1 space-y-1 text-muted">
-                      {day.sessions.map(({ id, title, minutes }) => <li key={id}>{title} · {minutes} min</li>)}
+                      {day.sessions.map(({ id, title, minutes }) => <li key={id}>{title} Â· {minutes} min</li>)}
                     </ul>
                   </li>
                 ))}

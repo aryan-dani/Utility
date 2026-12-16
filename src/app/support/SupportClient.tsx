@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Check, Copy } from "lucide-react";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { notify } from "@/lib/toast";
-import Link from "next/link";
+import AppLink from "@/components/ui/AppLink";
 
 const UPI_ID = process.env.NEXT_PUBLIC_UPI_ID || "daniaryan212@okicici";
 const UPI_NAME = process.env.NEXT_PUBLIC_UPI_NAME || "Aryan Dani";
@@ -58,7 +58,7 @@ export default function SupportClient() {
   const handleCopyUPI = async () => {
     try {
       await notify.promise(navigator.clipboard.writeText(UPI_ID), {
-        loading: "Copying…",
+        loading: "Copyingâ€¦",
         success: "UPI ID copied",
         error: "Could not copy UPI ID",
         id: "support-upi-copy",
@@ -109,7 +109,7 @@ export default function SupportClient() {
           if (!res.ok) throw new Error(await res.text());
         })(),
         {
-          loading: "Sending message…",
+          loading: "Sending messageâ€¦",
           success: "Thanks. Message saved.",
           error: "Could not send message",
           id: "support-submit",
@@ -152,7 +152,7 @@ export default function SupportClient() {
                       : "text-foreground-subtle hover:text-foreground hover:bg-surface-hover"
                   }`}
                 >
-                  ₹{value}
+                  â‚¹{value}
                 </button>
               );
             })}
@@ -160,7 +160,7 @@ export default function SupportClient() {
 
           <div className="mt-4 relative max-w-xs">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">
-              ₹
+              â‚¹
             </span>
             <input
               type="text"
@@ -192,7 +192,7 @@ export default function SupportClient() {
               />
             </div>
             <p className="mt-3 text-center sm:text-left text-2xl font-semibold text-foreground tracking-tight">
-              ₹{amount || "-"}
+              â‚¹{amount || "-"}
             </p>
           </div>
 
@@ -292,19 +292,19 @@ export default function SupportClient() {
               disabled={isSubmitting || amount <= 0}
               className="px-5 py-2.5 bg-foreground text-background text-sm font-medium rounded-lg hover:opacity-90 disabled:opacity-40"
             >
-              {isSubmitting ? "Sending…" : "Send note"}
+              {isSubmitting ? "Sendingâ€¦" : "Send note"}
             </button>
           </form>
         )}
       </section>
 
       <p className="pt-4">
-        <Link
+        <AppLink
           href="/"
           className="text-sm text-muted hover:text-foreground underline underline-offset-4"
         >
           Back home
-        </Link>
+        </AppLink>
       </p>
     </div>
   );

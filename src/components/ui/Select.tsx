@@ -163,14 +163,22 @@ function SelectInner<T extends string | number>({
       ),
   );
 
-  const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  const handleSearchKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
+      if (!isOpen) {
+        openMenu();
+        return;
+      }
       setHighlighted((i) => Math.min(i + 1, Math.max(filtered.length - 1, 0)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
+      if (!isOpen) {
+        openMenu();
+        return;
+      }
       setHighlighted((i) => Math.max(i - 1, 0));
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" && isOpen) {
       e.preventDefault();
       if (filtered.length === 0 && showCreateOption && onCreateOption) {
         onCreateOption(query.trim());
@@ -196,6 +204,12 @@ function SelectInner<T extends string | number>({
           if (isOpen) closeMenu();
           else openMenu();
         }}
+        onKeyDown={(e) => {
+          if (disabled) return;
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            handleSearchKeyDown(e);
+          }
+        }}
         title={selected?.label}
         className={cn(
           "w-full flex items-center justify-between gap-1.5",
@@ -213,8 +227,8 @@ function SelectInner<T extends string | number>({
         </span>
         <ChevronDown
           className={cn(
-            "w-3 h-3 text-muted shrink-0 transition-transform duration-200",
-            isOpen && "rotate-180",
+            "w-3 h-3 shrink-0 transition-colors duration-150",
+            isOpen ? "text-foreground" : "text-muted",
           )}
         />
       </button>
@@ -229,7 +243,7 @@ function SelectInner<T extends string | number>({
             }}
             className={cn(
               "absolute top-full mt-1.5 z-dropdown",
-              "bg-card/98 border border-border rounded-xl shadow-popover overflow-hidden",
+              "glass-panel glass-popover border rounded-2xl shadow-popover overflow-hidden",
               align === "right"
                 ? "right-0 flex flex-col min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))]"
                 : "left-0 flex flex-col min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))]",
@@ -238,7 +252,10 @@ function SelectInner<T extends string | number>({
           >
             {enableSearch && (
               <div className="p-1.5 border-b border-border shrink-0">
-                <div className="flex items-center gap-1.5 rounded-lg bg-surface border border-border px-2 py-1.5 transition-[border-color,box-shadow] focus-within:border-foreground/45 focus-within:shadow-[0_0_0_3px_rgb(var(--foreground)/0.08)]">
+                <div
+                  data-glass-cursor-native=""
+                  className="flex items-center gap-1.5 rounded-lg bg-surface border border-border px-2 py-1.5 transition-[border-color,box-shadow] focus-within:border-foreground/45 focus-within:shadow-[0_0_0_3px_rgb(var(--foreground)/0.08)]"
+                >
                   <Search className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden />
                   <input
                     ref={searchRef}
@@ -254,7 +271,7 @@ function SelectInner<T extends string | number>({
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="flex-1 min-w-0 bg-transparent text-xs font-medium text-foreground placeholder:text-muted/70 outline-none focus:outline-none focus-visible:outline-none focus:shadow-none focus-visible:shadow-none"
+                    className="flex-1 min-w-0 bg-transparent focus-seamless text-xs font-medium text-foreground placeholder:text-muted/70 outline-none focus:outline-none focus-visible:outline-none focus:shadow-none focus-visible:shadow-none"
                     aria-label={searchPlaceholder}
                   />
                 </div>

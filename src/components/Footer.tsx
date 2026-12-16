@@ -29,7 +29,7 @@ export default function Footer() {
             <div className="max-w-sm">
               <AppLink
                 href={getLinkWithParams('/')}
-                className="font-display text-xl tracking-tight text-foreground flex items-center gap-2 mb-3"
+                className="font-display text-xl tracking-tight text-foreground inline-flex w-fit items-center gap-2 rounded-xl px-2 py-1 -mx-2 -my-1 mb-2"
               >
                 Utility
               </AppLink>
@@ -43,48 +43,48 @@ export default function Footer() {
                 <h4 className="text-[10px] font-bold uppercase tracking-widest text-foreground/50">
                   Workspace
                 </h4>
-                <nav className="flex flex-col gap-2.5">
-                  <AppLink href={getLinkWithParams('/syllabus')} className="text-sm text-muted hover:text-foreground transition-colors">Syllabus</AppLink>
-                  <AppLink href={getLinkWithParams('/videos')} className="text-sm text-muted hover:text-foreground transition-colors">Videos</AppLink>
-                  <AppLink href={getLinkWithParams('/resources')} className="text-sm text-muted hover:text-foreground transition-colors">Resources</AppLink>
-                  <AppLink href={getLinkWithParams('/ask')} className="text-sm text-muted hover:text-foreground transition-colors">Ask AI</AppLink>
-                  <AppLink href={getLinkWithParams('/qa')} className="text-sm text-muted hover:text-foreground transition-colors">Doubt Board</AppLink>
-                  <AppLink href="/campus" className="text-sm text-muted hover:text-foreground transition-colors">Campus</AppLink>
+                <nav className="flex flex-col items-start gap-2.5">
+                  <AppLink href={getLinkWithParams('/syllabus')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Syllabus</AppLink>
+                  <AppLink href={getLinkWithParams('/videos')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Videos</AppLink>
+                  <AppLink href={getLinkWithParams('/resources')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Resources</AppLink>
+                  <AppLink href={getLinkWithParams('/ask')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Ask AI</AppLink>
+                  <AppLink href={getLinkWithParams('/qa')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Doubt Board</AppLink>
+                  <AppLink href="/campus" className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Campus</AppLink>
                 </nav>
               </div>
               <div className="space-y-3.5">
                 <h4 className="text-[10px] font-bold uppercase tracking-widest text-foreground/50">
                   Tools
                 </h4>
-                <nav className="flex flex-col gap-2.5">
-                  <AppLink href={getLinkWithParams('/planner')} className="text-sm text-muted hover:text-foreground transition-colors">Study Planner</AppLink>
-                  <AppLink href={getLinkWithParams('/gpa')} className="text-sm text-muted hover:text-foreground transition-colors">GPA Calculator</AppLink>
-                  <AppLink href={getLinkWithParams('/timer')} className="text-sm text-muted hover:text-foreground transition-colors">Focus Timer</AppLink>
-                  <AppLink href={getLinkWithParams('/visualize')} className="text-sm text-muted hover:text-foreground transition-colors">Visualize</AppLink>
-                  <AppLink href={getLinkWithParams('/srs')} className="text-sm text-muted hover:text-foreground transition-colors">SRS Flashcards</AppLink>
-                  <AppLink href={getLinkWithParams('/clipboard')} className="text-sm text-muted hover:text-foreground transition-colors">Clipboard</AppLink>
-                  <AppLink href={getLinkWithParams('/notes')} className="text-sm text-muted hover:text-foreground transition-colors">Notes</AppLink>
+                <nav className="flex flex-col items-start gap-2.5">
+                  <AppLink href={getLinkWithParams('/planner')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Study Planner</AppLink>
+                  <AppLink href={getLinkWithParams('/gpa')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">GPA Calculator</AppLink>
+                  <AppLink href={getLinkWithParams('/timer')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Focus Timer</AppLink>
+                  <AppLink href={getLinkWithParams('/visualize')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Visualize</AppLink>
+                  <AppLink href={getLinkWithParams('/srs')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">SRS Flashcards</AppLink>
+                  <AppLink href={getLinkWithParams('/clipboard')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Clipboard</AppLink>
+                  <AppLink href={getLinkWithParams('/notes')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Notes</AppLink>
                 </nav>
               </div>
               <div className="space-y-3.5">
                 <h4 className="text-[10px] font-bold uppercase tracking-widest text-foreground/50">
                   Company
                 </h4>
-                <nav className="flex flex-col gap-2.5">
-                  <AppLink href={getLinkWithParams('/community')} className="text-sm text-muted hover:text-foreground transition-colors">Community</AppLink>
-                  <AppLink href={getLinkWithParams('/install')} className="text-sm text-muted hover:text-foreground transition-colors">Install App</AppLink>
-                  <AppLink href={getLinkWithParams('/support')} className="text-sm text-muted hover:text-foreground transition-colors">Support</AppLink>
-                  <AppLink href="/privacy" className="text-sm text-muted hover:text-foreground transition-colors">Privacy</AppLink>
-                  <AppLink href="/account/delete" className="text-sm text-muted hover:text-foreground transition-colors">Delete account</AppLink>
+                <nav className="flex flex-col items-start gap-2.5">
+                  <AppLink href={getLinkWithParams('/community')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Community</AppLink>
+                  <AppLink href={getLinkWithParams('/install')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Install App</AppLink>
+                  <AppLink href={getLinkWithParams('/support')} className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Support</AppLink>
+                  <AppLink href="/privacy" className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Privacy</AppLink>
+                  <AppLink href="/account/delete" className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Delete account</AppLink>
                   <a
                     href="https://chat.whatsapp.com/IptJTcvj4F848iY2riZ3YZ"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-muted hover:text-foreground transition-colors"
+                    className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1"
                   >
                     WhatsApp
                   </a>
-                  <a href="https://www.aryandani.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted hover:text-foreground transition-colors">Portfolio</a>
+                  <a href="https://www.aryandani.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted hover:text-foreground transition-colors rounded-md px-1 -mx-1">Portfolio</a>
                 </nav>
               </div>
             </div>
