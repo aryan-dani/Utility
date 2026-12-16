@@ -50,6 +50,7 @@ miscStateRoutes.get("/admin/status", async (c) => {
     lastSyncAt: map.last_sync_at ?? null,
     ragChunkCount: map.rag_chunk_count ?? null,
     lastBackupAt: map.last_backup_at ?? null,
+    lastRestoreAt: map.last_restore_at ?? null,
     lastStudyPackAt: map.last_study_pack_at ?? null,
     diskFreeRatio,
   });

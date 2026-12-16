@@ -109,8 +109,9 @@ export default function AdminClient({
       ragChunkCount?: string | null;
       diskFreeRatio?: number | null;
       lastBackupAt?: string | null;
+      lastRestoreAt?: string | null;
     };
-    const statusText = `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "-"} · backup ${data.lastBackupAt ?? "-"} · disk free ${data.diskFreeRatio ?? "-"}`;
+    const statusText = `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "-"} · backup ${data.lastBackupAt ?? "unverified"} · restore ${data.lastRestoreAt ?? "unverified"} · disk free ${data.diskFreeRatio ?? "-"}`;
     setHomeHealth(statusText);
   }, []);
 
@@ -128,10 +129,11 @@ export default function AdminClient({
         ragChunkCount?: string | null;
         diskFreeRatio?: number | null;
         lastBackupAt?: string | null;
+        lastRestoreAt?: string | null;
       };
       if (cancelled) return;
       setHomeHealth(
-        `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "-"} · backup ${data.lastBackupAt ?? "-"} · disk free ${data.diskFreeRatio ?? "-"}`,
+        `Last sync ${data.lastSyncAt ?? "never"} · chunks ${data.ragChunkCount ?? "-"} · backup ${data.lastBackupAt ?? "unverified"} · restore ${data.lastRestoreAt ?? "unverified"} · disk free ${data.diskFreeRatio ?? "-"}`,
       );
     });
     return () => {
