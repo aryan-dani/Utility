@@ -5,15 +5,18 @@ import { createGlassCursor } from "./glassCursor";
 
 export function GlassLighting() {
   const backdropRef = useRef<HTMLDivElement>(null);
-  const cursorLayerRef = useRef<HTMLDivElement>(null);
-  const cursorShapeRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     const element = backdropRef.current;
-    const layer = cursorLayerRef.current;
-    const shape = cursorShapeRef.current;
-    if (!element || !layer || !shape || !("registerProperty" in CSS)) return;
+    if (!element || !("registerProperty" in CSS)) return;
     const backdrop = element;
+    // Own the overlay here so it can move into native dialog and fullscreen layers.
+    const layer = document.createElement("div");
+    const shape = document.createElement("div");
+    layer.className = "glass-cursor";
+    layer.setAttribute("aria-hidden", "true");
+    shape.className = "glass-cursor-shape";
+    layer.append(shape);
+    document.body.append(layer);
 
     const hover = matchMedia("(any-hover: hover) and (any-pointer: fine)");
     const reduce = matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)");
@@ -28,6 +31,7 @@ export function GlassLighting() {
     let y = 0;
     let ambient = 0;
     let lastFrame = 0;
+    let pressed = false;
     const cursor = createGlassCursor(layer, shape, onScroll);
     const changes = new MutationObserver(onScroll);
 
@@ -51,6 +55,7 @@ export function GlassLighting() {
       const elapsed = Math.min(32, Math.max(1, timestamp - lastFrame));
       lastFrame = timestamp;
       const nextHit = active ? document.elementFromPoint(targetX, targetY) : null;
+      const cursorMoving = cursor.draw(nextHit, targetX, targetY, elapsed, pressed);
       if (nextHit !== hit) {
         hit = nextHit;
         surfaces = new Set();
@@ -76,7 +81,6 @@ export function GlassLighting() {
         panels.push({ surface, rect, strength });
         moving ||= strength !== target;
       }
-      const cursorMoving = cursor.draw(nextHit, targetX, targetY, elapsed);
       paint(backdrop, x, y, ambient);
       for (const { surface, rect, strength } of panels) {
         if (strength === 0 || !surface.isConnected) {
@@ -103,6 +107,7 @@ export function GlassLighting() {
       }
       targetX = event.clientX;
       targetY = event.clientY;
+      pressed = (event.buttons & 1) === 1;
       if (!active && ambient === 0) {
         x = targetX;
         y = targetY;
@@ -113,8 +118,12 @@ export function GlassLighting() {
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ["disabled", "aria-disabled", "inert", "open", "hidden"],
+          attributeFilter: ["disabled", "aria-disabled", "role", "href", "inert", "open", "hidden"],
         });
+      }
+      // Hide the system hand or grab cursor on entry, before the next paint.
+      if (event.type !== "pointermove" || event.target !== hit) {
+        cursor.draw(document.elementFromPoint(targetX, targetY), targetX, targetY, 16, pressed);
       }
       queue();
     }
@@ -133,10 +142,6 @@ export function GlassLighting() {
 
     function onScroll() {
       if (active) queue();
-    }
-
-    function onPointerDown(event: PointerEvent) {
-      if (event.pointerType !== "mouse") leave();
     }
 
     function onVisibilityChange() {
@@ -158,8 +163,10 @@ export function GlassLighting() {
     }
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerover", onPointerMove, { passive: true });
     window.addEventListener("pointerout", onPointerOut, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointerdown", onPointerMove, { passive: true });
+    window.addEventListener("pointerup", onPointerMove, { passive: true });
     window.addEventListener("pointercancel", leave);
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", onScroll);
@@ -171,8 +178,10 @@ export function GlassLighting() {
     reduce.addEventListener("change", reset);
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerover", onPointerMove);
       window.removeEventListener("pointerout", onPointerOut);
-      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerdown", onPointerMove);
+      window.removeEventListener("pointerup", onPointerMove);
       window.removeEventListener("pointercancel", leave);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onScroll);
@@ -183,15 +192,9 @@ export function GlassLighting() {
       hover.removeEventListener("change", reset);
       reduce.removeEventListener("change", reset);
       reset();
+      layer.remove();
     };
   }, []);
 
-  return (
-    <>
-      <div ref={backdropRef} className="glass-backdrop" aria-hidden="true" />
-      <div ref={cursorLayerRef} className="glass-cursor" aria-hidden="true">
-        <div ref={cursorShapeRef} className="glass-cursor-shape" />
-      </div>
-    </>
-  );
+  return <div ref={backdropRef} className="glass-backdrop" aria-hidden="true" />;
 }

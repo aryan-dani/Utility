@@ -1,6 +1,8 @@
-const TARGET = "[data-glass-cursor]";
-const NATIVE = "input, textarea, select, [contenteditable]:not([contenteditable=false]), iframe, video, canvas, .pdf-scroll, dialog[open], [data-glass-cursor-native]";
-const INTERACTIVE = "a[href], button, summary, [role=button], [role=link], [role=radio], [role=tab]";
+const BUTTON_INPUT = "input:is([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=file], [type=image])";
+const NATIVE = `input:not(${BUTTON_INPUT}), textarea, select, [contenteditable]:not([contenteditable=false]), iframe, video, audio, canvas, .pdf-scroll, [data-glass-cursor-native]`;
+const INTERACTIVE = `a[href], button, summary, ${BUTTON_INPUT}, [role=button], [role=link], [role=radio], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=switch], [role=checkbox], [data-glass-cursor], .cursor-pointer`;
+const DISABLED = ":disabled, [aria-disabled=true], [inert]";
+const DRAWN_CURSORS = new Set(["auto", "default", "pointer", "grab", "grabbing"]);
 const RIM_INSET = 3;
 
 type Frame = {
@@ -11,30 +13,26 @@ type Frame = {
   radii: number[];
 };
 
-export function glassCursorTarget(hit: Element): HTMLElement | null {
-  const target = hit.closest(TARGET);
-  if (!(target instanceof HTMLElement) || hit.closest(INTERACTIVE) !== target) return null;
-  if (target.closest(":disabled, [aria-disabled=true], [inert]")) return null;
-  return target;
-}
-
-export function usesNativeCursor(hit: Element) {
-  if (document.fullscreenElement || hit.closest(`${NATIVE}, :disabled, [aria-disabled=true], [inert]`)) return true;
-  const control = hit.closest(INTERACTIVE);
-  if (control && !control.matches(TARGET)) return true;
+function resolvePointer(hit: Element, previousCursor: string | undefined) {
+  if (hit.closest(`${NATIVE}, ${DISABLED}`)) return;
+  const label = hit.closest("label");
+  if (label?.control?.matches(DISABLED)) return;
+  const control = hit.closest(INTERACTIVE) ??
+    (label?.control?.matches(BUTTON_INPUT) ? label : null);
   const selection = window.getSelection();
-  if (selection && !selection.isCollapsed && selection.containsNode(hit, true)) return true;
-  // Our own cursor rule can be inherited while the pointer moves between children.
-  const { cursor, userSelect } = getComputedStyle(hit);
-  if (userSelect !== "none" && !control) {
+  if (selection && !selection.isCollapsed && selection.containsNode(hit, true)) return;
+  const style = getComputedStyle(hit);
+  // Keep the underlying affordance after our rule hides the system cursor.
+  const cursor = style.cursor === "none" && previousCursor ? previousCursor : style.cursor;
+  if (!DRAWN_CURSORS.has(cursor)) return;
+  if (style.userSelect !== "none" && !control && cursor !== "pointer" && cursor !== "grab" && cursor !== "grabbing") {
     const hasText = Array.from(hit.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
-    if (hasText || hit.closest("p,h1,h2,h3,h4,h5,h6,label,pre,code,dt,dd,td,th")) return true;
+    if (hasText || hit.closest("p,h1,h2,h3,h4,h5,h6,label,pre,code,dt,dd,td,th")) return;
   }
-  return cursor !== "auto" && cursor !== "default" && cursor !== "pointer" &&
-    !(cursor === "none" && hit.closest("[data-glass-pointer-hidden]"));
+  return { control: control ?? (cursor === "pointer" ? hit : null), cursor };
 }
 
-function targetFrame(target: HTMLElement, rect: DOMRect): Frame {
+function targetFrame(target: Element, rect: DOMRect): Frame {
   const style = getComputedStyle(target);
   const corners = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius];
   const radii = corners.flatMap((corner) => {
@@ -52,7 +50,7 @@ function targetFrame(target: HTMLElement, rect: DOMRect): Frame {
   };
 }
 
-function clippingInsets(target: HTMLElement) {
+function clippingInsets(target: Element) {
   const viewportWidth = document.documentElement.clientWidth;
   const viewportHeight = document.documentElement.clientHeight;
   let top = 0;
@@ -77,12 +75,13 @@ function clippingInsets(target: HTMLElement) {
 
 export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, invalidate: () => void) {
   let hiddenOn: Element | null = null;
-  let snappedTo: HTMLElement | null = null;
+  let hiddenCursor: string | undefined;
+  let snappedTo: Element | null = null;
   let frame: Frame | null = null;
   let rimOpacity = 0;
   const resize = new ResizeObserver(invalidate);
 
-  function setTarget(target: HTMLElement | null) {
+  function setTarget(target: Element | null) {
     if (target === snappedTo) return;
     snappedTo?.removeAttribute("data-glass-cursor-active");
     resize.disconnect();
@@ -96,28 +95,41 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
   function clear() {
     hiddenOn?.removeAttribute("data-glass-pointer-hidden");
     hiddenOn = null;
+    hiddenCursor = undefined;
     setTarget(null);
     delete layer.dataset.state;
     frame = null;
     rimOpacity = 0;
   }
 
-  function draw(hit: Element | null, x: number, y: number, elapsed: number) {
-    if (!hit || usesNativeCursor(hit)) {
+  function draw(hit: Element | null, x: number, y: number, elapsed: number, pressed: boolean) {
+    if (hiddenOn !== hit) {
+      hiddenOn?.removeAttribute("data-glass-pointer-hidden");
+      hiddenOn = null;
+      hiddenCursor = undefined;
+    }
+    const pointer = hit ? resolvePointer(hit, hiddenCursor) : undefined;
+    if (!hit || !pointer) {
       clear();
       return false;
     }
 
-    const target = glassCursorTarget(hit);
+    const fullscreen = document.fullscreenElement;
+    const host = hit.closest("dialog:modal") ??
+      (fullscreen && fullscreen !== document.documentElement ? fullscreen : document.body);
+    if (layer.parentElement !== host) host.append(layer);
+
+    const target = pointer.control;
     const rect = target?.getBoundingClientRect();
     const snapped = target && rect?.width && rect.height ? target : null;
     setTarget(snapped);
+    hiddenCursor = pointer.cursor;
     if (hiddenOn !== hit) {
-      hiddenOn?.removeAttribute("data-glass-pointer-hidden");
       hit.setAttribute("data-glass-pointer-hidden", "");
       hiddenOn = hit;
     }
-    const dot = { left: x - 3, top: y - 3, width: 6, height: 6, radii: Array<number>(8).fill(3) };
+    const radius = pressed ? 2 : 3;
+    const dot = { left: x - radius, top: y - radius, width: radius * 2, height: radius * 2, radii: Array<number>(8).fill(radius) };
     const destination = snapped && rect ? targetFrame(snapped, rect) : dot;
     const alpha = snapped ? 1 : 0;
     let moving = false;
@@ -138,6 +150,7 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
       : dot;
     rimOpacity = ease(rimOpacity, alpha, 0.01);
     layer.dataset.state = snapped ? "snapped" : "dot";
+    layer.toggleAttribute("data-pressed", pressed);
     layer.style.clipPath = snapped ? clippingInsets(snapped) : "";
     shape.style.transform = `translate3d(${frame.left}px, ${frame.top}px, 0)`;
     shape.style.width = `${frame.width}px`;

@@ -1248,16 +1248,20 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   box-shadow: 0 0 0 1px var(--cursor-glint), 0 0 9px rgb(var(--cursor-silver) / .62);
   opacity: calc(1 - var(--cursor-rim-opacity));
 }
+.glass-cursor[data-pressed] .glass-cursor-shape::after {
+  width: 4px;
+  height: 4px;
+}
 @media (any-hover: hover) and (any-pointer: fine) {
-  [data-glass-pointer-hidden]:hover { cursor: none !important; }
+  :root body [data-glass-pointer-hidden] { cursor: none !important; }
 }
 @media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active), print {
   .glass-cursor { display: none; }
-  [data-glass-pointer-hidden]:hover { cursor: revert !important; }
+  :root body [data-glass-pointer-hidden] { cursor: revert !important; }
 }
 
 [data-glass-cursor] { --glass-reactive: 1; }
-[data-glass-cursor-active] { --glass-cursor-boost: 1.22; }
+[data-glass-cursor-active] { --glass-reactive: 1; --glass-cursor-boost: 1.22; }
 :where([data-glass-cursor-active]) {
   background-image: radial-gradient(ellipse 9rem 5rem at var(--glass-x, 50%) var(--glass-y, 50%),
     rgb(var(--cursor-silver) / calc(var(--glass-intensity) * .16)), transparent 75%);

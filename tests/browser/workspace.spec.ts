@@ -110,6 +110,65 @@ test("the glass cursor follows real controls and yields to text entry", async ({
   await expect(trigger).not.toHaveAttribute("data-glass-cursor-active", "");
 });
 
+test("the glass cursor covers unmarked controls and hides the hand before paint", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.getByRole("complementary", { name: "Primary Navigation" })).toBeVisible();
+  await page.evaluate(() => {
+    const fixture = document.createElement("section");
+    fixture.dataset.testid = "cursor-fixture";
+    fixture.style.cssText = "position:fixed;top:20px;right:20px;z-index:100;display:grid;gap:8px;";
+    fixture.innerHTML = `
+      <div class="focus-mode-active"><button>Raw button</button></div>
+      <a href="/resources">Raw link</a>
+      <div class="cursor-pointer">Clickable row</div>
+      <label><input type="checkbox">Toggle option</label>
+      <div style="cursor:grab">Pan surface</div>
+      <button disabled>Disabled button</button>
+      <dialog aria-label="Native fixture"><button>Dialog action</button></dialog>
+    `;
+    document.body.append(fixture);
+    window.addEventListener("pointerover", (event) => {
+      if (event.target instanceof Element && fixture.contains(event.target)) {
+        fixture.dataset.entryCursor = getComputedStyle(event.target).cursor;
+      }
+    });
+  });
+
+  const cursor = page.locator(".glass-cursor");
+  const fixture = page.getByTestId("cursor-fixture");
+  const controls = [
+    fixture.getByRole("button", { name: "Raw button" }),
+    fixture.getByRole("link", { name: "Raw link" }),
+    fixture.getByText("Clickable row"),
+    fixture.getByText("Toggle option"),
+  ];
+  for (const control of controls) {
+    await control.hover();
+    await expect(fixture).toHaveAttribute("data-entry-cursor", "none");
+    await expect(control).toHaveAttribute("data-glass-cursor-active", "");
+    await expect(cursor).toHaveAttribute("data-state", "snapped");
+  }
+
+  const pan = fixture.getByText("Pan surface");
+  await pan.hover();
+  await expect(pan).toHaveCSS("cursor", "none");
+  await page.mouse.down();
+  await expect(cursor).toHaveAttribute("data-pressed", "");
+  await page.mouse.up();
+  await expect(cursor).not.toHaveAttribute("data-pressed", "");
+
+  await fixture.getByRole("button", { name: "Disabled button" }).hover();
+  await expect(cursor).toBeHidden();
+  const dialog = fixture.locator("dialog");
+  await dialog.evaluate((element: HTMLDialogElement) => element.showModal());
+  const action = dialog.getByRole("button", { name: "Dialog action" });
+  await action.hover();
+  await expect(action).toHaveCSS("cursor", "none");
+  await expect(dialog.locator(".glass-cursor")).toHaveAttribute("data-state", "snapped");
+});
+
 test("the installed phone shell reserves dock space and separates Workspace from More", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
