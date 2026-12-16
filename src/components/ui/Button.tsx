@@ -40,6 +40,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
+      data-glass-cursor=""
       type={type}
       className={cn(
         "inline-flex items-center justify-center rounded-lg font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100",

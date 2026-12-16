@@ -64,6 +64,52 @@ test("search keeps keyboard focus and returns to its trigger", async ({ page }) 
   await expect(trigger).toBeFocused();
 });
 
+test("the glass cursor follows real controls and yields to text entry", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.getByRole("complementary", { name: "Primary Navigation" })).toBeVisible();
+  const cursor = page.locator(".glass-cursor");
+  const shape = cursor.locator(".glass-cursor-shape");
+  const trigger = page.getByRole("button", { name: "Search files, subjects and tools" });
+  const cover = page.locator(".reading-cover");
+
+  await page.mouse.move(1420, 30);
+  await expect(cursor).toHaveAttribute("data-state", "dot");
+  await expect(shape).toHaveCSS("width", "6px");
+  const collapse = page.getByRole("button", { name: "Collapse sidebar" });
+  await collapse.hover();
+  await expect(collapse).toHaveAttribute("data-glass-cursor-active", "");
+  await expect(cursor).not.toHaveCSS("clip-path", "none");
+  await trigger.hover();
+  await expect(trigger).toHaveAttribute("data-glass-cursor-active", "");
+  await expect(cursor).toHaveAttribute("data-state", "snapped");
+  const snappedWidth = (await trigger.boundingBox())!.width + 6;
+  await expect.poll(() => shape.evaluate((element) => element.getBoundingClientRect().width)).toBeCloseTo(snappedWidth, 1);
+
+  await cover.locator("strong").hover();
+  await expect(cover).toHaveAttribute("data-glass-cursor-active", "");
+  await expect(trigger).not.toHaveAttribute("data-glass-cursor-active", "");
+  await page.mouse.wheel(0, 500);
+  await expect(cover).not.toHaveAttribute("data-glass-cursor-active", "");
+
+  await trigger.focus();
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  const field = dialog.getByRole("textbox");
+  await field.hover();
+  await expect(cursor).toBeHidden();
+  await expect(field).not.toHaveCSS("cursor", "none");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+
+  await trigger.hover();
+  await expect(cursor).toHaveAttribute("data-state", "snapped");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(cursor).toBeHidden();
+  await expect(trigger).not.toHaveAttribute("data-glass-cursor-active", "");
+});
+
 test("the installed phone shell reserves dock space and separates Workspace from More", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));

@@ -201,12 +201,12 @@ function HomeWorkspace({ session }: { session: ReturnType<typeof useNavUserSessi
           <p className="semester-label">{branch} <span> / </span> Semester {semester} <span> / </span> {academicYear}</p>
           <h1 className="font-display">Your study desk<span>.</span></h1>
         </div>
-        <button type="button" className="desk-search" onClick={() => openSearch(true)}>
+        <button type="button" className="desk-search" data-glass-cursor="" onClick={() => openSearch(true)}>
           <Search size={19} /> Search files, subjects and tools
         </button>
       </header>
       <div className="desk-grid">
-        <AppLink href={recentHref || `/resources?${qs}`} className="reading-cover">
+        <AppLink href={recentHref || `/resources?${qs}`} className="reading-cover" data-glass-cursor="">
           <span className="reading-label"><BookOpen size={17} /> {recentHref ? "Continue reading" : "Resource Vault"}</span>
           <strong className="font-display">{snap.recentTitle || "Your course library"}</strong>
           <span className="reading-action">{recentHref ? `${snap.recentSubject || "Resume file"} · Page ${snap.recentPage || 1}` : "Browse course material"} <ArrowRight size={18} /></span>

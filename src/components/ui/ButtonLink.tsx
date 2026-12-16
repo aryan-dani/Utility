@@ -37,6 +37,7 @@ export function ButtonLink({
 }: ButtonLinkProps) {
   return (
     <Link
+      data-glass-cursor=""
       className={cn(
         "inline-flex items-center justify-center rounded-lg font-medium transition-colors",
         variantClasses[variant],

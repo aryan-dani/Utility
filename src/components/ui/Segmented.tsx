@@ -80,6 +80,7 @@ export function Segmented<T extends string | number>({
         const active = opt.value === value;
         return (
           <button
+            data-glass-cursor=""
             ref={(el) => {
               buttonRefs.current[index] = el;
             }}

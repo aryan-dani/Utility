@@ -41,6 +41,7 @@ export function IconButton({
 }: IconButtonProps) {
   return (
     <button
+      data-glass-cursor=""
       type={type}
       title={title ?? label}
       aria-label={label}

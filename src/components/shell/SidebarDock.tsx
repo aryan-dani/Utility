@@ -307,6 +307,7 @@ export function SidebarDock({
             onFocus={onFocus}
             onBlur={onBlur}
             aria-label={link.label}
+            data-glass-cursor=""
             className={`relative z-10 flex items-center my-0.5 rounded-xl group transition-colors ${
               isCollapsed
                 ? "w-10 h-10 mx-auto justify-center px-0"
@@ -389,6 +390,7 @@ export function SidebarDock({
                 onFocus={onFocus}
                 onBlur={onBlur}
                 aria-label="Expand sidebar"
+                data-glass-cursor=""
                 title="Expand sidebar"
                 className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center shadow-md transition-[opacity,transform] active:scale-[0.97] group relative cursor-pointer"
               >
@@ -422,6 +424,7 @@ export function SidebarDock({
               type="button"
               onClick={handleCollapseToggle}
               aria-label="Collapse sidebar"
+              data-glass-cursor=""
               title="Collapse sidebar"
               className="w-8 h-8 rounded-xl hover:bg-surface active:bg-surface-hover border border-transparent hover:border-border/70 text-muted hover:text-foreground transition-[background-color,border-color,color,transform] shrink-0 hidden lg:inline-flex items-center justify-center cursor-pointer active:scale-[0.97]"
             >
@@ -462,6 +465,7 @@ export function SidebarDock({
                     aria-hidden={!showSelectors}
                     aria-expanded={scopeOpen}
                     aria-label={`Workspace ${branch} Semester ${semester}`}
+                    data-glass-cursor=""
                     className={`relative flex items-center rounded-xl active:scale-[0.97] transition-[background-color,border-color,color,transform] ${
                       isCollapsed
                         ? `w-10 h-10 justify-center flex-col gap-0.5 shadow-md ${
@@ -535,6 +539,7 @@ export function SidebarDock({
               onFocus={onFocus}
               onBlur={onBlur}
               aria-label="Search resources"
+              data-glass-cursor=""
               className={`flex items-center rounded-xl active:scale-[0.97] transition-[background-color,border-color,color,transform] ${
                 isCollapsed
                   ? "w-10 h-10 justify-center text-muted hover:text-foreground hover:bg-foreground/[0.06] dark:hover:bg-white/[0.08]"
@@ -633,6 +638,7 @@ export function SidebarDock({
                   onFocus={onFocus}
                   onBlur={onBlur}
                   aria-label="Admin Dashboard"
+                  data-glass-cursor=""
                   className={`relative z-10 flex items-center my-0.5 rounded-xl group transition-colors ${
                     isCollapsed
                       ? "w-10 h-10 mx-auto justify-center px-0"

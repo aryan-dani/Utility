@@ -24,6 +24,7 @@ export const CommandPaletteRow = memo(function CommandPaletteRow({
 
   return (
     <button
+      data-glass-cursor=""
       type="button"
       tabIndex={-1}
       data-index={globalIdx}
