@@ -141,6 +141,7 @@ const ResourceFileRow = memo(function ResourceFileRow({
   return (
     <div
       ref={rowRef}
+      data-glass-cursor-no-snap=""
       className={`group flex items-center gap-3 py-2.5 pr-3 border-b border-border/50 last:border-b-0 hover:bg-surface/60 transition-colors cursor-pointer content-visibility-auto ${
         highlight ? "bg-surface/80" : "bg-transparent"
       }`}

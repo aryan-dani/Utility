@@ -75,7 +75,7 @@ export const PdfToolbar = memo(function PdfToolbar({
           ? "Check your connection, then try again"
           : "Keeps it in this browser";
   return (
-    <Toolbar className="pdf-toolbar shrink-0 bg-background" aria-label={title}>
+    <Toolbar className="pdf-toolbar shrink-0" aria-label={title}>
       <ToolbarGroup className="pdf-pages">
         <IconButton
           size="sm"
@@ -93,10 +93,10 @@ export const PdfToolbar = memo(function PdfToolbar({
           onKeyDown={(e) => {
             if (e.key === "Enter") onJumpSubmit();
           }}
-          className="w-10 min-h-11 sm:min-h-8 bg-transparent text-center text-xs font-semibold text-foreground outline-none tabular-nums"
+          className="w-9 min-h-11 sm:min-h-8 rounded-md bg-transparent text-center text-xs font-semibold text-foreground outline-none transition-colors hover:bg-foreground/[0.05] focus:bg-foreground/[0.08] tabular-nums"
           aria-label="Page number"
         />
-        <span className="text-muted tabular-nums pr-1 text-xs">
+        <span className="text-muted tabular-nums pr-1.5 text-xs font-medium">
           / {pageCount || "-"}
         </span>
         <IconButton
@@ -115,16 +115,18 @@ export const PdfToolbar = memo(function PdfToolbar({
         onClick={onOpenFind}
         aria-label="Find in document"
         className={cn(
-          "pdf-find inline-flex min-h-11 sm:min-h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold",
-          !findDisabled ? "text-muted hover:text-foreground" : "text-muted/50 cursor-not-allowed",
+          "pdf-find shadow-none inline-flex min-h-11 sm:min-h-9 items-center justify-center gap-1.5 rounded-xl border border-foreground/[0.08] bg-foreground/[0.04] px-3 text-xs font-medium transition-colors",
+          !findDisabled
+            ? "text-muted hover:text-foreground hover:bg-foreground/[0.08]"
+            : "text-muted/50 cursor-not-allowed opacity-50",
         )}
       >
-        <Search className="h-3.5 w-3.5" />
-        Find
+        <Search className="h-3.5 w-3.5 shrink-0" />
+        <span>Find</span>
         {indexFailed ? (
           <span className="text-2xs text-muted/70 ml-0.5">Failed</span>
         ) : textReady || findDisabled ? (
-          <Kbd className="hidden sm:inline-flex ml-0.5">Ctrl F</Kbd>
+          <Kbd className="hidden sm:inline-flex ml-0.5 border-foreground/10 bg-foreground/[0.05] text-[10px]">Ctrl F</Kbd>
         ) : (
           <span className="text-2xs text-muted/70 ml-0.5">Indexing…</span>
         )}
@@ -138,7 +140,7 @@ export const PdfToolbar = memo(function PdfToolbar({
         >
           <ZoomOut className="h-3.5 w-3.5" />
         </IconButton>
-        <span className="w-10 text-center text-xs font-semibold tabular-nums">
+        <span className="w-11 text-center text-xs font-semibold tabular-nums">
           {Math.round(scale * 100)}%
         </span>
         <IconButton
@@ -148,32 +150,37 @@ export const PdfToolbar = memo(function PdfToolbar({
         >
           <ZoomIn className="h-3.5 w-3.5" />
         </IconButton>
+        <span className="hidden sm:block h-4 w-px bg-foreground/10 mx-0.5" aria-hidden />
         <button
           type="button"
           onClick={() => onFitChange(fit === "width" ? "page" : "width")}
-          className="min-h-11 min-w-11 sm:min-h-8 px-1.5 sm:px-2.5 rounded-md text-xs font-semibold text-muted hover:text-foreground"
+          className="min-h-11 min-w-11 sm:min-h-8 px-2 sm:px-2.5 rounded-lg text-xs font-medium text-muted hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
         >
           {fit === "width" ? "Fit page" : "Fit width"}
         </button>
       </ToolbarGroup>
 
-      <div className="pdf-file-actions flex w-full flex-wrap items-stretch gap-1 sm:ml-auto sm:w-auto sm:gap-2">
+      <div className="pdf-file-actions flex w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto">
         {onSaveOffline ? (
-          <div className="flex min-w-0 items-stretch gap-1 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
               onClick={onSaveOffline}
               disabled={offlineStatus === "saved"}
               aria-label={saveLabel}
-              title={saveLabel}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-border bg-background sm:px-3 text-left text-foreground disabled:opacity-80"
+              title={`${saveLabel} (${saveHint})`}
+              className={cn(
+                "shadow-none inline-flex min-h-11 min-w-11 sm:min-h-9 items-center justify-center gap-1.5 rounded-xl border px-2.5 sm:px-3 text-xs font-medium transition-colors",
+                offlineStatus === "saved"
+                  ? "border-foreground/20 bg-foreground/[0.09] text-foreground"
+                  : "border-foreground/[0.08] bg-foreground/[0.04] hover:bg-foreground/[0.08] text-muted hover:text-foreground",
+              )}
             >
               {offlineStatus === "saved"
-                ? <BookmarkCheck className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-                : <Bookmark className="h-4 w-4 shrink-0 text-muted" aria-hidden />}
-              <span className="hidden min-w-0 sm:block">
-                <span className="block text-xs font-semibold leading-tight">{saveLabel}</span>
-                <span className="block text-2xs text-muted leading-tight">{saveHint}</span>
+                ? <BookmarkCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                : <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              <span className="hidden sm:inline whitespace-nowrap">
+                {offlineStatus === "saved" ? "Saved offline" : saveLabel}
               </span>
             </button>
             {offlineStatus === "saved" && onRemoveOffline ? (
@@ -182,9 +189,9 @@ export const PdfToolbar = memo(function PdfToolbar({
                 onClick={onRemoveOffline}
                 aria-label="Remove offline copy"
                 title="Remove offline copy"
-                className="pdf-remove-copy inline-flex min-h-11 min-w-11 justify-center items-center px-2 text-xs text-muted underline underline-offset-2"
+                className="pdf-remove-copy shadow-none inline-flex min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 justify-center items-center rounded-xl border border-foreground/[0.08] bg-foreground/[0.04] hover:bg-destructive/10 hover:text-destructive hover:border-destructive/25 px-2 text-xs font-medium text-muted transition-colors"
               >
-                <Trash2 className="h-4 w-4 sm:hidden" aria-hidden />
+                <Trash2 className="h-3.5 w-3.5 sm:hidden" aria-hidden />
                 <span className="hidden sm:inline">Remove</span>
               </button>
             ) : null}
@@ -195,14 +202,11 @@ export const PdfToolbar = memo(function PdfToolbar({
             href={downloadHref}
             download
             aria-label="Download"
-            title="Download"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-border bg-background sm:px-3 text-foreground"
+            title="Download (Saves a copy on this computer)"
+            className="inline-flex min-h-11 min-w-11 sm:min-h-9 items-center justify-center gap-1.5 rounded-xl border border-foreground/[0.08] bg-foreground/[0.04] hover:bg-foreground/[0.08] sm:px-3 text-xs font-medium text-muted hover:text-foreground transition-colors"
           >
-            <Download className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-            <span className="hidden min-w-0 sm:block">
-              <span className="block text-xs font-semibold leading-tight">Download</span>
-              <span className="block text-2xs text-muted leading-tight">Saves a copy on this computer</span>
-            </span>
+            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="hidden sm:inline whitespace-nowrap">Download</span>
           </a>
         ) : null}
       </div>

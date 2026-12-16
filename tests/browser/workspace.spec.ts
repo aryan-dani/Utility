@@ -64,7 +64,7 @@ test("search keeps keyboard focus and returns to its trigger", async ({ page }) 
   await expect(trigger).toBeFocused();
 });
 
-test("the glass cursor follows real controls and yields to text entry", async ({ page }) => {
+test("the glass cursor follows real controls and draws custom text beam over inputs", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
@@ -98,8 +98,9 @@ test("the glass cursor follows real controls and yields to text entry", async ({
   const dialog = page.getByRole("dialog", { name: "Command palette" });
   const field = dialog.getByRole("textbox");
   await field.hover();
-  await expect(cursor).toBeHidden();
-  await expect(field).not.toHaveCSS("cursor", "none");
+  await expect(cursor).toBeVisible();
+  await expect(cursor).toHaveAttribute("data-state", "text");
+  await expect(field).toHaveCSS("cursor", "none");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
 
@@ -110,7 +111,7 @@ test("the glass cursor follows real controls and yields to text entry", async ({
   await expect(trigger).not.toHaveAttribute("data-glass-cursor-active", "");
 });
 
-test("the glass cursor covers unmarked controls and hides the hand before paint", async ({ page }) => {
+test("the glass cursor covers unmarked controls and hides native cursors everywhere", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
@@ -118,13 +119,14 @@ test("the glass cursor covers unmarked controls and hides the hand before paint"
   await page.evaluate(() => {
     const fixture = document.createElement("section");
     fixture.dataset.testid = "cursor-fixture";
-    fixture.style.cssText = "position:fixed;top:20px;right:20px;z-index:100;display:grid;gap:8px;";
+    fixture.style.cssText = "position:fixed;top:20px;right:20px;z-index:100;display:grid;gap:8px;padding:12px;";
     fixture.innerHTML = `
       <div class="focus-mode-active"><button>Raw button</button></div>
       <a href="/resources">Raw link</a>
       <div class="cursor-pointer">Clickable row</div>
       <label><input type="checkbox">Toggle option</label>
       <div style="cursor:grab">Pan surface</div>
+      <p>Selectable paragraph copy</p>
       <button disabled>Disabled button</button>
       <dialog aria-label="Native fixture"><button>Dialog action</button></dialog>
     `;
@@ -154,13 +156,26 @@ test("the glass cursor covers unmarked controls and hides the hand before paint"
   const pan = fixture.getByText("Pan surface");
   await pan.hover();
   await expect(pan).toHaveCSS("cursor", "none");
+  await expect(cursor).toHaveAttribute("data-state", "pointer");
   await page.mouse.down();
   await expect(cursor).toHaveAttribute("data-pressed", "");
   await page.mouse.up();
   await expect(cursor).not.toHaveAttribute("data-pressed", "");
 
-  await fixture.getByRole("button", { name: "Disabled button" }).hover();
-  await expect(cursor).toBeHidden();
+  const prose = fixture.getByText("Selectable paragraph copy");
+  await prose.hover();
+  await expect(prose).toHaveCSS("cursor", "none");
+  await expect(cursor).toHaveAttribute("data-state", "text");
+
+  const disabledButton = fixture.getByRole("button", { name: "Disabled button" });
+  await disabledButton.hover();
+  await expect(disabledButton).toHaveCSS("cursor", "none");
+  await expect(cursor).toBeVisible();
+  await expect(cursor).toHaveAttribute("data-state", "pointer");
+  await expect(cursor).toHaveAttribute("data-disabled", "");
+  await page.keyboard.press("Escape");
+  await expect(cursor).toBeVisible();
+
   const dialog = fixture.locator("dialog");
   await dialog.evaluate((element: HTMLDialogElement) => element.showModal());
   const action = dialog.getByRole("button", { name: "Dialog action" });
@@ -331,4 +346,79 @@ test("reader reuses verified bytes and switches files without losing the subject
   await expect(canvas).toHaveCount(0);
   await expect(open).toBeVisible();
   await expect(page).not.toHaveURL(/view=/);
+});
+
+test("custom glass cursor covers every route, rendered PDF text layer, and unclipped header pill", async ({ page, context, browserName }, info) => {
+  test.skip(browserName !== "chromium", "Fixture generation uses Chromium PDF printing");
+  await signInFixture(page, false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  await page.setContent("<h1>Study Guide Title</h1><p style='margin-top:40px'>Selectable syllabus paragraph</p>");
+  const pdf = await page.pdf();
+  const native = { kind: "pdf", ext: "pdf", bytes: pdf.length, hash: "b".repeat(32) };
+  const file = { ...example, native };
+  await context.route("**/api/resources/list?*", (route) => route.fulfill({ json: { resources: [file] } }));
+  await context.route("**/r/*/*.pdf", (route) => route.fulfill({
+    status: 206, body: pdf, contentType: "application/pdf",
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-expose-headers": "Content-Range",
+      "content-range": `bytes 0-${pdf.length - 1}/${pdf.length}`,
+    },
+  }));
+
+  const routes = [
+    "/", "/resources?" + scope, "/syllabus", "/ask", "/planner",
+    "/srs", "/clipboard", "/qa", "/videos", "/timer",
+    "/gpa", "/mit-wpu", "/visualize", "/visualize/bfs", "/campus", "/profile",
+  ];
+  for (const path of routes) {
+    await page.goto(path);
+    await expect(page.locator("#main-content")).toBeVisible();
+    const leaked = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("*:not(iframe)")).filter(
+        (el) => getComputedStyle(el).cursor !== "none",
+      ).length,
+    );
+    expect(leaked, `native cursor leaked on ${path}`).toBe(0);
+  }
+
+  // Verify unclipped Utility OS pill in SidebarDock
+  await page.goto("/");
+  const osBadge = page.locator("aside.shell-island").getByText("OS", { exact: true });
+  await expect(osBadge).toBeVisible();
+  const badgeRect = await osBadge.boundingBox();
+  const parentOverflowClip = await osBadge.evaluate((el) => {
+    const p = el.parentElement!;
+    return el.getBoundingClientRect().top < p.getBoundingClientRect().top ||
+      el.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom;
+  });
+  expect(badgeRect!.height).toBeGreaterThanOrEqual(18);
+  expect(parentOverflowClip).toBe(false);
+
+  // Verify Vault row pointer mode and rendered PDF text-layer I-beam + unified PdfToolbar
+  await page.goto(`/resources?${scope}`);
+  const cursor = page.locator(".glass-cursor");
+  const openBtn = page.getByRole("button", { name: "Open AISA Unit 1" });
+  await expect(openBtn).toBeVisible();
+  await openBtn.hover();
+  await expect(cursor).toHaveAttribute("data-state", "pointer");
+
+  await openBtn.click();
+  const toolbar = page.locator(".pdf-toolbar");
+  await expect(toolbar).toBeVisible();
+  const textSpan = page.locator(".pdf-text-layer span").first();
+  await expect(textSpan).toBeVisible();
+  await textSpan.hover();
+  await expect(cursor).toHaveAttribute("data-state", "text");
+  await expect(textSpan).toHaveCSS("cursor", "none");
+
+  const pageInput = toolbar.getByRole("textbox", { name: "Page number" });
+  await pageInput.hover();
+  await expect(cursor).toHaveAttribute("data-state", "text");
+  const zoomIn = toolbar.getByRole("button", { name: "Zoom in" });
+  await zoomIn.hover();
+  await expect(cursor).toHaveAttribute("data-state", "snapped");
+  await page.screenshot({ path: info.outputPath("desktop-pdf-toolbar.png") });
 });

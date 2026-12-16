@@ -374,8 +374,8 @@ export function SidebarDock({
   return (
     <div className="flex flex-col h-full select-none overflow-hidden rounded-shell">
       <div
-        className={`h-14 flex items-center border-b border-border/50 shrink-0 relative overflow-hidden ${
-          isCollapsed ? "justify-center px-0" : "justify-between px-3.5"
+        className={`h-[3.75rem] flex items-center border-b border-border/50 shrink-0 relative ${
+          isCollapsed ? "justify-center px-0" : "justify-between px-3"
         }`}
       >
         {isCollapsed ? (
@@ -392,10 +392,10 @@ export function SidebarDock({
                 aria-label="Expand sidebar"
                 data-glass-cursor=""
                 title="Expand sidebar"
-                className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center shadow-md transition-[opacity,transform] active:scale-[0.97] group relative cursor-pointer"
+                className="w-9 h-9 rounded-[14px] bg-foreground text-background flex items-center justify-center shadow-md transition-[opacity,transform] active:scale-[0.97] group relative cursor-pointer"
               >
-                <Layers className="w-5 h-5 transition-opacity duration-200 group-hover:opacity-0" />
-                <ChevronRight className="w-5 h-5 absolute opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+                <Layers className="w-[1.125rem] h-[1.125rem] transition-opacity duration-200 group-hover:opacity-0" />
+                <ChevronRight className="w-[1.125rem] h-[1.125rem] absolute opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
               </button>
             )}
           </DockTooltip>
@@ -405,17 +405,17 @@ export function SidebarDock({
               href="/"
               onClick={() => setSearchQuery("")}
               aria-label="Utility OS Home"
-              className="inline-flex w-fit items-center group min-w-0 rounded-xl pr-2.5"
+              className="inline-flex w-fit items-center gap-2.5 group min-w-0 rounded-[14px] pr-2 py-0.5"
             >
-              <div className="w-10 h-10 rounded-xl bg-foreground text-background flex items-center justify-center shadow-md shrink-0">
-                <Layers className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-[14px] bg-foreground text-background flex items-center justify-center shadow-md shrink-0">
+                <Layers className="w-[1.125rem] h-[1.125rem]" />
               </div>
-              <div className="flex items-center ml-2.5 overflow-hidden min-w-0">
-                <span className="font-display text-[1.15rem] leading-none font-bold tracking-tight text-foreground truncate">
+              <div className="flex items-center gap-1.5 min-w-0 py-0.5">
+                <span className="font-display text-[1.125rem] leading-tight font-bold tracking-tight text-foreground truncate">
                   Utility
-                  <span className="ml-1.5 text-[0.65rem] font-mono font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-md bg-surface border border-border/70 text-muted">
-                    OS
-                  </span>
+                </span>
+                <span className="inline-flex items-center text-[0.625rem] leading-none font-mono font-bold uppercase tracking-widest px-1.5 py-1 rounded-md bg-surface/90 border border-border/80 text-muted shrink-0">
+                  OS
                 </span>
               </div>
             </AppLink>

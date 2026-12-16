@@ -32,8 +32,13 @@ export function GlassLighting() {
     let ambient = 0;
     let lastFrame = 0;
     let pressed = false;
-    const cursor = createGlassCursor(layer, shape, onScroll);
-    const changes = new MutationObserver(onScroll);
+    const cursor = createGlassCursor(layer, shape, invalidate);
+
+    function syncCursorMode(forceOff = false) {
+      const enabled = !forceOff && hover.matches && !reduce.matches;
+      document.documentElement.toggleAttribute("data-glass-cursor-off", !enabled);
+    }
+    syncCursorMode();
 
     const ease = (value: number, target: number) =>
       Math.abs(target - value) < 0.02 ? target : value + (target - value) * 0.24;
@@ -52,7 +57,7 @@ export function GlassLighting() {
 
     function draw(timestamp: number) {
       frame = 0;
-      const elapsed = Math.min(32, Math.max(1, timestamp - lastFrame));
+      const elapsed = lastFrame ? Math.min(32, Math.max(1, timestamp - lastFrame)) : 16;
       lastFrame = timestamp;
       const nextHit = active ? document.elementFromPoint(targetX, targetY) : null;
       const cursorMoving = cursor.draw(nextHit, targetX, targetY, elapsed, pressed);
@@ -92,7 +97,11 @@ export function GlassLighting() {
         }
       }
 
-      if (moving || cursorMoving) queue();
+      if (moving || cursorMoving) {
+        queue();
+      } else {
+        lastFrame = 0;
+      }
     }
 
     function queue() {
@@ -102,9 +111,11 @@ export function GlassLighting() {
     function onPointerMove(event: PointerEvent) {
       if (!hover.matches || reduce.matches) return;
       if (event.pointerType !== "mouse") {
+        syncCursorMode(true);
         leave();
         return;
       }
+      syncCursorMode(false);
       targetX = event.clientX;
       targetY = event.clientY;
       pressed = (event.buttons & 1) === 1;
@@ -112,26 +123,14 @@ export function GlassLighting() {
         x = targetX;
         y = targetY;
       }
-      if (!active) {
-        active = true;
-        changes.observe(document.body, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-          attributeFilter: ["disabled", "aria-disabled", "role", "href", "inert", "open", "hidden"],
-        });
-      }
-      // Hide the system hand or grab cursor on entry, before the next paint.
-      if (event.type !== "pointermove" || event.target !== hit) {
-        cursor.draw(document.elementFromPoint(targetX, targetY), targetX, targetY, 16, pressed);
-      }
+      if (!active) active = true;
       queue();
     }
 
     function leave() {
       if (!active) return;
       active = false;
-      changes.disconnect();
+      lastFrame = 0;
       cursor.clear();
       queue();
     }
@@ -140,7 +139,8 @@ export function GlassLighting() {
       if (!event.relatedTarget && event.pointerType === "mouse") leave();
     }
 
-    function onScroll() {
+    function invalidate() {
+      cursor.markDirty();
       if (active) queue();
     }
 
@@ -151,10 +151,11 @@ export function GlassLighting() {
     function reset() {
       cancelAnimationFrame(frame);
       frame = 0;
+      lastFrame = 0;
       active = false;
       ambient = 0;
       hit = null;
-      changes.disconnect();
+      syncCursorMode();
       cursor.clear();
       surfaces.clear();
       for (const surface of reflections.keys()) clear(surface);
@@ -168,11 +169,10 @@ export function GlassLighting() {
     window.addEventListener("pointerdown", onPointerMove, { passive: true });
     window.addEventListener("pointerup", onPointerMove, { passive: true });
     window.addEventListener("pointercancel", leave);
-    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    window.addEventListener("resize", onScroll);
+    window.addEventListener("scroll", invalidate, { capture: true, passive: true });
+    window.addEventListener("resize", invalidate);
     window.addEventListener("blur", leave);
-    window.addEventListener("keydown", leave);
-    document.addEventListener("fullscreenchange", onScroll);
+    document.addEventListener("fullscreenchange", invalidate);
     document.addEventListener("visibilitychange", onVisibilityChange);
     hover.addEventListener("change", reset);
     reduce.addEventListener("change", reset);
@@ -183,15 +183,15 @@ export function GlassLighting() {
       window.removeEventListener("pointerdown", onPointerMove);
       window.removeEventListener("pointerup", onPointerMove);
       window.removeEventListener("pointercancel", leave);
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", invalidate, true);
+      window.removeEventListener("resize", invalidate);
       window.removeEventListener("blur", leave);
-      window.removeEventListener("keydown", leave);
-      document.removeEventListener("fullscreenchange", onScroll);
+      document.removeEventListener("fullscreenchange", invalidate);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       hover.removeEventListener("change", reset);
       reduce.removeEventListener("change", reset);
       reset();
+      document.documentElement.removeAttribute("data-glass-cursor-off");
       layer.remove();
     };
   }, []);

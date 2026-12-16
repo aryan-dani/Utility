@@ -143,6 +143,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
     >
       <div
         onClick={() => onToggleExpand(subject.id)}
+        data-glass-cursor-no-snap=""
         className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5 cursor-pointer transition-colors"
       >
         <div className="flex items-center gap-4 min-w-0">
