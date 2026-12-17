@@ -228,20 +228,18 @@ aside.shell-island {
   .subject-units > div { padding: 1rem; }
 }
 
-@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  :is(.desk-grid > section,.admin-metric,.segmented,.timer-panel + .motion-entrance > .glass-panel,
-      .vault-library aside.glass-panel,.desk-tools) {
-    backdrop-filter: blur(18px) saturate(120%);
-  }
-  .phone-command-layer .os-window {
-    --glass-surface-fill: rgb(var(--card) / .74);
-    border-radius: 1.65rem;
-    backdrop-filter: blur(32px) saturate(135%);
-  }
-  .phone-command-layer [data-selected=true] { box-shadow: var(--control-edge); }
+:is(.desk-grid > section,.admin-metric,.segmented,.timer-panel + .motion-entrance > .glass-panel,
+    .vault-library aside.glass-panel,.desk-tools) {
+  backdrop-filter: var(--glass-panel-filter);
 }
+.phone-command-layer .os-window {
+  --glass-surface-fill: rgb(var(--card) / .74);
+  border-radius: 1.65rem;
+  backdrop-filter: var(--glass-dialog-filter);
+}
+.phone-command-layer [data-selected=true] { box-shadow: var(--control-edge); }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  aside.shell-island, .viewer-fullscreen-content.os-window, .viewer-fullscreen-content .viewer-fullscreen-chrome,
+  aside.shell-island, .phone-command-layer .os-window, .viewer-fullscreen-content.os-window, .viewer-fullscreen-content .viewer-fullscreen-chrome,
   .viewer-fullscreen-content .pdf-toolbar, .vault-library .vault-filters {
     --glass-surface-fill: rgb(var(--card));
   }

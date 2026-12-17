@@ -64,7 +64,10 @@ export function TabBar({
               ) : (
                 <button
                   type="button"
-                  onClick={item.onClick}
+                  onClick={(event) => {
+                    if (item.expanded !== undefined) event.currentTarget.focus({ preventScroll: true });
+                    item.onClick?.();
+                  }}
                   aria-expanded={item.expanded}
                   aria-haspopup={item.expanded === undefined ? undefined : "dialog"}
                   className={cn(classNameInner, "w-full")}

@@ -1188,6 +1188,11 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   --glass-light: linear-gradient(135deg, #fff9 0%, #ffffff1a 41%, transparent 58%, #352d190a 100%);
   --glass-shadow: 0 16px 40px -22px #221b134a, 0 3px 10px -6px #221b1329;
   --glass-fill: rgb(var(--card) / .69);
+  /* Some WebKit versions support blur but don't expose the transparency query. */
+  --glass-chrome-filter: blur(25px) saturate(128%);
+  --glass-panel-filter: blur(18px) saturate(120%);
+  --glass-dialog-filter: blur(32px) saturate(135%);
+  --glass-sheet-filter: blur(16px);
   --glass-edge: .135;
   --glass-beam: 255 255 255;
   --glass-beam-strength: .46;
@@ -1429,13 +1434,9 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 :is(.glass-popover,.os-window,[role=dialog].bg-card,dialog,.rounded-t-2xl.bg-card) {
   --glass-surface-fill: rgb(var(--card)/.84);
 }
-@supports (backdrop-filter: blur(1px)) {
-  @media (prefers-reduced-transparency: no-preference) {
-    :is(.os-toolbar,.os-window,dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu],[role=listbox],.mobile-glass-header,
-        aside.shell-island,.glass-popover,[data-app-tabbar]) {
-      backdrop-filter: blur(25px) saturate(128%);
-    }
-  }
+:is(.os-toolbar,.os-window,dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu],[role=listbox],.mobile-glass-header,
+    aside.shell-island,.glass-popover,[data-app-tabbar]) {
+  backdrop-filter: var(--glass-chrome-filter);
 }
 .desk-heading { gap: 1.15rem; padding-block: clamp(1.25rem,4vw,3.25rem) 1.5rem; }
 .desk-heading h1 { font-size: clamp(2.25rem,5.6vw,5.35rem); letter-spacing: -.042em; line-height: 1.08; }
@@ -1484,6 +1485,7 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 }
 
 [data-app-tabbar] {
+  --glass-surface-fill: rgb(var(--card) / .91);
   left: max(.65rem, env(safe-area-inset-left));
   right: max(.65rem, env(safe-area-inset-right));
   bottom: calc(var(--phone-dock-gap) + env(safe-area-inset-bottom));
@@ -1492,14 +1494,24 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
   border: 1px solid rgb(var(--foreground) / var(--glass-edge));
   border-radius: 1.6rem;
 }
+@media (max-width: 767px) {
+  .phone-sheet.bg-card {
+    --glass-surface-fill: rgb(var(--card) / .94);
+    backdrop-filter: var(--glass-sheet-filter);
+  }
+}
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :root,.dark {
     --glass-fill: rgb(var(--card));
+    --glass-chrome-filter: none;
+    --glass-panel-filter: none;
+    --glass-dialog-filter: none;
+    --glass-sheet-filter: none;
     --glass-light: none;
     --glass-atmosphere: transparent;
   }
   .glass-backdrop { display: none; }
-  :is(.vault-filters,.viewer-fullscreen-chrome,.os-toolbar,.glass-popover,.os-window,[role=dialog].bg-card,dialog,.rounded-t-2xl.bg-card) { --glass-surface-fill: var(--glass-fill); }
+  :is([data-app-tabbar],.phone-sheet,.vault-filters,.viewer-fullscreen-chrome,.os-toolbar,.glass-popover,.os-window,[role=dialog].bg-card,dialog,.rounded-t-2xl.bg-card) { --glass-surface-fill: var(--glass-fill); }
 }
 @media print {
   .glass-backdrop { display: none; }
@@ -1612,13 +1624,6 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 
 @media (max-width: 767px) and ((display-mode: standalone) or (display-mode: fullscreen)) {
   .site-footer { display: none; }
-}
-
-@media (max-width: 767px) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  .phone-sheet {
-    --glass-surface-fill: rgb(var(--card) / .94);
-    backdrop-filter: blur(16px);
-  }
 }
 
 @media (max-width: 639px) {

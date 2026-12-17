@@ -237,6 +237,9 @@ test("the installed phone shell reserves dock space and separates Workspace from
 
   const dock = page.getByRole("navigation", { name: "Primary", exact: true });
   await expect(dock).toBeVisible();
+  const canBlur = await page.evaluate(() => CSS.supports("backdrop-filter", "blur(1px)") &&
+    !matchMedia("(prefers-reduced-transparency: reduce), (forced-colors: active)").matches);
+  if (canBlur) await expect(dock).toHaveCSS("backdrop-filter", /blur\(/);
   const dockTop = (await dock.boundingBox())!.y;
   const clearance = await page.locator("main").evaluate((main) => Number.parseFloat(getComputedStyle(main).paddingBottom));
   expect(clearance).toBeGreaterThanOrEqual(720 - dockTop);
@@ -258,6 +261,8 @@ test("the installed phone shell reserves dock space and separates Workspace from
   await expect(more.getByRole("link", { name: "GPA Calculator" })).toBeVisible();
   await expect(more.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   await expect(more.getByRole("link", { name: "Delete account" })).toHaveAttribute("href", "/account/delete");
+  await page.keyboard.press("Escape");
+  await expect(dock.getByRole("button", { name: "More" })).toBeFocused();
 });
 
 test("returning reader uses the file's saved semester and page", async ({ page }) => {

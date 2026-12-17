@@ -101,7 +101,11 @@ export function MobileNavChrome({
           <button
             type="button"
             className="inline-flex items-center gap-1 min-h-11 px-2 rounded-xl text-xs tabular-nums font-semibold text-foreground whitespace-nowrap"
-            onClick={() => setPanel("workspace")}
+            onClick={(event) => {
+              // WebKit doesn't focus tapped buttons. Give the sheet a return target.
+              event.currentTarget.focus({ preventScroll: true });
+              setPanel("workspace");
+            }}
             aria-label="Workspace"
             aria-haspopup="dialog"
             aria-expanded={panel === "workspace"}
