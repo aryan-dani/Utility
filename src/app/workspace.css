@@ -1,0 +1,290 @@
+/* Shared glass controls and motion */
+:root {
+  --control-sheen: linear-gradient(155deg, #fff9, #fff2 65%, #829abc12);
+  --control-edge: inset 0 1px 0 #fffd, 0 2px 4px #1626400b;
+  --metal: linear-gradient(160deg, #383e48, #191c21 58%, #333943);
+  --dial-face: radial-gradient(ellipse at 34% 0, #fffe, transparent 50%),
+    linear-gradient(142deg, #fbfcffcc, #c6cfdc59 70%, #ffffffc9);
+}
+.dark {
+  --control-sheen: linear-gradient(155deg, #e3efff12, #eef6ff02 62%, #b1ceff09);
+  --control-edge: inset 0 1px 0 #fff2, 0 2px 4px #0002;
+  --metal: linear-gradient(152deg, #fff 12%, #e8edf5 64%, #fff);
+  --dial-face: radial-gradient(ellipse 77% 49% at 35% -3%, #c5e2ff42, transparent),
+    radial-gradient(ellipse 80% 48% at 70% 115%, #758dad63, transparent),
+    linear-gradient(145deg, #1c212bd9, #060709eb 68%, #161a20e6);
+}
+
+:is(.sidebar-selection, .segment-selection, [data-glass-cursor].bg-primary,
+    [data-glass-cursor].bg-foreground, .sidebar-dock a.bg-foreground) {
+  background-image: var(--metal);
+  box-shadow: inset 0 1px 1px #fff5, inset 0 -1px 1px #10203c24, 0 3px 9px #0002;
+}
+.segmented, .toolbar-group, .sidebar-scope,
+[data-glass-cursor].bg-surface, .file-entry-icon, .admin-metric > div > div {
+  background-image: var(--control-sheen);
+  box-shadow: var(--control-edge);
+  border-color: rgb(var(--foreground) / .1);
+}
+.segmented {
+  background-color: rgb(var(--card) / .62);
+  border-radius: 1.1rem;
+}
+.segmented > button { border-radius: .8rem; }
+[data-glass-cursor]:is(.bg-primary,.bg-surface,.bg-destructive):is(button,a) {
+  border-radius: .9rem;
+}
+.page-heading h1 { letter-spacing: -.04em; }
+.page-heading p { text-wrap: pretty; }
+.desk-grid > section, .desk-tools, .desk-grid > .reading-cover { border-radius: 1.35rem; }
+.desk-tools > :is(a,button,.desk-ask) {
+  border-color: rgb(var(--foreground) / .09);
+  box-shadow: var(--control-edge);
+}
+.desk-tools > .desk-ask { background-color: rgb(var(--background) / .26); }
+.desk-tools > :is(a,button):hover { background-color: rgb(var(--foreground) / .09); }
+.desk-tools > a > svg:first-child { color: rgb(var(--foreground) / .75); }
+.desk-revision > a { border-radius: .8rem; padding: 0 .65rem; margin-inline: -.65rem; }
+.desk-revision > a:hover { background-color: rgb(var(--foreground) / .06); }
+
+aside.shell-island {
+  --glass-depth: radial-gradient(ellipse 170% 38% at 0 100%, var(--glass-atmosphere), transparent);
+  --glass-surface-fill: rgb(var(--card) / .64);
+}
+.sidebar-dock[data-collapsed=true] .sidebar-links {
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 .5rem, #000 calc(100% - .65rem), transparent);
+  padding-block: .55rem .8rem;
+}
+.rail-section {
+  display: flex;
+  flex-direction: column;
+  gap: .18rem;
+}
+.sidebar-links > .rail-section { margin-block: 0; }
+.rail-section > a { margin-block: 0; }
+.rail-divider {
+  height: 1px;
+  width: 1.5rem;
+  margin: .48rem auto;
+  background: linear-gradient(90deg, transparent, rgb(var(--foreground) / .25), transparent);
+}
+.sidebar-dock[data-collapsed=true] .sidebar-footer {
+  padding: .6rem 0;
+  background: rgb(var(--foreground) / .025);
+}
+.sidebar-dock[data-collapsed=true] .sidebar-footer > :last-child { border: 0; }
+.sidebar-dock[data-collapsed=true] .sidebar-footer > div { margin-bottom: 0; }
+.sidebar-dock[data-collapsed=true] .sidebar-links :is(a,.sidebar-selection) { border-radius: .95rem; }
+.sidebar-dock[data-collapsed=true] .sidebar-links svg { width: 1.22rem; height: 1.22rem; }
+.sidebar-links a:not([data-nav-active]) svg { color: rgb(var(--foreground) / .72); }
+.sidebar-links a:not([data-nav-active]):hover svg { color: rgb(var(--foreground)); }
+.sidebar-links .sidebar-selection { margin: 0; }
+
+/* Give rows an inset hit surface and leave room for the glass to wrap it. */
+.vault-library .vault-filters {
+  padding: .8rem;
+  gap: .7rem;
+  border-radius: 1.35rem;
+  --glass-surface-fill: rgb(var(--card) / .77);
+}
+.vault-filters input { background-color: rgb(var(--background) / .52); border-radius: .95rem; }
+.vault-filters > :last-child { padding: .4rem; margin: -.4rem; }
+.vault-library .file-entry { padding: .38rem .65rem; gap: .5rem; }
+.vault-library .file-entry-open {
+  min-height: 3.5rem;
+  padding: .4rem .6rem;
+  border-radius: .95rem;
+}
+.vault-library .file-entry-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .8rem;
+  background-color: rgb(var(--foreground) / .065);
+  border: 1px solid rgb(var(--foreground) / .09);
+}
+.glass-panel .file-entry:is(:hover,:focus-within) { background: transparent; }
+.file-entry-open:is(:hover,:focus-visible), [data-glass-row]:hover {
+  background-color: rgb(var(--foreground) / .05);
+}
+[data-glass-row], .vault-library summary { border-radius: .9rem; }
+.vault-library [data-glass-row][aria-expanded] { padding-block: .5rem; }
+.syllabus-list { padding: .4rem; }
+.syllabus-list .subject-card { border-radius: 1rem; }
+.subject-card + .subject-card { margin-top: .28rem; }
+.subject-card [data-glass-row] {
+  border: 1px solid rgb(var(--foreground) / .055);
+  background-image: var(--control-sheen);
+  border-radius: inherit;
+}
+.subject-card [aria-expanded=true] { background-color: rgb(var(--foreground) / .05); }
+.subject-card [data-glass-row] > div:first-child > div:first-child { box-shadow: var(--control-edge); }
+.admin-metric {
+  --glass-depth: radial-gradient(ellipse at 98% 0, var(--glass-atmosphere), transparent 70%);
+}
+.admin-metric > div { align-items: center; }
+.admin-metric > .font-display { font-size: clamp(2rem, 2.7vw, 2.65rem); letter-spacing: -.05em; }
+.admin-metric > p:last-child { text-wrap: pretty; }
+
+/* Document controls sit above a quieter reading surface. */
+.viewer-fullscreen-shell {
+  background-image: radial-gradient(ellipse at 50% 0, var(--glass-atmosphere), transparent 68%);
+}
+.viewer-fullscreen-content.os-window {
+  --glass-surface-fill: rgb(var(--background) / .86);
+  --glass-beam-strength: 0;
+  backdrop-filter: none;
+}
+.viewer-fullscreen-content .viewer-fullscreen-chrome {
+  --glass-surface-fill: rgb(var(--card) / .6);
+  box-shadow: var(--glass-rim);
+}
+.viewer-fullscreen-chrome > :first-child {
+  background-image: var(--control-sheen);
+  border-radius: .72rem;
+  box-shadow: var(--control-edge);
+}
+.viewer-fullscreen-chrome > :last-child { gap: .3rem; }
+.viewer-fullscreen-chrome > :last-child > :is(a,button) { border-radius: .72rem; }
+.viewer-fullscreen-chrome button[aria-expanded=true] { background-color: rgb(var(--foreground) / .12); }
+.pdf-workspace {
+  background: radial-gradient(ellipse 64rem 12rem at 50% 0, var(--glass-atmosphere), transparent), rgb(var(--background));
+}
+.viewer-fullscreen-content .pdf-toolbar {
+  --glass-surface-fill: rgb(var(--card) / .67);
+  box-shadow: var(--glass-rim), 0 5px 16px -7px #0004;
+}
+.pdf-toolbar :is(.toolbar-group,.pdf-find,.pdf-file-actions button,.pdf-file-actions a) {
+  border-radius: .92rem;
+  border-color: rgb(var(--foreground) / .09);
+  background-image: var(--control-sheen);
+  box-shadow: var(--control-edge);
+}
+.pdf-toolbar .toolbar-group :is(input,button) { border-radius: .72rem; }
+.pdf-toolbar .pdf-pages input { background-color: rgb(var(--background) / .48); }
+.pdf-toolbar :is(button,a):is(:hover,:focus-visible):not(:disabled) {
+  background-color: rgb(var(--foreground) / .1);
+  color: rgb(var(--foreground));
+}
+.pdf-scroll { box-shadow: inset 0 1px 0 rgb(var(--foreground) / .065); }
+.pdf-scroll [data-pdf-slot] { box-shadow: 0 6px 22px #0002; }
+@media (min-width: 768px) {
+  .viewer-fullscreen-chrome { padding: .62rem .9rem; gap: .8rem; }
+  .viewer-fullscreen-chrome > :first-child { width: 2.38rem; height: 2.38rem; }
+  .viewer-fullscreen-chrome h2 { font-size: .96rem; }
+  .viewer-fullscreen-content .pdf-toolbar { padding: .48rem; gap: .65rem; border-radius: 1.42rem; }
+}
+@media (max-width: 639px) {
+  .viewer-fullscreen-content .pdf-toolbar {
+    width: calc(100% - .75rem);
+    max-width: none;
+    margin-block: .35rem;
+    padding: .3rem;
+  }
+  .viewer-fullscreen-chrome > :last-child { gap: 0; }
+}
+@media (max-width: 370px) {
+  .pdf-toolbar .pdf-zoom { gap: 0; }
+  .pdf-toolbar .pdf-zoom > button:last-child { padding-inline: .2rem; }
+  .pdf-toolbar .pdf-file-actions { gap: .15rem; }
+}
+.timer-face {
+  --glass-reactive: 1;
+  isolation: isolate;
+  border-radius: 50%;
+  background: radial-gradient(circle 8rem at var(--glass-x, 0px) var(--glass-y, 0px),
+      rgb(var(--glass-beam) / calc(var(--glass-intensity) * .14)), transparent), var(--dial-face);
+  box-shadow: inset 0 1px 2px #fff9, inset 0 -1px 1px #99b4ce88, inset 0 0 16px #abbfde30,
+    0 0 0 5px rgb(var(--background) / .6), 0 0 0 6px rgb(var(--foreground) / .13), var(--glass-shadow);
+}
+.timer-face::before, .timer-face::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.timer-face::before {
+  inset: 7.5%;
+  background: repeating-conic-gradient(currentColor 0 .48deg, transparent .5deg 6deg);
+  mask-image: radial-gradient(closest-side, transparent 94%, black 95%);
+  opacity: .42;
+}
+.timer-face::after {
+  inset: 16%;
+  border: 1px solid rgb(var(--foreground) / .075);
+  box-shadow: inset 1px 2px 8px #0001, 0 1px 0 #ffffff12;
+}
+.timer-face .font-display { font-weight: 600; letter-spacing: -.055em; }
+.timer-face[data-running=true]::before { opacity: .85; }
+.timer-controls button { border-radius: 1rem; }
+@media (max-width: 767px) {
+  .glass-orbit { width: 17rem; right: -6rem; top: -3rem; opacity: .38; }
+  .vault-library .vault-filters { padding: .45rem; gap: .4rem; }
+  .vault-library .file-entry { padding-inline: .35rem; gap: .08rem; }
+  .vault-library .file-entry-open { gap: .55rem; padding-inline: .3rem; }
+  .vault-library .file-entry-icon { width: 2rem; height: 2.3rem; }
+  .syllabus-list { padding: .22rem; }
+  .subject-card [data-glass-row] { padding: .88rem; gap: .68rem; }
+  .subject-units > div { padding: 1rem; }
+}
+
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  :is(.desk-grid > section,.admin-metric,.segmented,.timer-panel + .motion-entrance > .glass-panel,
+      .vault-library aside.glass-panel,.desk-tools) {
+    backdrop-filter: blur(18px) saturate(120%);
+  }
+  .phone-command-layer .os-window {
+    --glass-surface-fill: rgb(var(--card) / .74);
+    border-radius: 1.65rem;
+    backdrop-filter: blur(32px) saturate(135%);
+  }
+  .phone-command-layer [data-selected=true] { box-shadow: var(--control-edge); }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  aside.shell-island, .viewer-fullscreen-content.os-window, .viewer-fullscreen-content .viewer-fullscreen-chrome,
+  .viewer-fullscreen-content .pdf-toolbar, .vault-library .vault-filters {
+    --glass-surface-fill: rgb(var(--card));
+  }
+  .timer-face, .segmented { background: rgb(var(--card)); }
+}
+
+@keyframes glass-enter {
+  from { opacity: 0; translate: 0 var(--entry-offset, .6rem); }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes glass-reveal {
+  from { opacity: .5; scale: .99; }
+  to { opacity: 1; scale: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .motion-entrance, .desk-heading, .page-heading, .desk-grid, .desk-tools,
+  .admin-metric, .subject-units, .viewer-fullscreen-content .os-toolbar {
+    animation: glass-enter .42s var(--ease-out-premium) backwards;
+  }
+  .motion-entrance .page-heading { animation: none; }
+  .desk-grid, .admin-metric:nth-child(2) { animation-delay: .045s; }
+  .desk-tools, .admin-metric:nth-child(3) { animation-delay: .09s; }
+  .admin-metric:nth-child(4) { animation-delay: .135s; }
+  .segmented, .sidebar-links a { transition: background-color .18s ease, color .18s ease; }
+  dialog:modal { animation: glass-reveal .24s var(--ease-out-premium); }
+  [data-app-tabbar] :is(a,button) svg { transition: scale .24s var(--ease-out-premium); }
+  [data-app-tabbar] :is(a,button):active svg { scale: .86; }
+  .timer-face::before { transition: opacity .6s ease; }
+  .sidebar-links a svg, .desk-tools > a svg, .file-entry-icon, .toolbar-group button > svg,
+  .viewer-fullscreen-chrome button > svg, .phone-command-layer [data-index] > div:first-child,
+  .timer-controls button > svg, .admin-metric > div > div {
+    transition: scale .32s var(--ease-out-premium), translate .32s var(--ease-out-premium), color .18s;
+  }
+  :is(.sidebar-links a, .toolbar-group button, .viewer-fullscreen-chrome button, .timer-controls button)[data-glass-cursor-active] svg {
+    scale: 1.1;
+  }
+  .file-entry-open[data-glass-cursor-active] .file-entry-icon,
+  .phone-command-layer [data-selected=true] > div:first-child,
+  .desk-tools > a[data-glass-cursor-active] svg:first-child,
+  .admin-metric:hover > div > div {
+    translate: 0 -1px;
+    scale: 1.06;
+  }
+  .file-entry-open:active .file-entry-icon, .toolbar-group button:active svg { scale: .94; }
+  .sidebar-links a:active svg { scale: .92; }
+}

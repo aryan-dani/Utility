@@ -28,21 +28,19 @@ export const CommandPaletteRow = memo(function CommandPaletteRow({
       type="button"
       tabIndex={-1}
       data-index={globalIdx}
+      data-selected={isSelected}
       onClick={item.action}
-      onMouseMove={onPointerMode}
+      onMouseMove={() => {
+        onPointerMode();
+        onSelectIndex(globalIdx);
+      }}
       onMouseEnter={() => onSelectIndex(globalIdx)}
       className={`relative w-full flex items-center gap-3 px-3.5 py-3 min-h-11 rounded-xl text-left transition-[background-color,border-color,color] duration-150 text-sm group border focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 ${
         isSelected
-          ? "bg-surface-hover border-border-strong text-foreground shadow-sm font-semibold"
+          ? "bg-foreground/[0.085] border-foreground/10 text-foreground font-semibold"
           : "border-transparent text-foreground-subtle hover:bg-surface/30 hover:text-foreground active:bg-surface/50"
       }`}
     >
-      {isSelected && (
-        <span
-          aria-hidden
-          className="absolute left-0 top-2.5 bottom-2.5 w-1 bg-primary rounded-full"
-        />
-      )}
 
       <div
         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${

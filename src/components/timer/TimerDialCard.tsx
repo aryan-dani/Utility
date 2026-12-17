@@ -306,7 +306,7 @@ export function TimerDialCard({
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center max-w-md w-full">
+    <div className="timer-panel flex-1 flex flex-col items-center max-w-md w-full">
       <FadeIn className="w-full mb-6 flex flex-col items-center">
         <div
           className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-2xs font-semibold uppercase tracking-wider mb-4 border ${themeColorClass}`}
@@ -351,7 +351,7 @@ export function TimerDialCard({
       )}
 
       <FadeIn delay={0.1} className="relative mb-8 flex items-center justify-center">
-        <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
+        <div data-running={isActive} className="timer-face relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
           {isActive && !motionSafe.reduce && (
             <motion.div
               initial={{ scale: 0.96, opacity: 0.1 }}
@@ -366,15 +366,15 @@ export function TimerDialCard({
               cx="50"
               cy="50"
               r={CIRCLE_RADIUS}
-              className="fill-none stroke-border/70"
-              strokeWidth="4.2"
+              className="fill-none stroke-foreground/15"
+              strokeWidth="1.3"
             />
             <circle
               cx="50"
               cy="50"
               r={CIRCLE_RADIUS}
               className={`fill-none transition-[stroke-dashoffset] duration-200 ease-linear ${strokeColorClass}`}
-              strokeWidth="4.2"
+              strokeWidth="1.6"
               strokeDasharray={CIRCLE_CIRCUMFERENCE}
               strokeDashoffset={strokeDashoffset}
               strokeLinecap="round"
@@ -400,7 +400,7 @@ export function TimerDialCard({
       </FadeIn>
 
       <FadeIn delay={0.2} className="w-full space-y-6 flex flex-col items-center">
-        <div className="flex items-center justify-center gap-3">
+        <div className="timer-controls flex items-center justify-center gap-2 sm:gap-3">
           <IconButton
             variant="secondary"
             size="lg"
@@ -413,7 +413,7 @@ export function TimerDialCard({
             size="lg"
             variant={isActive ? "secondary" : "primary"}
             onClick={handleToggleTimer}
-            className="min-w-[8.5rem]"
+            className="min-w-24 sm:min-w-[8.5rem]"
             aria-label={isActive ? "Pause timer" : "Start timer"}
           >
             {isActive ? "Pause" : "Start"}

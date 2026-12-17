@@ -372,7 +372,7 @@ export function SidebarDock({
     : "duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]";
 
   return (
-    <div className="flex flex-col h-full select-none overflow-hidden rounded-shell">
+    <div data-collapsed={isCollapsed} className="sidebar-dock flex flex-col h-full select-none overflow-hidden rounded-shell">
       <div
         className={`h-[3.75rem] flex items-center border-b border-border/50 shrink-0 relative ${
           isCollapsed ? "justify-center px-0" : "justify-between px-3"
@@ -466,13 +466,9 @@ export function SidebarDock({
                     aria-expanded={scopeOpen}
                     aria-label={`Workspace ${branch} Semester ${semester}`}
                     data-glass-cursor=""
-                    className={`relative flex items-center rounded-xl active:scale-[0.97] transition-[background-color,border-color,color,transform] ${
+                    className={`sidebar-scope relative flex items-center rounded-xl active:scale-[0.97] transition-[background-color,border-color,color,transform] ${
                       isCollapsed
-                        ? `w-10 h-10 justify-center flex-col gap-0.5 shadow-md ${
-                            scopeOpen
-                              ? "bg-foreground/90 text-background ring-2 ring-foreground/30 ring-offset-1 ring-offset-card"
-                              : "bg-foreground text-background"
-                          }`
+                        ? `w-10 h-10 justify-center flex-col gap-0.5 border border-foreground/10 bg-foreground/[0.045] text-foreground aria-expanded:bg-foreground/10`
                         : "w-full h-10 px-3 justify-between bg-surface/50 hover:bg-surface border border-border/70 hover:border-border-strong text-muted hover:text-foreground shadow-xs"
                     }`}
                   >
@@ -481,7 +477,7 @@ export function SidebarDock({
                         <span className="text-[12px] font-extrabold tracking-tight uppercase leading-none">
                           {branchMonogram(branch)}
                         </span>
-                        <span className="text-[9px] font-bold tabular-nums leading-none text-background/65">
+                        <span className="text-[9px] font-bold tabular-nums leading-none text-muted">
                           S{semester}
                         </span>
                       </>
@@ -567,14 +563,14 @@ export function SidebarDock({
 
       <div
         ref={scrollRef}
-        className={`relative flex-1 overflow-y-auto custom-scrollbar overflow-x-hidden py-2.5 space-y-3 ${
+        className={`sidebar-links relative flex-1 overflow-y-auto custom-scrollbar overflow-x-hidden py-2.5 space-y-3 ${
           isCollapsed ? "px-0" : "px-2.5"
         }`}
       >
         {pill && (
           <m.div
             aria-hidden
-            className="absolute top-0 rounded-xl bg-primary shadow-md pointer-events-none z-0"
+            className="sidebar-selection absolute top-0 rounded-xl bg-primary shadow-md pointer-events-none z-0"
             initial={false}
             animate={{ y: pill.y }}
             transition={
@@ -671,7 +667,7 @@ export function SidebarDock({
       </div>
 
       <div
-        className={`border-t border-border/50 space-y-2 bg-surface/30 dark:bg-card/40 rounded-b-[24px] shrink-0 overflow-visible ${
+        className={`sidebar-footer border-t border-border/50 space-y-2 bg-surface/30 dark:bg-card/40 rounded-b-[24px] shrink-0 overflow-visible ${
           isCollapsed ? "p-2" : "p-2.5"
         }`}
       >

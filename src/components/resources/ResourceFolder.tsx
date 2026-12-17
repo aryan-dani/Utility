@@ -73,7 +73,7 @@ const ResourceFolder = memo(function ResourceFolder({
           setHasOpened(true);
           onToggle(folder.id);
         }}
-        data-glass-cursor-no-snap=""
+        data-glass-row=""
         className="w-full flex items-center gap-2.5 py-3 pr-3 hover:bg-surface/50 transition-colors text-left group"
         style={{ paddingLeft }}
         aria-expanded={expanded}

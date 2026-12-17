@@ -178,7 +178,7 @@ const ResourceSection = memo(function ResourceSection({
         type="button"
         onClick={() => setIsExpanded((prev) => !prev)}
         aria-expanded={isExpanded}
-        data-glass-cursor-no-snap=""
+        data-glass-row=""
         className="w-full flex items-center gap-3 pb-3 border-b border-border group cursor-pointer select-none"
       >
         <div

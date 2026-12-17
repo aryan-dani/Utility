@@ -39,7 +39,7 @@ export function ToolbarGroup({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-xl border border-foreground/[0.08] bg-foreground/[0.04] p-0.5",
+        "toolbar-group inline-flex items-center gap-0.5 rounded-xl border border-foreground/[0.08] bg-foreground/[0.04] p-0.5",
         className,
       )}
       {...props}

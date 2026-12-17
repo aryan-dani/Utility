@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { m, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
 
 export type SegmentedOption<T extends string | number> = {
@@ -32,6 +33,8 @@ export function Segmented<T extends string | number>({
   className,
   "aria-label": ariaLabel,
 }: SegmentedProps<T>) {
+  const indicatorId = useId();
+  const reduce = useReducedMotion();
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const selectedIndex = Math.max(
     0,
@@ -72,7 +75,7 @@ export function Segmented<T extends string | number>({
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-xl border border-border bg-surface/75 p-1 shadow-2xs",
+        "segmented inline-flex items-center gap-0.5 rounded-xl border border-border bg-surface/75 p-1 shadow-2xs",
         className,
       )}
     >
@@ -92,13 +95,21 @@ export function Segmented<T extends string | number>({
             disabled={disabled}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "inline-flex flex-1 items-center justify-center rounded-lg font-medium tracking-tight transition-[background-color,color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+              "relative isolate inline-flex flex-1 items-center justify-center rounded-lg font-medium tracking-tight transition-[background-color,color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               sizeClasses[size],
               active
-                ? "bg-foreground text-background shadow-xs font-semibold"
+                ? "text-background font-semibold"
                 : "text-muted hover:text-foreground hover:bg-card/50",
             )}
           >
+            {active && (
+              <m.span
+                aria-hidden
+                layoutId={reduce ? undefined : indicatorId}
+                className="segment-selection pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-foreground"
+                transition={{ type: "spring", stiffness: 490, damping: 38 }}
+              />
+            )}
             {opt.label}
           </button>
         );

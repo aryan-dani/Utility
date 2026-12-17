@@ -1,9 +1,14 @@
 const BUTTON_INPUT = "input:is([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=file], [type=image], [type=range])";
 const TEXT_CONTROL = `input:not([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=file], [type=image], [type=range]), textarea, [contenteditable]:not([contenteditable=false]), .pdf-text-layer span`;
-const INTERACTIVE = `a[href], button, summary, label[for], ${BUTTON_INPUT}, select, [role=button], [role=link], [role=radio], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=switch], [role=checkbox], [data-glass-cursor], .cursor-pointer, .cursor-grab, .cursor-grabbing, .cursor-zoom-in, .cursor-zoom-out`;
-const NO_SNAP = "[data-glass-cursor-no-snap], .file-entry-open, .file-entry, summary, .cursor-grab, .cursor-grabbing, .cursor-zoom-in, .cursor-zoom-out";
+const INTERACTIVE = `
+  a[href], button, summary, label[for], ${BUTTON_INPUT}, select,
+  [role=treeitem], [role=combobox], [role=slider], [role=button], [role=link],
+  [role=radio], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio],
+  [role=option], [role=switch], [role=checkbox], [data-glass-cursor], [data-glass-row],
+  .cursor-pointer, [style*="cursor: pointer"]
+`;
 const DISABLED = ":disabled, [aria-disabled=true], [inert]";
-const RIM_INSET = 3;
+const RIM_INSET = 6;
 const POINT_SIZE = 6;
 const POINTER_SIZE = 10;
 const TEXT_WIDTH = 10;
@@ -65,9 +70,10 @@ function resolvePointer(hit: Element, x: number, y: number): PointerIntent | und
   const disabled = Boolean(
     hit.closest(DISABLED) || (label?.control && label.control.matches(DISABLED)),
   );
-  const inTextControl = Boolean(hit.closest(TEXT_CONTROL));
-  if (inTextControl) {
-    return { state: "text", control: null, disabled };
+  const field = hit.closest(TEXT_CONTROL);
+  if (field) {
+    const control = !disabled && field.matches("input, textarea") ? field : null;
+    return { state: "text", control, disabled };
   }
   if (disabled) {
     return { state: "pointer", control: null, disabled: true };
@@ -78,18 +84,12 @@ function resolvePointer(hit: Element, x: number, y: number): PointerIntent | und
     return { state: "text", control: null, disabled: false };
   }
 
-  const control =
-    hit.closest(INTERACTIVE) ??
+  // A dismiss button spanning the whole viewport has no useful edge to trace.
+  if (hit.closest("button.inset-0")) return { state: "dot", control: null, disabled: false };
+  const control = hit.closest(INTERACTIVE) ??
     (label?.control?.matches(BUTTON_INPUT) ? label : null);
 
   if (control) {
-    const inlineAnchor =
-      control.tagName === "A" &&
-      !control.hasAttribute("data-glass-cursor") &&
-      getComputedStyle(control).display === "inline";
-    if (control.matches(NO_SNAP) || inlineAnchor) {
-      return { state: "pointer", control: null, disabled: false };
-    }
     return { state: "snapped", control, disabled: false };
   }
 
@@ -98,7 +98,7 @@ function resolvePointer(hit: Element, x: number, y: number): PointerIntent | und
     return { state: "text", control: null, disabled: false };
   }
   if (
-    inlineCursor === "pointer" ||
+    hit.closest(".cursor-grab, .cursor-grabbing, .cursor-zoom-in, .cursor-zoom-out") ||
     inlineCursor === "grab" ||
     inlineCursor === "grabbing" ||
     inlineCursor === "zoom-in" ||
@@ -150,7 +150,7 @@ function resolveCorners(target: Element, width: number, height: number): number[
     leftSum > height ? height / leftSum : 1,
     rightSum > height ? height / rightSum : 1,
   );
-  const zeroFallback = Math.min(width * 0.22, height * 0.22, 4);
+  const zeroFallback = Math.min(width * 0.22, height * 0.22, 14);
   return rawPairs.flatMap(([rx, ry]) => {
     const cx = rx > 0 ? rx * scale : zeroFallback;
     const cy = ry > 0 ? ry * scale : zeroFallback;
@@ -158,7 +158,7 @@ function resolveCorners(target: Element, width: number, height: number): number[
   });
 }
 
-function clippingInsets(target: Element): string {
+function clippingInsets(target: Element, bounds: DOMRect): string {
   const viewportWidth = document.documentElement.clientWidth;
   const viewportHeight = document.documentElement.clientHeight;
   let top = 0;
@@ -169,16 +169,17 @@ function clippingInsets(target: Element): string {
   for (let ancestor = target.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
     const style = getComputedStyle(ancestor);
     const { overflowX, overflowY } = style;
+    // Allow the lens to wrap controls that sit flush against a card edge.
     if (overflowX === "visible" && overflowY === "visible") continue;
     const rect = ancestor.getBoundingClientRect();
     let clipped = false;
-    if (overflowX !== "visible") {
+    if (overflowX !== "visible" && (bounds.left < rect.left || bounds.right > rect.right)) {
       const nLeft = rect.left + ancestor.clientLeft;
       const nRight = nLeft + ancestor.clientWidth;
       if (nLeft > left) { left = nLeft; clipped = true; }
       if (nRight < right) { right = nRight; clipped = true; }
     }
-    if (overflowY !== "visible") {
+    if (overflowY !== "visible" && (bounds.top < rect.top || bounds.bottom > rect.bottom)) {
       const nTop = rect.top + ancestor.clientTop;
       const nBottom = nTop + ancestor.clientHeight;
       if (nTop > top) { top = nTop; clipped = true; }
@@ -221,6 +222,9 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
   let geometryDirty = true;
   let frame: Frame | null = null;
   let rimOpacity = 0;
+  let velocity: Frame;
+  let gapTime = 0;
+  let lastRect: DOMRect | undefined;
 
   function markDirty() {
     geometryDirty = true;
@@ -261,10 +265,12 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
     layer.removeAttribute("data-pressed");
     layer.style.clipPath = "";
     frame = null;
+    gapTime = 0;
+    lastRect = undefined;
     rimOpacity = 0;
   }
 
-  function draw(hit: Element | null, x: number, y: number, elapsed: number, pressed: boolean) {
+  function draw(hit: Element | null, x: number, y: number, elapsed: number, pressed: boolean, scrolling: boolean) {
     const pointer = hit ? resolvePointer(hit, x, y) : undefined;
     if (!hit || !pointer) {
       clear();
@@ -272,82 +278,105 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
     }
 
     const fullscreen = document.fullscreenElement;
-    const host =
-      hit.closest("dialog:modal") ??
+    const host = hit.closest("dialog:modal") ??
       (fullscreen && fullscreen !== document.documentElement ? fullscreen : document.body);
-    if (layer.parentElement !== host) host.append(layer);
+    if (layer.parentElement !== host) {
+      host.append(layer);
+      clear();
+    }
+    // A frosted native dialog creates its own containing block for fixed elements.
+    const origin = host === document.body ? null : layer.getBoundingClientRect();
 
-    const target = pointer.state === "snapped" ? pointer.control : null;
+    const target = pointer.control;
     const rect = target?.getBoundingClientRect();
-    const snapped = target && rect && rect.width > 0 && rect.height > 0 ? target : null;
-    const state: CursorState = snapped ? "snapped" : pointer.state === "snapped" ? "pointer" : pointer.state;
-    const wasSnapped = snappedTo !== null;
+    const snapped = target && rect?.width && rect.height ? target : null;
+    const state = pointer.state === "snapped" && !snapped ? "pointer" : pointer.state;
+    const dot = pointFrame(state, x, y);
+    const overGap = state === "dot" && snappedTo?.isConnected && !pressed;
+    gapTime = overGap ? gapTime + elapsed : 0;
+    // Give the next row at least two painted frames to arrive even on slow displays.
+    // Do not shorten this window when the last scroll event expires.
+    if (overGap && gapTime < 96 && lastRect &&
+        x >= lastRect.left - 12 && x <= lastRect.right + 12 &&
+        y >= lastRect.top - 12 && y <= lastRect.bottom + 12) {
+      return true;
+    }
+    const tracking = snapped === snappedTo;
     setTarget(snapped);
-
-    let destination: Frame;
+    let destination = dot;
     if (snapped && rect) {
       if (!cachedRadii || geometryDirty) {
         cachedRadii = resolveCorners(snapped, rect.width, rect.height);
-        cachedClip = clippingInsets(snapped);
+        cachedClip = clippingInsets(snapped, rect);
         geometryDirty = false;
       }
+      // A little give in the glass without moving the clickable element.
+      const pullX = Math.max(-1, Math.min(1, (x - rect.left) * 2 / rect.width - 1));
+      const pullY = Math.max(-1, Math.min(1, (y - rect.top) * 2 / rect.height - 1));
+      const inset = pressed ? 3 : RIM_INSET;
       destination = {
-        left: rect.left - RIM_INSET,
-        top: rect.top - RIM_INSET,
-        width: rect.width + RIM_INSET * 2,
-        height: rect.height + RIM_INSET * 2,
+        left: rect.left - inset + pullX * 2.8,
+        top: rect.top - inset + pullY * 2,
+        width: rect.width + inset * 2,
+        height: rect.height + inset * 2,
         radii: cachedRadii,
       };
-    } else {
-      destination = pointFrame(state, x, y);
     }
+    if (tracking && lastRect && rect && frame && scrolling) {
+      // Carry a settled rim with its row instead of trailing the scroll position.
+      frame.left += rect.left - lastRect.left;
+      frame.top += rect.top - lastRect.top;
+    }
+    lastRect = rect;
 
-    const alpha = snapped ? 1 : 0;
+    // Integrate a critically damped spring at the display's actual frame interval.
+    // Carry velocity through target changes, even during a scroll reversal.
     let moving = false;
-    function ease(current: number, next: number, threshold = 0.2) {
-      if (Math.abs(current - next) <= threshold) return next;
+    const speed = scrolling ? .054 : .039;
+    const decay = Math.exp(-speed * elapsed);
+    function spring(value: number, goal: number, rate: number): [number, number] {
+      const distance = value - goal;
+      const impulse = rate + speed * distance;
+      const offset = (distance + impulse * elapsed) * decay;
+      if (Math.abs(offset) < .04 || offset * distance <= 0) return [goal, 0];
       moving = true;
-      return next + (current - next) * Math.exp(-elapsed / 18);
+      return [goal + offset, (rate - speed * impulse * elapsed) * decay];
     }
 
-    const jumpDistance = frame
-      ? Math.hypot(frame.left - destination.left, frame.top - destination.top)
-      : 0;
-    if (!snapped) {
-      frame = destination;
-      rimOpacity = 0;
-    } else if (!frame || !wasSnapped || jumpDistance > 180) {
-      frame = destination;
-      rimOpacity = ease(rimOpacity, alpha, 0.01);
-    } else {
-      frame = {
-        left: ease(frame.left, destination.left),
-        top: ease(frame.top, destination.top),
-        width: ease(frame.width, destination.width),
-        height: ease(frame.height, destination.height),
-        radii: frame.radii.map((value, index) => ease(value, destination.radii[index])),
-      };
-      rimOpacity = ease(rimOpacity, alpha, 0.01);
+    if (!frame || (!snapped && !rimOpacity)) {
+      frame = dot;
+      velocity = { left: 0, top: 0, width: 0, height: 0, radii: Array<number>(8).fill(0) };
     }
+    for (const key of ["left", "top", "width", "height"] as const) {
+      [frame[key], velocity[key]] = spring(frame[key], destination[key], velocity[key]);
+    }
+    for (let i = 0; i < frame.radii.length; i++) {
+      [frame.radii[i], velocity.radii[i]] = spring(frame.radii[i], destination.radii[i], velocity.radii[i]);
+    }
+
+    const goal = snapped ? 1 : 0;
+    rimOpacity = goal + (rimOpacity - goal) * Math.exp(-elapsed / 42);
+    if (Math.abs(goal - rimOpacity) < .01) rimOpacity = goal;
+    else moving = true;
 
     layer.dataset.state = state;
     layer.toggleAttribute("data-pressed", pressed);
     layer.toggleAttribute("data-disabled", pointer.disabled);
-    layer.style.clipPath = snapped ? cachedClip : "";
-    shape.style.transform = `translate3d(${frame.left.toFixed(2)}px, ${frame.top.toFixed(2)}px, 0)`;
+    layer.style.clipPath = snapped && !origin ? cachedClip : "";
+    layer.style.setProperty("--pointer-x", (x - (origin?.left ?? 0)) + "px");
+    layer.style.setProperty("--pointer-y", (y - (origin?.top ?? 0)) + "px");
+    layer.style.setProperty("--cursor-rim-opacity", rimOpacity.toFixed(3));
+    const left = frame.left - (origin?.left ?? 0);
+    const top = frame.top - (origin?.top ?? 0);
+    shape.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`;
     shape.style.width = `${frame.width.toFixed(2)}px`;
     shape.style.height = `${frame.height.toFixed(2)}px`;
-    if (snapped) {
-      const cornerPixels = frame.radii.map((r) => `${r.toFixed(2)}px`);
-      const horizontal = cornerPixels.filter((_, index) => index % 2 === 0);
-      const vertical = cornerPixels.filter((_, index) => index % 2 === 1);
-      shape.style.borderRadius = `${horizontal.join(" ")} / ${vertical.join(" ")}`;
-      shape.style.setProperty("--cursor-light-x", `${(x - frame.left).toFixed(1)}px`);
-      shape.style.setProperty("--cursor-light-y", `${(y - frame.top).toFixed(1)}px`);
-    } else {
-      shape.style.borderRadius = state === "text" ? "0px" : "50%";
-    }
-    shape.style.setProperty("--cursor-rim-opacity", rimOpacity.toFixed(3));
+    const corners = frame.radii.map(r => r.toFixed(2) + "px");
+    const horizontal = corners.filter((_, i) => i % 2 === 0);
+    const vertical = corners.filter((_, i) => i % 2 === 1);
+    shape.style.borderRadius = horizontal.join(" ") + " / " + vertical.join(" ");
+    shape.style.setProperty("--cursor-light-x", (x - frame.left).toFixed(1) + "px");
+    shape.style.setProperty("--cursor-light-y", (y - frame.top).toFixed(1) + "px");
     return moving;
   }
 

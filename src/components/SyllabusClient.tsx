@@ -295,7 +295,7 @@ export default function SyllabusClient() {
         </Card>
       )}
 
-      <div className="flex flex-col gap-px bg-border/60 rounded-xl overflow-hidden border border-border/70 shadow-sm relative z-10">
+      <div className="syllabus-list glass-panel flex flex-col rounded-2xl border border-border/70 relative z-10">
         {filtered.map((subject) => (
           <SyllabusSubjectCard
             key={subject.code || subject.id}

@@ -102,8 +102,8 @@
   --accent-other: #a1a1aa;
 
   /* Site-wide graph paper */
-  --grid-minor: 0.055;
-  --grid-major: 0.1;
+  --grid-minor: 0.021;
+  --grid-major: 0.042;
 
   color-scheme: light;
 }
@@ -165,8 +165,8 @@
   --accent-codes: #a1a1aa;
   --accent-other: #71717a;
 
-  --grid-minor: 0.038;
-  --grid-major: 0.078;
+  --grid-minor: 0.019;
+  --grid-major: 0.04;
 
   color-scheme: dark;
 }
@@ -1170,37 +1170,53 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   initial-value: 0;
 }
 
+/* Keep pointer updates local even on surfaces with a long list of descendants. */
+@property --glass-x {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --glass-y {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* The same rim, reflection, and translucent fill run from the shell to the controls. */
 :root {
   --glass-rim: inset 0 1px 0 #fffe, inset 0 -1px 0 #17130c0b;
   --glass-light: linear-gradient(135deg, #fff9 0%, #ffffff1a 41%, transparent 58%, #352d190a 100%);
   --glass-shadow: 0 16px 40px -22px #221b134a, 0 3px 10px -6px #221b1329;
-  --glass-fill: rgb(var(--card) / .76);
-  --glass-edge: .19;
+  --glass-fill: rgb(var(--card) / .69);
+  --glass-edge: .135;
   --glass-beam: 255 255 255;
-  --glass-beam-strength: .5;
+  --glass-beam-strength: .46;
   --cursor-silver: 81 96 114;
   --cursor-edge: rgb(53 69 90 / .56);
   --cursor-glint: rgb(255 255 255 / .98);
-  --glass-atmosphere: rgb(209 198 178 / .24);
+  --glass-atmosphere: rgb(152 173 199 / .32);
   --glass-orb-fill: radial-gradient(ellipse at 66% 16%, white, transparent 20%),
     radial-gradient(circle at 43% 57%, #ded8ca18 42%, #c1b8a790 66%, #ffffffd9 72%);
   --glass-orb-rim: inset 1px 2px 6px #fffe, inset -3px -7px 12px #a79b8270;
 }
 .dark {
-  --glass-rim: inset 0 1px 0 #ffffff3b, inset 0 -1px 0 #ffffff0e;
-  --glass-light: linear-gradient(132deg, #ffffff21 0%, #ffffff07 40%, transparent 59%, #ffffff0c 100%);
-  --glass-shadow: 0 18px 42px -18px #000e, 0 4px 14px -8px #000b;
-  --glass-fill: rgb(13 13 13 / .82);
-  --glass-edge: .2;
-  --glass-beam-strength: .24;
+  --glass-rim: inset 0 1px 0 #ffffff2b, inset 1px 0 #ffffff09, inset 0 -1px 0 #bddeff0c;
+  --glass-light: linear-gradient(138deg, #f0f6ff17, #e9f1ff05 36%, transparent 65%, #ccdeff08);
+  --glass-shadow: 0 22px 48px -26px #000c, 0 5px 18px -10px #000b;
+  --glass-fill: rgb(18 20 24 / .71);
+  --glass-edge: .14;
+  --glass-beam: 214 230 255;
+  --glass-beam-strength: .14;
   --cursor-silver: 193 207 222;
   --cursor-edge: rgb(207 223 239 / .58);
   --cursor-glint: rgb(249 252 255 / .98);
-  --glass-atmosphere: rgb(255 255 255 / .065);
-  --glass-orb-fill: radial-gradient(ellipse at 66% 16%, #fff9, transparent 19%),
-    radial-gradient(circle at 43% 57%, #030303 42%, #0d0d0d 56%, #7b7b7b 68%, #161616 73%);
-  --glass-orb-rim: inset 1px 2px 6px #fff8, inset -3px -7px 15px #fff3;
+  --glass-atmosphere: rgb(133 164 208 / .17);
+  --glass-orb-fill:
+    radial-gradient(ellipse 14% 7% at 58% 4%, #fff, #e2efffcc 34%, transparent),
+    radial-gradient(ellipse 30% 14% at 35% 11%, #d9e7fe73, transparent),
+    radial-gradient(ellipse 65% 20% at 47% 88%, #87b7f265, transparent),
+    radial-gradient(circle at 50% 50%, #05070ab3 32%, #0b1019cc 52%, #31425b 63%, #91a6c3 68%, #f0f5ff 70%, #141924 71%);
+  --glass-orb-rim: inset 1px 2px 4px #fffe, inset -8px -12px 18px #a2c6ff40;
 }
 .glass-backdrop {
   position: fixed;
@@ -1209,98 +1225,138 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 52rem 40rem at var(--glass-x, 55%) var(--glass-y, 24%),
-      rgb(var(--glass-beam) / calc(var(--glass-intensity) * var(--glass-beam-strength) * .62)), transparent 70%),
-    radial-gradient(ellipse 52rem 38rem at 84% 0%, var(--glass-atmosphere), transparent 76%),
-    radial-gradient(ellipse 40rem 32rem at 0% 100%, var(--glass-atmosphere), transparent 72%);
+    radial-gradient(ellipse 59rem 38rem at 88% 0%, var(--glass-atmosphere), transparent 76%),
+    radial-gradient(ellipse 38rem 34rem at 0% 90%, var(--glass-atmosphere), transparent 72%);
 }
-
+.glass-halo {
+  --glass-intensity: inherit;
+  --glass-x: inherit;
+  --glass-y: inherit;
+  position: absolute;
+  width: min(68rem, 110vw);
+  aspect-ratio: 1.24;
+  background: radial-gradient(ellipse, rgb(var(--glass-beam) / .11), transparent 68%);
+  transform: translate3d(calc(var(--glass-x, 0px) - 50%), calc(var(--glass-y, 0px) - 50%), 0);
+  opacity: var(--glass-intensity);
+}
+/* An oblique lens behind the workspace. Only the parent moves with the light. */
+.glass-orbit {
+  position: absolute;
+  top: clamp(-8rem, -7vw, -3rem);
+  right: -5%;
+  width: clamp(23rem, 41vw, 57rem);
+  aspect-ratio: 1;
+  transform: translate3d(var(--drift-x, 0px),var(--drift-y, 0px),0);
+  mask-image: linear-gradient(to bottom, black 22%, transparent 89%);
+  opacity: .76;
+}
+.glass-orbit span, .glass-orbit::after, .glass-orbit::before {
+  position: absolute;
+  content: "";
+  border-radius: 50%;
+}
+.glass-orbit span {
+  inset: 11% 4% 14% 25%;
+  background: var(--glass-orb-fill);
+  box-shadow: var(--glass-orb-rim), 0 22px 60px -25px #08162766;
+  rotate: -28deg;
+}
+.glass-orbit::before, .glass-orbit::after {
+  width: 116%;
+  height: 37%;
+  left: -1%;
+  top: 30%;
+  rotate: -31deg;
+  background: conic-gradient(from 13deg, #6a829c1f, #d8eeff96 14%, #fff 21%, #7d9abb52 26%, transparent 37%, #869bb438 54%, #eff6ffbb 67%, #8da5c559 73%, transparent 88%);
+  mask-image: radial-gradient(ellipse closest-side, transparent 79%, #0001 87%, #0006 94%, #0003 96%, #000 99%, transparent 100%);
+}
+.glass-orbit::after {
+  top: 33%;
+  rotate: -26deg;
+  mask-image: radial-gradient(ellipse closest-side, transparent 63%, #0001 86%, #0005 96%, #0002 98%, #000 99%, transparent 100%);
+}
 .glass-cursor {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: 2147483647;
   pointer-events: none;
   visibility: hidden;
+  --cursor-rim-opacity: 0;
 }
 .glass-cursor[data-state] { visibility: visible; }
 .glass-cursor-shape {
   position: absolute;
   top: 0;
   left: 0;
-  --cursor-rim-opacity: 0;
   will-change: transform;
-  transition: opacity .12s ease;
+  opacity: var(--cursor-rim-opacity);
+  box-shadow: 0 5px 16px -6px #0004, inset 0 0 0 1px var(--cursor-edge);
 }
-.glass-cursor[data-disabled] .glass-cursor-shape {
-  opacity: .38;
-}
-.glass-cursor-shape::before {
+.glass-cursor-shape::before, .glass-cursor-shape::after {
   content: "";
   position: absolute;
-  inset: 2px;
+  inset: 0;
   border-radius: inherit;
-  padding: 1px;
-  border: 1px solid var(--cursor-edge);
-  background: radial-gradient(ellipse at var(--cursor-light-x, 50%) var(--cursor-light-y, 50%),
-    var(--cursor-glint), rgb(var(--cursor-silver) / .24) 48%, rgb(var(--cursor-silver) / .1));
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  opacity: calc(var(--cursor-rim-opacity) * .8);
+}
+.glass-cursor-shape::before {
+  padding: 6px;
+  background:
+    radial-gradient(ellipse 13rem 8rem at var(--cursor-light-x) var(--cursor-light-y),
+      rgb(var(--cursor-silver) / .26), transparent),
+    linear-gradient(125deg, rgb(var(--cursor-silver) / .28), rgb(var(--cursor-silver) / .075) 42%, rgb(var(--cursor-silver) / .18));
+  transition: padding .14s var(--ease-out-premium);
 }
 .glass-cursor-shape::after {
-  content: "";
+  padding: 1.25px;
+  background:
+    radial-gradient(ellipse 9rem 7rem at var(--cursor-light-x) var(--cursor-light-y), var(--cursor-glint), transparent),
+    linear-gradient(135deg, var(--cursor-glint), transparent 36%, transparent 62%, var(--cursor-glint));
+}
+.glass-cursor[data-pressed] .glass-cursor-shape::before { padding: 3px; }
+.glass-cursor::after, .glass-cursor::before {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  left: 0;
+  top: 0;
+  transform: translate3d(var(--pointer-x), var(--pointer-y), 0) translate(-50%, -50%);
+}
+.glass-cursor::after {
+  content: "";
   width: 6px;
   height: 6px;
-  transform: translate(-50%, -50%);
   border-radius: 50%;
   background: rgb(var(--cursor-silver));
   box-shadow: 0 0 0 1px var(--cursor-glint), 0 0 9px rgb(var(--cursor-silver) / .62);
   opacity: calc(1 - var(--cursor-rim-opacity));
-  transition: width .12s var(--ease-out-premium), height .12s var(--ease-out-premium), border-radius .12s var(--ease-out-premium), box-shadow .12s var(--ease-out-premium), opacity .1s ease;
+  transition: width .12s var(--ease-out-premium), height .12s var(--ease-out-premium), box-shadow .12s ease;
 }
-.glass-cursor[data-pressed] .glass-cursor-shape::after {
-  width: 4px;
-  height: 4px;
-}
-.glass-cursor[data-state="pointer"] .glass-cursor-shape::after {
+.glass-cursor[data-state="pointer"]::after {
   width: 8px;
   height: 8px;
-  box-shadow: 0 0 0 1px var(--cursor-glint), 0 0 0 4px rgb(var(--cursor-silver) / .22), 0 0 12px rgb(var(--cursor-silver) / .72);
+  box-shadow: 0 0 0 1px var(--cursor-glint), 0 0 0 4px rgb(var(--cursor-silver) / .22);
 }
-.glass-cursor[data-state="pointer"][data-pressed] .glass-cursor-shape::after {
-  width: 5px;
-  height: 5px;
-  box-shadow: 0 0 0 1px var(--cursor-glint), 0 0 0 2.5px rgb(var(--cursor-silver) / .28), 0 0 9px rgb(var(--cursor-silver) / .7);
+.glass-cursor[data-disabled]::after { opacity: .48; }
+.glass-cursor[data-pressed]::after { width: 4px; height: 4px; }
+.glass-cursor[data-state="text"]::before {
+  content: "";
+  width: 8px;
+  height: 20px;
+  border-block: 1.5px solid rgb(var(--cursor-silver));
 }
-.glass-cursor[data-state="text"] .glass-cursor-shape::before {
-  inset: 0;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  mask: none;
-  mask-composite: add;
-  opacity: .88;
-  background:
-    linear-gradient(rgb(var(--cursor-silver)), rgb(var(--cursor-silver))) center top / 8px 1.5px no-repeat,
-    linear-gradient(rgb(var(--cursor-silver)), rgb(var(--cursor-silver))) center bottom / 8px 1.5px no-repeat;
-}
-.glass-cursor[data-state="text"] .glass-cursor-shape::after {
+.glass-cursor[data-state="text"]::after {
   width: 2px;
   height: 18px;
   border-radius: 999px;
   box-shadow: 0 0 0 .5px var(--cursor-glint), 0 0 9px rgb(var(--cursor-silver) / .68);
   opacity: 1;
 }
-.glass-cursor[data-state="text"][data-pressed] .glass-cursor-shape::after {
-  width: 2px;
-  height: 15px;
-}
-@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  :root:not([data-glass-cursor-off]),
-  :root:not([data-glass-cursor-off]) :is(*, *::before, *::after):not(iframe) {
+@media (any-hover: hover) and (any-pointer: fine) {
+  :root[data-glass-cursor-ready],
+  :root[data-glass-cursor-ready] body,
+  :root[data-glass-cursor-ready] body :not(iframe),
+  :root[data-glass-cursor-ready] body *::before,
+  :root[data-glass-cursor-ready] body *::after {
     cursor: none !important;
   }
 }
@@ -1309,30 +1365,10 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 }
 
 [data-glass-cursor] { --glass-reactive: 1; }
-[data-glass-cursor-active] { --glass-reactive: 1; --glass-cursor-boost: 1.22; }
+[data-glass-cursor-active] { --glass-reactive: 1; --glass-cursor-boost: 1.12; }
 :where([data-glass-cursor-active]) {
   background-image: radial-gradient(ellipse 9rem 5rem at var(--glass-x, 50%) var(--glass-y, 50%),
-    rgb(var(--cursor-silver) / calc(var(--glass-intensity) * .16)), transparent 75%);
-}
-.glass-backdrop::before,
-.glass-backdrop::after {
-  content: "";
-  position: absolute;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--glass-orb-fill);
-  box-shadow: var(--glass-orb-rim), var(--glass-shadow);
-  opacity: .3;
-}
-.glass-backdrop::before {
-  width: clamp(9rem, 22vw, 24rem);
-  top: -5%;
-  right: -4%;
-}
-.glass-backdrop::after {
-  width: clamp(4rem, 8vw, 9rem);
-  bottom: 8%;
-  left: 3%;
+    rgb(var(--cursor-silver) / calc(var(--glass-intensity) * .10)), transparent 75%);
 }
 :is(h1,h2,.font-display) {
   font-family: var(--font-display), system-ui, sans-serif;
@@ -1391,13 +1427,13 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
   --glass-surface-fill: rgb(var(--card)/.88);
 }
 :is(.glass-popover,.os-window,[role=dialog].bg-card,dialog,.rounded-t-2xl.bg-card) {
-  --glass-surface-fill: rgb(var(--card)/.91);
+  --glass-surface-fill: rgb(var(--card)/.84);
 }
 @supports (backdrop-filter: blur(1px)) {
   @media (prefers-reduced-transparency: no-preference) {
     :is(.os-toolbar,.os-window,dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu],[role=listbox],.mobile-glass-header,
         aside.shell-island,.glass-popover,[data-app-tabbar]) {
-      backdrop-filter: blur(18px) saturate(140%);
+      backdrop-filter: blur(25px) saturate(128%);
     }
   }
 }
@@ -1405,7 +1441,7 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 .desk-heading h1 { font-size: clamp(2.25rem,5.6vw,5.35rem); letter-spacing: -.042em; line-height: 1.08; }
 .desk-search { border-radius: 1.25rem; padding-inline: 1.1rem; min-height: 3.45rem; }
 .reading-cover {
-  --glass-beam-strength: .32;
+  --glass-beam-strength: .22;
   color: white;
   background-color: #0a0a0a;
   background-image: var(--glass-reflection), radial-gradient(circle at 70% 0%,#ffffff10,transparent 45%),

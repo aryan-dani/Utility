@@ -9,7 +9,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   Compass,
   Cpu,
   Database,
@@ -135,7 +134,7 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
 
   return (
     <div
-      className={`bg-card transition-colors overflow-hidden content-visibility-auto ${
+      className={`subject-card transition-colors overflow-hidden content-visibility-auto ${
         isExpanded
           ? "shadow-md relative z-20 border-y border-border-strong"
           : "hover:bg-surface/30"
@@ -143,7 +142,16 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
     >
       <div
         onClick={() => onToggleExpand(subject.id)}
-        data-glass-cursor-no-snap=""
+        data-glass-row=""
+        role="button"
+        aria-expanded={isExpanded}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onToggleExpand(subject.id);
+          }
+        }}
         className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5 cursor-pointer transition-colors"
       >
         <div className="flex items-center gap-4 min-w-0">
@@ -215,17 +223,13 @@ export const SyllabusSubjectCard = memo(function SyllabusSubjectCard({
           </div>
 
           <div className="w-9 h-9 rounded-xl bg-surface border border-border flex items-center justify-center text-muted shrink-0">
-            {isExpanded ? (
-              <ChevronUp className="w-4.5 h-4.5" />
-            ) : (
-              <ChevronDown className="w-4.5 h-4.5" />
-            )}
+            <ChevronDown className={`w-4.5 h-4.5 transition-transform duration-300 ${isExpanded ? "rotate-180" : ""}`} />
           </div>
         </div>
       </div>
 
       {isExpanded && matchingResourcesByModule && (
-        <div className="border-t border-border/50 bg-surface/10">
+        <div className="subject-units border-t border-border/50 bg-surface/10">
           <div className="p-6 space-y-4">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted mb-1">
               <BookOpen className="w-3.5 h-3.5 text-foreground" />

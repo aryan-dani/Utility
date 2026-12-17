@@ -84,7 +84,7 @@ test("the glass cursor follows real controls and draws custom text beam over inp
   await trigger.hover();
   await expect(trigger).toHaveAttribute("data-glass-cursor-active", "");
   await expect(cursor).toHaveAttribute("data-state", "snapped");
-  const snappedWidth = (await trigger.boundingBox())!.width + 6;
+  const snappedWidth = (await trigger.boundingBox())!.width + 12;
   await expect.poll(() => shape.evaluate((element) => element.getBoundingClientRect().width)).toBeCloseTo(snappedWidth, 1);
 
   await cover.locator("strong").hover();
@@ -109,6 +109,45 @@ test("the glass cursor follows real controls and draws custom text beam over inp
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(cursor).toBeHidden();
   await expect(trigger).not.toHaveAttribute("data-glass-cursor-active", "");
+});
+
+test("the glass cursor bridges file gutters and follows a stationary mouse through scroll reversals", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const resources = Array.from({ length: 16 }, (_, i) => ({
+    ...example, id: "unit-" + i, title: "AISA Unit " + (i + 1) + ".pdf",
+  }));
+  await page.route("**/api/resources/list?*", route => route.fulfill({ json: { resources } }));
+  await page.goto(`/resources?${scope}`);
+  const files = page.locator(".file-entry-open");
+  const first = files.nth(1);
+  await first.hover();
+  await expect(first).toHaveAttribute("data-glass-cursor-active", "");
+  const cursor = page.locator(".glass-cursor");
+  await expect(cursor).toHaveCSS("--cursor-rim-opacity", "1.000");
+  const states = await first.evaluate(async element => {
+    const layer = document.querySelector<HTMLElement>(".glass-cursor")!;
+    const row = element.getBoundingClientRect();
+    const next = element.closest(".file-cell")!.nextElementSibling!.querySelector(".file-entry-open")!;
+    const pitch = next.getBoundingClientRect().y - row.y;
+    const history = [];
+    const start = window.scrollY;
+    for (const step of [.5, 1, 1.5, 2, 1.5, 1, .5, 0]) {
+      window.scrollTo({ top: start + pitch * step, behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      history.push(layer.dataset.state);
+    }
+    return history;
+  });
+  expect(states).toEqual(Array(8).fill("snapped"));
+  await expect(first).toHaveAttribute("data-glass-cursor-active", "");
+  await page.mouse.wheel(0, 150);
+  await expect(files.nth(3)).toHaveAttribute("data-glass-cursor-active", "");
+  await page.mouse.wheel(0, -150);
+  await expect(first).toHaveAttribute("data-glass-cursor-active", "");
+  await page.locator(".vault-library summary").hover();
+  await expect(page.locator(".vault-library summary")).toHaveAttribute("data-glass-cursor-active", "");
 });
 
 test("the glass cursor covers unmarked controls and hides native cursors everywhere", async ({ page }) => {
@@ -182,6 +221,11 @@ test("the glass cursor covers unmarked controls and hides native cursors everywh
   await action.hover();
   await expect(action).toHaveCSS("cursor", "none");
   await expect(dialog.locator(".glass-cursor")).toHaveAttribute("data-state", "snapped");
+  const center = (await action.boundingBox())!;
+  await expect.poll(async () => {
+    const rim = (await dialog.locator(".glass-cursor-shape").boundingBox())!;
+    return Math.abs(rim.x + rim.width / 2 - center.x - center.width / 2);
+  }).toBeLessThan(1);
 });
 
 test("the installed phone shell reserves dock space and separates Workspace from More", async ({ page }) => {
@@ -376,6 +420,7 @@ test("custom glass cursor covers every route, rendered PDF text layer, and uncli
   for (const path of routes) {
     await page.goto(path);
     await expect(page.locator("#main-content")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-glass-cursor-ready", "");
     const leaked = await page.evaluate(() =>
       Array.from(document.querySelectorAll("*:not(iframe)")).filter(
         (el) => getComputedStyle(el).cursor !== "none",
@@ -397,13 +442,14 @@ test("custom glass cursor covers every route, rendered PDF text layer, and uncli
   expect(badgeRect!.height).toBeGreaterThanOrEqual(18);
   expect(parentOverflowClip).toBe(false);
 
-  // Verify Vault row pointer mode and rendered PDF text-layer I-beam + unified PdfToolbar
+  // Vault rows snap to the open action. PDF text keeps its selection beam.
   await page.goto(`/resources?${scope}`);
   const cursor = page.locator(".glass-cursor");
   const openBtn = page.getByRole("button", { name: "Open AISA Unit 1" });
   await expect(openBtn).toBeVisible();
   await openBtn.hover();
-  await expect(cursor).toHaveAttribute("data-state", "pointer");
+  await expect(openBtn).toHaveAttribute("data-glass-cursor-active", "");
+  await expect(cursor).toHaveAttribute("data-state", "snapped");
 
   await openBtn.click();
   const toolbar = page.locator(".pdf-toolbar");

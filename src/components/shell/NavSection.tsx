@@ -16,31 +16,24 @@ export function NavSection({
   hideCollapsedDivider?: boolean;
   children: ReactNode;
 }) {
+  if (collapsed) {
+    return (
+      <div className="rail-section">
+        {!hideCollapsedDivider && <div className="rail-divider" aria-hidden />}
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-0.5">
       <div className="flex items-center px-2.5 relative overflow-hidden h-6">
-        <div
-          className="flex items-center gap-2 w-full transition-[opacity,transform] duration-200"
-          style={{
-            opacity: collapsed ? 0 : 1,
-            transform: collapsed ? "translateX(-6px)" : undefined,
-            pointerEvents: collapsed ? "none" : "auto",
-          }}
-        >
+        <div className="flex items-center gap-2 w-full">
           <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted truncate">
             {title}
           </span>
           <div className="h-px flex-1 bg-border" />
         </div>
-
-        {!hideCollapsedDivider && (
-          <div
-            className="absolute inset-0 flex items-center justify-center transition-opacity duration-200 pointer-events-none"
-            style={{ opacity: collapsed ? 1 : 0 }}
-          >
-            <div className="w-3.5 h-px rounded-full bg-border" />
-          </div>
-        )}
       </div>
       {children}
     </div>
@@ -81,7 +74,7 @@ export function CollapsibleNavSection({
         collapsed
         hideCollapsedDivider={hideCollapsedDivider}
       >
-        {open ? children : null}
+        {children}
       </NavSection>
     );
   }

@@ -781,7 +781,7 @@ export default function CommandPalette() {
   ]);
 
   useEffect(() => {
-    if (!listRef.current || filteredItems.length === 0) return;
+    if (interactionRef.current === "mouse" || !listRef.current || filteredItems.length === 0) return;
     const activeElem = listRef.current.querySelector(
       `[data-index="${selectedIndex}"]`,
     );
@@ -798,7 +798,7 @@ export default function CommandPalette() {
             {...motionSafe.fade}
             transition={{ duration: motionSafe.duration }}
             onClick={() => setCommandPaletteOpen(false)}
-            className="fixed inset-0 bg-background/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-background/55 backdrop-blur-md"
           />
 
           <motion.div

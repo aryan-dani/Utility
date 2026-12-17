@@ -259,7 +259,7 @@ export function KpiTile({
   icon: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-card p-4 sm:p-5 flex flex-col gap-3 min-h-[7.5rem]">
+    <div className="admin-metric glass-panel rounded-2xl border border-border p-4 sm:p-5 flex flex-col gap-3 min-h-[7.5rem]">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[10px] font-bold uppercase tracking-widest text-muted leading-tight">
           {label}

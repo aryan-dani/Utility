@@ -707,7 +707,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
     }, [pageCount, jumpValue, lockToPage]);
 
     return (
-      <div className="relative h-full w-full flex flex-col bg-background">
+      <div className="pdf-workspace relative h-full w-full flex flex-col">
         <PdfToolbar
           title={title}
           page={page}

@@ -5,6 +5,8 @@ import { useMotionSafe } from "@/lib/motion";
 
 export function FadeIn({
   children,
+  delay = 0,
+  y = 10,
   className,
 }: {
   children: React.ReactNode;
@@ -12,7 +14,14 @@ export function FadeIn({
   y?: number;
   className?: string;
 }) {
-  return <div className={className}>{children}</div>;
+  return (
+    <div
+      className={`motion-entrance ${className ?? ""}`}
+      style={{ "--entry-offset": y + "px", animationDelay: delay + "s" } as React.CSSProperties}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function ScaleButton({

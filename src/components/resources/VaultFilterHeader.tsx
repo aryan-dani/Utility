@@ -36,7 +36,7 @@ export const VaultFilterHeader = memo(function VaultFilterHeader({
 
   return (
     <div className="vault-filters flex flex-col gap-2 border-b border-border pb-2">
-      <div className="hidden lg:flex flex-col gap-1.5">
+      <div className="hidden lg:flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-wrap">
           <h2 className="text-xl font-bold text-foreground tracking-tight">
             {selectedSubject}
