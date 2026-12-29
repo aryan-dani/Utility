@@ -1,4 +1,4 @@
-import { getLanguageModel } from '@/lib/aiProvider';
+import { getLanguageModel, missingAiConfigMessage } from '@/lib/aiProvider';
 import { generateText } from 'ai';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { isAuthFailure, requireUser } from '@/lib/apiAuth';
@@ -10,6 +10,11 @@ export const maxDuration = 30;
 export async function GET(request: Request) {
   const auth = await requireUser(request);
   if (isAuthFailure(auth)) return auth;
+
+  const missingAi = missingAiConfigMessage();
+  if (missingAi) {
+    return NextResponse.json({ error: missingAi }, { status: 503 });
+  }
 
   const rate = await enforceAiRateLimit(auth.uid, "summarize", 20, 60_000);
   if (!rate.allowed) {

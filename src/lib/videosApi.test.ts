@@ -9,11 +9,24 @@ const LIST = "/v1/videos?academic_year=2026-2027&branch=AIDS&semester=5";
 
 describe("videosFetch", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
+  it("does not request the production API when no origins are configured", async () => {
+    vi.stubEnv("NEXT_PUBLIC_UTILITY_API_ORIGINS", "");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(videosFetch(LIST)).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("requests the catalog while the shared health breaker is open", async () => {
+    vi.stubEnv(
+      "NEXT_PUBLIC_UTILITY_API_ORIGINS",
+      "https://api.utilityos.tech,https://utility-api.aryandani.com",
+    );
     const setItem = vi.fn();
     vi.stubGlobal("sessionStorage", {
       getItem: (key: string) =>
@@ -38,6 +51,10 @@ describe("videosFetch", () => {
   });
 
   it("tries the next origin when the first read fails", async () => {
+    vi.stubEnv(
+      "NEXT_PUBLIC_UTILITY_API_ORIGINS",
+      "https://api.utilityos.tech,https://utility-api.aryandani.com",
+    );
     const fetchMock = vi
       .fn()
       .mockRejectedValueOnce(new Error("slow"))

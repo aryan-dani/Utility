@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase/auth";
+import { isFirebaseClientConfigured } from "@/lib/firebase/app";
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import AppLink from "@/components/ui/AppLink";
@@ -215,6 +216,12 @@ function LoginContent() {
             description="Access your notes, study plans and reviews."
           />
 
+          {!isFirebaseClientConfigured() && (
+            <div className="mb-5 text-sm text-foreground bg-foreground/5 border border-border p-3 rounded-lg">
+              Sign-in is not configured. Add the NEXT_PUBLIC_FIREBASE values from .env.example to .env.local, then restart the dev server.
+            </div>
+          )}
+
           {error && (
             <div className="mb-5 text-sm text-destructive bg-destructive/10 border border-destructive/20 p-3 rounded-lg">
               {error}
@@ -381,6 +388,16 @@ function LoginContent() {
             privacy policy
           </AppLink>
           .
+        </p>
+        <p className="text-center text-xs text-muted/80 mt-2">
+          <a
+            href="https://github.com/aryan-dani/Utility"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-foreground hover:underline"
+          >
+            Source code
+          </a>
         </p>
       </div>
     </div>

@@ -5,6 +5,7 @@ import AppLink from "@/components/ui/AppLink";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowLeft, Layers, Loader2, Eye, EyeOff } from "lucide-react";
 import { auth } from "@/lib/firebase/auth";
+import { isFirebaseClientConfigured } from "@/lib/firebase/app";
 import {
   createUserWithEmailAndPassword,
 } from "firebase/auth";
@@ -186,6 +187,12 @@ function SignupContent() {
             description="Enter an email and password (at least 6 characters), then tap Create account."
           />
 
+          {!isFirebaseClientConfigured() && (
+            <div className="mb-5 text-sm text-foreground bg-foreground/5 border border-border p-3 rounded-lg">
+              Sign-in is not configured. Add the NEXT_PUBLIC_FIREBASE values from .env.example to .env.local, then restart the dev server.
+            </div>
+          )}
+
           {error && (
             <div className="mb-5 text-sm text-destructive bg-destructive/10 border border-destructive/20 p-3 rounded-lg">
               {error}
@@ -337,6 +344,16 @@ function SignupContent() {
             privacy policy
           </AppLink>
           .
+        </p>
+        <p className="text-center text-xs text-muted/80 mt-2">
+          <a
+            href="https://github.com/aryan-dani/Utility"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-foreground hover:underline"
+          >
+            Source code
+          </a>
         </p>
       </div>
     </div>

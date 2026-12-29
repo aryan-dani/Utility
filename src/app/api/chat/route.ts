@@ -1,4 +1,4 @@
-import { getLanguageModel } from "@/lib/aiProvider";
+import { getLanguageModel, missingAiConfigMessage } from "@/lib/aiProvider";
 import {
   createUIMessageStream,
   createUIMessageStreamResponse,
@@ -164,6 +164,14 @@ function citationScrubTransform(validMarkers: Set<string>) {
 export async function POST(req: Request) {
   const auth = await requireUser(req);
   if (isAuthFailure(auth)) return auth;
+
+  const missingAi = missingAiConfigMessage();
+  if (missingAi) {
+    return new Response(JSON.stringify({ error: missingAi }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
 
   const rate = await enforceAiRateLimit(auth.uid, "chat", 30, 60_000);
   if (!rate.allowed) {

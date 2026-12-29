@@ -3,6 +3,7 @@ import {
   DEFAULT_BEDROCK_CHAT_MODEL,
   DEFAULT_BEDROCK_FAST_MODEL,
   isBedrockConfigured,
+  missingAiConfigMessage,
   resolveAiProvider,
   resolveModelId,
 } from "./aiProvider";
@@ -48,6 +49,11 @@ describe("aiProvider", () => {
       provider: "groq",
       fellBackFromBedrock: true,
     });
+  });
+
+  it("reports a missing Groq key when Bedrock is not configured", () => {
+    expect(missingAiConfigMessage({})).toMatch(/GROQ_API_KEY/);
+    expect(missingAiConfigMessage({ GROQ_API_KEY: "gsk_test" })).toBeNull();
   });
 
   it("resolves default and overridden model IDs per tier", () => {

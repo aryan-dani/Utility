@@ -1,4 +1,4 @@
-import { getLanguageModel } from '@/lib/aiProvider';
+import { getLanguageModel, missingAiConfigMessage } from '@/lib/aiProvider';
 import { generateText } from 'ai';
 import { isAuthFailure, requireUser } from '@/lib/apiAuth';
 import { enforceAiRateLimit } from '@/lib/rateLimit';
@@ -16,6 +16,14 @@ const parseSchema = z.object({
 export async function POST(req: Request) {
   const auth = await requireUser(req);
   if (isAuthFailure(auth)) return auth;
+
+  const missingAi = missingAiConfigMessage();
+  if (missingAi) {
+    return new Response(JSON.stringify({ error: missingAi }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   const rate = await enforceAiRateLimit(auth.uid, 'planner-parse', 15, 60_000);
   if (!rate.allowed) {

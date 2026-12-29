@@ -18,24 +18,46 @@ function orderedApiOrigins() {
     : origins;
 }
 
-export function apiOrigins(): string[] {
-  const raw =
-    process.env.NEXT_PUBLIC_UTILITY_API_ORIGINS ||
-    "https://api.utilityos.tech,https://utility-api.aryandani.com";
+const PRODUCTION_API_ORIGINS =
+  "https://api.utilityos.tech,https://utility-api.aryandani.com";
+const PRODUCTION_FILES_ORIGINS =
+  "https://files.utilityos.tech,https://utility-files.aryandani.com";
+
+/**
+ * Live hosts only when this process is Vercel production, or the page itself
+ * is a production host. Local and preview stay empty unless origins are set.
+ */
+function productionFallback(kind: "api" | "files"): string {
+  if (process.env.VERCEL_ENV === "production") {
+    return kind === "api" ? PRODUCTION_API_ORIGINS : PRODUCTION_FILES_ORIGINS;
+  }
+  if (typeof window === "undefined") return "";
+  const host = window.location.hostname;
+  if (
+    host !== "utilityos.tech" &&
+    host !== "www.utilityos.tech" &&
+    host !== "planner-flax-six.vercel.app"
+  ) {
+    return "";
+  }
+  return kind === "api" ? PRODUCTION_API_ORIGINS : PRODUCTION_FILES_ORIGINS;
+}
+
+function parseOrigins(raw: string): string[] {
   return raw
     .split(",")
     .map((s) => s.trim().replace(/\/$/, ""))
     .filter(Boolean);
 }
 
+export function apiOrigins(): string[] {
+  const raw = process.env.NEXT_PUBLIC_UTILITY_API_ORIGINS?.trim();
+  return parseOrigins(raw || productionFallback("api"));
+}
+
 export function filesOrigins(): string[] {
-  const raw =
-    process.env.NEXT_PUBLIC_UTILITY_FILES_ORIGINS ||
-    "https://files.utilityos.tech,https://utility-files.aryandani.com";
-  return raw
-    .split(",")
-    .map((s) => s.trim().replace(/\/$/, ""))
-    .filter(Boolean);
+  const raw = process.env.NEXT_PUBLIC_UTILITY_FILES_ORIGINS?.trim();
+  return parseOrigins(raw || productionFallback("files"));
 }
 
 function breakerOpen(): boolean {

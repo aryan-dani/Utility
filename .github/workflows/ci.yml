@@ -56,7 +56,12 @@ jobs:
           npm run migrate --prefix server
           npm run test:integration --prefix server
       # Same credential-less Next build as local `npm run ci` / husky pre-push.
+      # Playwright intercepts file reads, but the reader still needs a files host
+      # in the client bundle. These hosts are not the production servers.
       - run: npm run ci:build
+        env:
+          NEXT_PUBLIC_UTILITY_API_ORIGINS: https://api.example.test
+          NEXT_PUBLIC_UTILITY_FILES_ORIGINS: https://files.example.test
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - name: Upload visual test failures

@@ -59,6 +59,19 @@ const firebaseConfig = {
     "placeholder-app-id",
 };
 
+export function isFirebaseClientConfigured(): boolean {
+  const apiKey = cleanEnvValue(process.env.NEXT_PUBLIC_FIREBASE_API_KEY);
+  const projectId = cleanEnvValue(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+  const appId = cleanEnvValue(process.env.NEXT_PUBLIC_FIREBASE_APP_ID);
+  return Boolean(
+    apiKey &&
+      projectId &&
+      appId &&
+      !apiKey.includes("placeholder") &&
+      !projectId.includes("placeholder"),
+  );
+}
+
 export function getFirebaseApp() {
   return getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 }

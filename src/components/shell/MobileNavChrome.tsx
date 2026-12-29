@@ -244,6 +244,15 @@ export function MobileNavChrome({
               <div className="flex flex-wrap gap-x-4 border-t border-border/60 text-sm text-muted">
                 <AppLink href="/privacy" className="inline-flex min-h-11 items-center" onClick={() => setPanel(null)}>Privacy</AppLink>
                 <AppLink href="/account/delete" className="inline-flex min-h-11 items-center" onClick={() => setPanel(null)}>Delete account</AppLink>
+                <a
+                  href="https://github.com/aryan-dani/Utility"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center"
+                  onClick={() => setPanel(null)}
+                >
+                  Source code
+                </a>
               </div>
             </div>
           )}
