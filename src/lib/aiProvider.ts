@@ -12,6 +12,13 @@ export const DEFAULT_BEDROCK_FAST_MODEL = "us.amazon.nova-micro-v1:0";
 
 type EnvMap = Record<string, string | undefined>;
 
+export function missingAiConfigMessage(envMap: EnvMap = process.env): string | null {
+  const { provider } = resolveAiProvider(envMap);
+  if (provider === "bedrock") return null;
+  if (envMap.GROQ_API_KEY?.trim()) return null;
+  return "AI is not configured. Set GROQ_API_KEY, or set AI_PROVIDER=bedrock with AWS credentials.";
+}
+
 export function isBedrockConfigured(envMap: EnvMap = process.env): boolean {
   if (envMap.AWS_BEARER_TOKEN_BEDROCK?.trim()) return true;
   return Boolean(
