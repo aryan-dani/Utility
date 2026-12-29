@@ -744,6 +744,15 @@ export function SidebarDock({
               >
                 Aryan Dani
               </a>
+              {" · "}
+              <a
+                href="https://github.com/aryan-dani/Utility"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline hover:text-foreground text-muted/80 transition-colors rounded-md px-1"
+              >
+                Source code
+              </a>
             </p>
           )}
         </div>

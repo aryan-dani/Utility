@@ -96,6 +96,14 @@ export default function Footer() {
             </p>
             <div className="flex items-center gap-6">
               <a
+                href="https://github.com/aryan-dani/Utility"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-muted/60 hover:text-foreground transition-colors"
+              >
+                Source code
+              </a>
+              <a
                 href="https://www.aryandani.com"
                 target="_blank"
                 rel="noopener noreferrer"
