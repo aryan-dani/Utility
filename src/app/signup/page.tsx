@@ -345,6 +345,16 @@ function SignupContent() {
           </AppLink>
           .
         </p>
+        <p className="text-center text-xs text-muted/80 mt-2">
+          <a
+            href="https://github.com/aryan-dani/Utility"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-foreground hover:underline"
+          >
+            Source code
+          </a>
+        </p>
       </div>
     </div>
   );

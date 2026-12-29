@@ -20,6 +20,14 @@ export default function Offline() {
       <ButtonLink href="/" className="mt-5">
         Return to Home
       </ButtonLink>
+      <a
+        href="https://github.com/aryan-dani/Utility"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-3 text-xs text-muted hover:text-foreground"
+      >
+        Source code
+      </a>
     </div>
   );
 }
