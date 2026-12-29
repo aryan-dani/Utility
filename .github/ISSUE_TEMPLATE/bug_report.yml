@@ -1,0 +1,26 @@
+name: Bug report
+description: Report something that is broken
+title: ""
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw.
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Route or command
+      description: For example /resources or npm run test.
+  - type: input
+    id: environment
+    attributes:
+      label: Browser or Node version
+  - type: textarea
+    id: extra
+    attributes:
+      label: Extra detail
+      description: Do not include student data, tokens, or secrets.
