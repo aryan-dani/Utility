@@ -110,7 +110,7 @@
     "basic-ftp": "6.2.2",
     "proxy-addr": "2.0.8",
     "braces": "file:./scripts/vendor/braces",
-    "postcss-selector-parser": "7.1.6",
+    "postcss-selector-parser": "7.2.1",
     "@google-cloud/pubsub": "6.1.0",
     "sharp": "0.35.5",
     "@modelcontextprotocol/sdk": "1.32.1",
