@@ -715,24 +715,44 @@ export function SidebarDock({
 
         <div className="flex justify-center pt-0.5 border-t border-border/20">
           {isCollapsed ? (
-            <DockTooltip label="Crafted by Aryan Dani">
-              {({ ref, onMouseEnter, onMouseLeave, onFocus, onBlur }) => (
-                <a
-                  ref={ref as React.RefObject<HTMLAnchorElement>}
-                  href="https://www.aryandani.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onMouseEnter={onMouseEnter}
-                  onMouseLeave={onMouseLeave}
-                  onFocus={onFocus}
-                  onBlur={onBlur}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-[9px] font-black tracking-wider text-muted/55 hover:text-foreground hover:bg-surface/80 transition-colors"
-                  aria-label="Crafted by Aryan Dani"
-                >
-                  AD
-                </a>
-              )}
-            </DockTooltip>
+            <div className="flex flex-col items-center gap-0.5 py-0.5">
+              <DockTooltip label="Crafted by Aryan Dani">
+                {({ ref, onMouseEnter, onMouseLeave, onFocus, onBlur }) => (
+                  <a
+                    ref={ref as React.RefObject<HTMLAnchorElement>}
+                    href="https://www.aryandani.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onMouseEnter={onMouseEnter}
+                    onMouseLeave={onMouseLeave}
+                    onFocus={onFocus}
+                    onBlur={onBlur}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-[9px] font-black tracking-wider text-muted/55 hover:text-foreground hover:bg-surface/80 transition-colors"
+                    aria-label="Crafted by Aryan Dani"
+                  >
+                    AD
+                  </a>
+                )}
+              </DockTooltip>
+              <DockTooltip label="Source code">
+                {({ ref, onMouseEnter, onMouseLeave, onFocus, onBlur }) => (
+                  <a
+                    ref={ref as React.RefObject<HTMLAnchorElement>}
+                    href="https://github.com/aryan-dani/Utility"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onMouseEnter={onMouseEnter}
+                    onMouseLeave={onMouseLeave}
+                    onFocus={onFocus}
+                    onBlur={onBlur}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-[9px] font-black tracking-wider text-muted/55 hover:text-foreground hover:bg-surface/80 transition-colors"
+                    aria-label="Source code"
+                  >
+                    Src
+                  </a>
+                )}
+              </DockTooltip>
+            </div>
           ) : (
             <p className="text-[10px] text-muted/50 text-center tracking-tight font-semibold py-0.5">
               Crafted by{" "}
