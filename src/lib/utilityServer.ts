@@ -18,24 +18,40 @@ function orderedApiOrigins() {
     : origins;
 }
 
-export function apiOrigins(): string[] {
-  const raw =
-    process.env.NEXT_PUBLIC_UTILITY_API_ORIGINS ||
-    "https://api.utilityos.tech,https://utility-api.aryandani.com";
+const PRODUCTION_API_ORIGINS =
+  "https://api.utilityos.tech,https://utility-api.aryandani.com";
+const PRODUCTION_FILES_ORIGINS =
+  "https://files.utilityos.tech,https://utility-files.aryandani.com";
+
+/** Live hosts only. A local clone must not call these unless the page itself is production. */
+function productionPageFallback(kind: "api" | "files"): string {
+  if (typeof window === "undefined") return "";
+  const host = window.location.hostname;
+  if (
+    host !== "utilityos.tech" &&
+    host !== "www.utilityos.tech" &&
+    host !== "planner-flax-six.vercel.app"
+  ) {
+    return "";
+  }
+  return kind === "api" ? PRODUCTION_API_ORIGINS : PRODUCTION_FILES_ORIGINS;
+}
+
+function parseOrigins(raw: string): string[] {
   return raw
     .split(",")
     .map((s) => s.trim().replace(/\/$/, ""))
     .filter(Boolean);
 }
 
+export function apiOrigins(): string[] {
+  const raw = process.env.NEXT_PUBLIC_UTILITY_API_ORIGINS?.trim();
+  return parseOrigins(raw || productionPageFallback("api"));
+}
+
 export function filesOrigins(): string[] {
-  const raw =
-    process.env.NEXT_PUBLIC_UTILITY_FILES_ORIGINS ||
-    "https://files.utilityos.tech,https://utility-files.aryandani.com";
-  return raw
-    .split(",")
-    .map((s) => s.trim().replace(/\/$/, ""))
-    .filter(Boolean);
+  const raw = process.env.NEXT_PUBLIC_UTILITY_FILES_ORIGINS?.trim();
+  return parseOrigins(raw || productionPageFallback("files"));
 }
 
 function breakerOpen(): boolean {

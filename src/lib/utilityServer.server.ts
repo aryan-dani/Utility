@@ -6,10 +6,14 @@
 const TIMEOUT_MS = 4000;
 
 function apiUrl(): string {
-  return (
-    process.env.UTILITY_API_URL ||
-    "https://api.utilityos.tech"
-  ).replace(/\/$/, "");
+  const configured = process.env.UTILITY_API_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+  // Production on Vercel keeps the live API when the env var is unset.
+  // Local and preview builds do not call it.
+  if (process.env.VERCEL_ENV === "production") {
+    return "https://api.utilityos.tech";
+  }
+  return "";
 }
 
 export async function utilityInternalFetch(
@@ -17,9 +21,10 @@ export async function utilityInternalFetch(
   init: { method?: string; body?: unknown; timeoutMs?: number } = {},
 ): Promise<Response | null> {
   const secret = process.env.UTILITY_API_SECRET;
-  if (!secret) return null;
+  const base = apiUrl();
+  if (!secret || !base) return null;
   try {
-    return await fetch(`${apiUrl()}${path}`, {
+    return await fetch(`${base}${path}`, {
       method: init.method || (init.body !== undefined ? "POST" : "GET"),
       headers: {
         "X-Utility-Key": secret,
