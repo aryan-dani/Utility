@@ -26,13 +26,14 @@ You need Node.js 24 and npm 10 or newer.
 git clone https://github.com/aryan-dani/Utility.git
 cd Utility
 npm install
+npm ci --prefix server
 cp .env.example .env.local
 npm run dev
 ```
 
 Fill in `.env.local` with your own Firebase project and, if you want AI answers, a Groq key. Leave the home-server URLs empty unless you are running that server. A fresh clone does not call the production API or file hosts.
 
-The companion server lives in `server/`. It needs PostgreSQL. See the README.
+The companion server lives in `server/`. It needs PostgreSQL. Copy `server/.env.example` to `server/.env`. `npm run migrate` and `npm run dev` in `server/` load that file. See the README.
 
 ## Checks
 

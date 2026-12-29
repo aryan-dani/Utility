@@ -63,6 +63,7 @@ Prerequisites: Node.js 24 and npm 10 or newer.
 git clone https://github.com/aryan-dani/Utility.git
 cd Utility
 npm install
+npm ci --prefix server
 cp .env.example .env.local
 npm run dev
 ```
@@ -85,11 +86,13 @@ npm run test
 
 ```bash
 cd server
-npm install
+npm ci
 cp .env.example .env
 npm run migrate
 npm run dev
 ```
+
+`npm run migrate` and `npm run dev` load `server/.env`.
 
 PostgreSQL is required. See `server/.env.example`.
 
