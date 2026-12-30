@@ -92,6 +92,15 @@ export const PdfPage = memo(function PdfPage({
     };
   }, [pdf, pdfjs, pageNumber, scale, onHeight, onPaint]);
 
+  // Leaving the window frees the bitmap and decoded images; pdf.js otherwise keeps both for every page visited.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      if (canvas) canvas.width = canvas.height = 0;
+      void pdf.getPage(pageNumber).then((page) => page.cleanup()).catch(() => {});
+    };
+  }, [pdf, pageNumber]);
+
   // Apply search hit classes without repainting the PDF canvas on keystrokes.
   useEffect(() => {
     const divs = textDivsRef.current;
