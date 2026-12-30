@@ -237,10 +237,7 @@ function SelectInner<T extends string | number>({
         {isOpen && (
           <m.div
             {...motionSafe.menu}
-            transition={{
-              duration: motionSafe.durations.fast,
-              ease: motionSafe.ease,
-            }}
+            style={{ originY: 0 }}
             className={cn(
               "absolute top-full mt-1.5 z-dropdown",
               "glass-panel glass-popover border rounded-2xl shadow-popover overflow-hidden",

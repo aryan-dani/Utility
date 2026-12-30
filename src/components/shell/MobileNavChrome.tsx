@@ -1,7 +1,9 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { ScopeSelector, Sheet } from "@/components/shell/lazyOverlays";
+import { preloadWhenIdle } from "@/lib/preloadable";
 import AppLink from "@/components/ui/AppLink";
 import {
   ChevronDown,
@@ -23,16 +25,6 @@ const NavUserMenu = dynamic(() => import("@/components/NavUserMenu"), {
   ssr: false,
   loading: () => <div className="w-10 h-10 skeleton rounded-xl" aria-hidden />,
 });
-
-const Sheet = dynamic(
-  () => import("@/components/ui/Sheet").then((mod) => ({ default: mod.Sheet })),
-  { ssr: false },
-);
-
-const ScopeSelector = dynamic(
-  () => import("@/components/academic/ScopeSelector").then((mod) => ({ default: mod.ScopeSelector })),
-  { ssr: false },
-);
 
 export type MobilePanel = "workspace" | "more" | null;
 
@@ -79,6 +71,15 @@ export function MobileNavChrome({
   isActive: (href: string) => boolean;
   scopedHref: (href: string) => string;
 }) {
+  // The last panel stays rendered while the sheet slides away.
+  const [shownPanel, setShownPanel] = useState<MobilePanel>(panel);
+  if (panel && panel !== shownPanel) setShownPanel(panel);
+
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    return preloadWhenIdle(Sheet, ScopeSelector);
+  }, []);
+
   return (
     <>
       <header
@@ -156,9 +157,9 @@ export function MobileNavChrome({
         ]}
       />
 
-      {panel && (
-        <Sheet open onClose={() => setPanel(null)} title={panel === "workspace" ? "Workspace" : "More"}>
-          {panel === "workspace" ? (
+      {shownPanel && (
+        <Sheet open={panel !== null} onClose={() => setPanel(null)} title={shownPanel === "workspace" ? "Workspace" : "More"}>
+          {shownPanel === "workspace" ? (
             <ScopeSelector
               academicYear={academicYear}
               branch={branch}

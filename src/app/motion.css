@@ -1,0 +1,51 @@
+/*
+ * Shared motion and glass surfaces. Spring values mirror MOTION_SPRING in
+ * src/lib/motion.ts. Animate transform and opacity only.
+ */
+:root {
+  --motion-press: 90ms;
+  --motion-hover: 140ms;
+  --motion-exit: 130ms;
+  --spring-snappy: var(--ease-out-premium);
+  --spring-snappy-duration: 350ms;
+  --spring-liquid: var(--ease-out-premium);
+  --spring-liquid-duration: 500ms;
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --spring-snappy: linear(0, 0.047, 0.159, 0.291, 0.431, 0.557, 0.669, 0.759, 0.831, 0.888, 0.929, 0.959, 0.979, 0.992, 1.001, 1.005, 1.008, 1.008, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1);
+    --spring-liquid: linear(0, 0.068, 0.227, 0.413, 0.594, 0.753, 0.874, 0.96, 1.016, 1.046, 1.058, 1.058, 1.05, 1.04, 1.029, 1.019, 1.011, 1.004, 1, 0.998, 0.997, 0.997, 0.997, 0.997, 1);
+  }
+}
+
+/*
+ * Small floating glass: toasts, tooltips, floating bars. No backdrop blur, so it
+ * stays cheap over scrolling content. globals.css adds the pointer light.
+ */
+.glass-float {
+  --glass-surface-fill: rgb(var(--card) / .95);
+  border: 1px solid rgb(var(--foreground) / var(--glass-edge));
+  background-color: var(--glass-surface-fill);
+}
+
+/* CSS-only entrances for surfaces that do not use framer-motion. */
+.motion-pop { animation: motion-pop var(--spring-snappy-duration) var(--spring-snappy) backwards; }
+.motion-rise { animation: motion-rise var(--spring-liquid-duration) var(--spring-liquid) backwards; }
+.motion-fade { animation: motion-fade var(--motion-hover) var(--ease-out-premium) backwards; }
+
+@keyframes motion-fade {
+  from { opacity: 0; }
+}
+
+@keyframes motion-pop {
+  from { opacity: 0; transform: translateY(8px) scale(.96); }
+}
+
+@keyframes motion-rise {
+  from { opacity: 0; transform: translateY(16px) scale(.94); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-pop, .motion-rise, .motion-fade { animation: none; }
+}

@@ -62,8 +62,6 @@ export function DockTooltip({
     }, 50);
   };
 
-  const tip = motionSafe.tooltip;
-
   return (
     <>
       {children({
@@ -80,25 +78,13 @@ export function DockTooltip({
             {open && coords && !disabled && (
               <m.div
                 key="dock-tooltip"
-                initial={
-                  tip.initial === false
-                    ? false
-                    : { ...tip.initial, y: "-50%" }
-                }
-                animate={{ ...tip.animate, y: "-50%" }}
-                exit={
-                  "exit" in tip && tip.exit
-                    ? { ...tip.exit, y: "-50%" }
-                    : { opacity: 0, y: "-50%" }
-                }
-                transition={{
-                  duration: motionSafe.durations.fast,
-                  ease: motionSafe.ease,
-                }}
+                {...motionSafe.tooltip}
                 style={{
                   position: "fixed",
                   top: coords.top,
                   left: coords.left,
+                  translate: "0 -50%",
+                  originX: 0,
                   zIndex: 9999,
                   pointerEvents: "none",
                 }}

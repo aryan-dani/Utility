@@ -96,10 +96,7 @@ export function ShareModal({
       <motion.div
         ref={dialogRef}
         tabIndex={-1}
-        initial={motionSafe.pop.initial}
-        animate={motionSafe.pop.animate}
-        exit={motionSafe.reduce ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
+        {...motionSafe.pop}
         onClick={(e) => e.stopPropagation()}
         className="bg-card border border-border w-full max-w-lg shadow-popover rounded-2xl overflow-hidden max-h-[85vh] flex flex-col outline-none"
       >

@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import { Suspense } from 'react';
 import './globals.css';
 import './workspace.css';
+import './motion.css';
 import Navigation from '@/components/Navigation';
 import ConditionalFooter from '@/components/ConditionalFooter';
 import Footer from '@/components/Footer';

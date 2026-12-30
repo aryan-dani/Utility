@@ -11,24 +11,18 @@ import { CampusOriginGuard } from "@/components/CampusOriginGuard";
 import { CommandShortcuts } from "@/components/CommandShortcuts";
 import { useIsStandalone } from "@/lib/pwa/displayMode";
 import { useAcademicStore } from "@/store/academicStore";
+import { CommandPalette } from "@/components/shell/lazyOverlays";
+import { preloadWhenIdle } from "@/lib/preloadable";
 
-const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
 const PwaUpdater = dynamic(() => import("./pwa/PwaUpdater"), { ssr: false });
 
 function CommandPaletteHost() {
   const open = useAcademicStore((s) => s.isCommandPaletteOpen);
   const [ready, setReady] = useState(false);
+  // Stays mounted after the first open so the palette can animate closed.
+  if (open && !ready) setReady(true);
 
-  useEffect(() => {
-    if (!open || ready) return;
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) setReady(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, ready]);
+  useEffect(() => preloadWhenIdle(CommandPalette), []);
 
   if (!ready) return null;
   return <CommandPalette />;

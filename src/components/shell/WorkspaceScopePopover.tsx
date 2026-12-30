@@ -1,18 +1,12 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m } from "framer-motion";
 import type { AcademicYear, Branch, Semester } from "@/store/academicStore";
 import { useMotionSafe } from "@/lib/motion";
-
-const ScopeSelector = dynamic(
-  () => import("@/components/academic/ScopeSelector").then((mod) => ({ default: mod.ScopeSelector })),
-  {
-    ssr: false,
-    loading: () => <div className="h-24 w-full skeleton rounded-xl" aria-hidden />,
-  },
-);
+import { preloadWhenIdle } from "@/lib/preloadable";
+import { ScopeSelector } from "@/components/shell/lazyOverlays";
 
 export type ScopeCoords = { top: number; left: number; width: number };
 
@@ -37,41 +31,21 @@ export function WorkspaceScopePopover({
 }) {
   const motionSafe = useMotionSafe();
 
+  useEffect(() => preloadWhenIdle(ScopeSelector), []);
+
   return createPortal(
     <AnimatePresence>
       {open && coords && (
         <m.div
           ref={panelRef}
-          initial={
-            motionSafe.reduce
-              ? false
-              : {
-                  opacity: 0,
-                  scale: 0.96,
-                  y: isCollapsed ? 0 : 4,
-                  x: isCollapsed ? -6 : 0,
-                }
-          }
-          animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-          exit={
-            motionSafe.reduce
-              ? undefined
-              : {
-                  opacity: 0,
-                  scale: 0.96,
-                  y: isCollapsed ? 0 : 4,
-                  x: isCollapsed ? -6 : 0,
-                }
-          }
-          transition={{
-            duration: motionSafe.durations.fast,
-            ease: motionSafe.ease,
-          }}
+          {...(isCollapsed ? motionSafe.tooltip : motionSafe.menu)}
           style={{
             position: "fixed",
             top: coords.top,
             left: coords.left,
             width: coords.width,
+            originX: isCollapsed ? 0 : 0.5,
+            originY: 0,
             zIndex: 120,
           }}
           className="glass-panel glass-popover border rounded-2xl p-3"

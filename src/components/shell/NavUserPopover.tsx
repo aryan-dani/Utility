@@ -35,37 +35,15 @@ export function NavUserPopover({
       {open && coords && (
         <m.div
           ref={panelRef}
-          initial={
-            motionSafe.reduce
-              ? false
-              : {
-                  opacity: 0,
-                  y: collapsed ? 0 : 4,
-                  x: collapsed ? -6 : 0,
-                  scale: 0.96,
-                }
-          }
-          animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
-          exit={
-            motionSafe.reduce
-              ? undefined
-              : {
-                  opacity: 0,
-                  y: collapsed ? 0 : 4,
-                  x: collapsed ? -6 : 0,
-                  scale: 0.96,
-                }
-          }
-          transition={{
-            duration: motionSafe.durations.fast,
-            ease: motionSafe.ease,
-          }}
+          {...(collapsed ? motionSafe.tooltip : motionSafe.menu)}
           style={{
             position: "fixed",
             left: coords.left,
             width: coords.width,
             top: coords.top,
             bottom: coords.bottom,
+            originX: collapsed ? 0 : 0.5,
+            originY: coords.bottom === undefined ? 0 : 1,
             zIndex: 150,
           }}
           className="glass-panel glass-popover border rounded-2xl overflow-hidden p-1.5 flex flex-col gap-0.5"

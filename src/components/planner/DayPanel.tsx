@@ -53,10 +53,7 @@ export const DayPanel = memo(function DayPanel({
       <motion.div
         ref={dialogRef}
         tabIndex={-1}
-        initial={motionSafe.pop.initial}
-        animate={motionSafe.pop.animate}
-        exit={motionSafe.reduce ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
+        {...motionSafe.pop}
         onClick={(e) => e.stopPropagation()}
         className="bg-card border border-border w-full max-w-lg shadow-popover rounded-2xl flex flex-col max-h-[85vh] outline-none"
       >

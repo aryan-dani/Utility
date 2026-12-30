@@ -778,9 +778,9 @@ export function SidebarDock({
         </div>
       </div>
 
-      {isClient && scopeOpen && showSelectors && (
+      {isClient && showSelectors && (
         <WorkspaceScopePopover
-          open={scopeOpen && showSelectors}
+          open={scopeOpen}
           coords={scopeCoords}
           panelRef={scopePanelRef}
           isCollapsed={isCollapsed}

@@ -1383,7 +1383,7 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
 }
 pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 /* Paint the pointer light into backgrounds, below all text and controls. */
-:is(.glass-panel,.glass-popover,.shell-island,.os-window,.reading-cover,.desk-search,.desk-grid > section,
+:is(.glass-panel,.glass-popover,.glass-float,.shell-island,.os-window,.reading-cover,.desk-search,.desk-grid > section,
     .desk-tools,.os-toolbar,.viewer-fullscreen-chrome,.vault-filters,[data-app-tabbar],
     [role=menu],[role=listbox],dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,[data-auth-page] > .max-w-sm,
     .bg-card:is(.rounded-xl,.rounded-2xl,.rounded-3xl),
