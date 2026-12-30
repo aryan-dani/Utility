@@ -73,6 +73,7 @@ async function triggerGithubSyncWorkflow() {
         "X-GitHub-Api-Version": "2022-11-28",
       },
       body: JSON.stringify({ ref: "main" }),
+      signal: AbortSignal.timeout(10_000),
     },
   );
 
