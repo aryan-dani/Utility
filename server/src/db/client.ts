@@ -25,6 +25,12 @@ export function getPool(statementTimeoutMs?: number): pg.Pool {
       idleTimeoutMillis: 30_000,
       ...(timeout > 0 ? { statement_timeout: timeout } : {}),
     });
+    // An unhandled 'error' event exits the process, and Postgres restarting or dropping a
+    // connection raises one. Each client logs its own, including while checked out.
+    pool.on("connect", (client) => {
+      client.on("error", (err) => console.error("postgres connection lost:", err.message));
+    });
+    pool.on("error", () => {});
   }
   return pool;
 }

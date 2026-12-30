@@ -11,6 +11,7 @@ import { stateRoutes } from "./routes/state.js";
 import { publicRoutes } from "./routes/public.js";
 import { internalRoutes } from "./routes/internal.js";
 import { env } from "../lib/env.js";
+import { closeDb } from "../db/client.js";
 
 const app = new Hono();
 
@@ -42,4 +43,15 @@ const port = env().PORT;
 // Bind all interfaces inside the container. Host isolation still comes from
 // compose publishing only 127.0.0.1:18100:18100 — not from this hostname.
 console.log(`utility-api listening on 0.0.0.0:${port}`);
-serve({ fetch: app.fetch, port, hostname: "0.0.0.0" });
+const server = serve({ fetch: app.fetch, port, hostname: "0.0.0.0" });
+
+// Node is PID 1 in the container, so without a handler SIGTERM is ignored and
+// Docker kills in-flight requests 10s later.
+function shutdown() {
+  setTimeout(() => process.exit(0), 8_000).unref();
+  server.close(() => {
+    void closeDb().finally(() => process.exit(0));
+  });
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
