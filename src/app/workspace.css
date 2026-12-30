@@ -86,7 +86,7 @@ aside.shell-island {
   padding: .8rem;
   gap: .7rem;
   border-radius: 1.35rem;
-  --glass-surface-fill: rgb(var(--card) / .77);
+  --glass-surface-fill: rgb(var(--card) / .88);
 }
 .vault-filters input { background-color: rgb(var(--background) / .52); border-radius: .95rem; }
 .vault-filters > :last-child { padding: .4rem; margin: -.4rem; }
@@ -228,9 +228,10 @@ aside.shell-island {
   .subject-units > div { padding: 1rem; }
 }
 
+/* In-flow panels sit on a soft gradient: a fuller fill looks like blur and costs nothing. */
 :is(.desk-grid > section,.admin-metric,.segmented,.timer-panel + .motion-entrance > .glass-panel,
-    .vault-library aside.glass-panel,.desk-tools) {
-  backdrop-filter: var(--glass-panel-filter);
+    .vault-library aside.glass-panel,.desk-tools,.desk-search,.viewer-fullscreen-content.os-window) {
+  --glass-surface-fill: var(--glass-panel-fill);
 }
 .phone-command-layer .os-window {
   --glass-surface-fill: rgb(var(--card) / .74);

@@ -59,7 +59,7 @@ export function Modal({
             {...motionSafe.fade}
             transition={{ duration: motionSafe.duration }}
             onClick={onClose}
-            className="absolute inset-0 bg-background/75 backdrop-blur-sm"
+            className="absolute inset-0 bg-background/[0.88]"
           />
 
           <m.div

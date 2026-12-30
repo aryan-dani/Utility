@@ -168,7 +168,7 @@ export const AskComposer = memo(function AskComposer({
 
         <div
           data-glass-cursor-native=""
-          className="glass-panel backdrop-blur-md rounded-2xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
+          className="glass-panel rounded-2xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out-premium)] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
         >
           <textarea
             ref={inputRef}

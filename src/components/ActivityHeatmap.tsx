@@ -280,7 +280,7 @@ export default function ActivityHeatmap() {
               gridTemplateColumns: `2.25rem repeat(${weeks.length}, minmax(0, 1fr))`,
             }}
           >
-            <div className="sticky left-0 z-10 bg-card/85 backdrop-blur-sm rounded-sm" />
+            <div className="sticky left-0 z-10 bg-card rounded-sm" />
             {weeks.map((_, colIdx) => (
               <div key={`month-${colIdx}`} className="relative h-4 min-w-0">
                 {monthLabels[colIdx] ? (
@@ -293,7 +293,7 @@ export default function ActivityHeatmap() {
 
             {WEEKDAYS.map((dayName, rowIdx) => (
               <Fragment key={dayName}>
-                <span className="sticky left-0 z-10 flex items-center justify-end bg-card/85 backdrop-blur-sm rounded-sm pr-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <span className="sticky left-0 z-10 flex items-center justify-end bg-card rounded-sm pr-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
                   {dayName}
                 </span>
                 {weeks.map((week) => {

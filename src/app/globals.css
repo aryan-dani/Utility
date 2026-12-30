@@ -1190,7 +1190,7 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   --glass-fill: rgb(var(--card) / .69);
   /* Some WebKit versions support blur but don't expose the transparency query. */
   --glass-chrome-filter: blur(25px) saturate(128%);
-  --glass-panel-filter: blur(18px) saturate(120%);
+  --glass-panel-fill: rgb(var(--card) / .84);
   --glass-dialog-filter: blur(32px) saturate(135%);
   --glass-sheet-filter: blur(16px);
   --glass-edge: .135;
@@ -1209,6 +1209,7 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   --glass-light: linear-gradient(138deg, #f0f6ff17, #e9f1ff05 36%, transparent 65%, #ccdeff08);
   --glass-shadow: 0 22px 48px -26px #000c, 0 5px 18px -10px #000b;
   --glass-fill: rgb(18 20 24 / .71);
+  --glass-panel-fill: rgb(18 20 24 / .85);
   --glass-edge: .14;
   --glass-beam: 214 230 255;
   --glass-beam-strength: .14;
@@ -1450,9 +1451,15 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
 :is(.glass-popover,.os-window,[role=dialog].bg-card,dialog,.rounded-t-2xl.bg-card) {
   --glass-surface-fill: rgb(var(--card)/.84);
 }
-:is(.os-toolbar,.os-window,dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,.viewer-fullscreen-chrome,.vault-filters,.desk-search,[role=menu],[role=listbox],.mobile-glass-header,
+/* Blur only what floats over content. */
+:is(.os-toolbar,.os-window:not(.viewer-fullscreen-content),dialog,[role=dialog].bg-card,.rounded-t-2xl.bg-card,.viewer-fullscreen-chrome,[role=menu],[role=listbox],.mobile-glass-header,
     aside.shell-island,.glass-popover,[data-app-tabbar]) {
   backdrop-filter: var(--glass-chrome-filter);
+}
+/* Never blur inside something that already blurs. */
+:is(dialog,[role=dialog].bg-card,.os-window:not(.viewer-fullscreen-content),aside.shell-island) :is(.glass-popover,[role=menu],[role=listbox],.os-toolbar) {
+  --glass-surface-fill: rgb(var(--card) / .96);
+  backdrop-filter: none;
 }
 .desk-heading { gap: 1.15rem; padding-block: clamp(1.25rem,4vw,3.25rem) 1.5rem; }
 .desk-heading h1 { font-size: clamp(2.25rem,5.6vw,5.35rem); letter-spacing: -.042em; line-height: 1.08; }
@@ -1522,7 +1529,7 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
   :root,.dark {
     --glass-fill: rgb(var(--card));
     --glass-chrome-filter: none;
-    --glass-panel-filter: none;
+    --glass-panel-fill: rgb(var(--card));
     --glass-dialog-filter: none;
     --glass-sheet-filter: none;
     --glass-light: none;

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -98,7 +98,7 @@ async function hardRecoverAndReload() {
 function ApplyingOverlay() {
   return (
     <div
-      className="fixed inset-0 z-[10000] flex flex-col items-center justify-center gap-4 bg-background/95 backdrop-blur-sm"
+      className="fixed inset-0 z-[10000] flex flex-col items-center justify-center gap-4 bg-background/[0.97]"
       role="status"
       aria-live="polite"
       aria-busy="true"

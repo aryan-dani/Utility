@@ -798,7 +798,7 @@ export default function CommandPalette() {
             {...motionSafe.fade}
             transition={{ duration: motionSafe.duration }}
             onClick={() => setCommandPaletteOpen(false)}
-            className="fixed inset-0 bg-background/55 backdrop-blur-md"
+            className="fixed inset-0 bg-background/[0.86]"
           />
 
           <motion.div
