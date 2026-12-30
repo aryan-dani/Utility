@@ -33,6 +33,20 @@ function publish(next: Snapshot) {
   listeners.forEach((fn) => fn(next));
 }
 
+/**
+ * Token refreshes must not hand out a new `user` object: effects keyed on it
+ * would refetch everything on each refresh.
+ */
+export function sameNavUser(a: NavUser | null, b: NavUser): boolean {
+  return (
+    a !== null &&
+    a.uid === b.uid &&
+    a.email === b.email &&
+    a.displayName === b.displayName &&
+    a.photoURL === b.photoURL
+  );
+}
+
 async function syncUserPrefsOnce(
   uid: string,
   firebaseUser: {
@@ -180,9 +194,7 @@ export function useNavUserSession({
     };
 
     listeners.add(listener);
-    if (snapshot.authResolved) {
-      callbacksRef.current.onUserChange?.(snapshot.user);
-    }
+    if (snapshot.authResolved) listener(snapshot);
 
     subscriberCount += 1;
     if (subscriberCount === 1 && !unsubscribeFirebase) {
@@ -212,7 +224,9 @@ export function useNavUserSession({
               displayName: firebaseUser.displayName || undefined,
               photoURL: firebaseUser.photoURL || undefined,
             };
-            publish({ user: nextUser, authResolved: true });
+            if (!snapshot.authResolved || !sameNavUser(snapshot.user, nextUser)) {
+              publish({ user: nextUser, authResolved: true });
+            }
 
             void syncUserPrefsOnce(firebaseUser.uid, firebaseUser, (y, b, s) => {
               const cb = callbacksRef.current;
