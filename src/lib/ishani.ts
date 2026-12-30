@@ -192,11 +192,21 @@ export function realignStaffEmails(staff: StaffMember[]): StaffMember[] {
   return next;
 }
 
+/**
+ * Callers are ISR pages and routes cached for a day. Throwing during
+ * revalidation keeps the last good copy; returning empty would replace it.
+ * A build has no previous copy and must not fail on an Ishani outage.
+ */
+function unavailable<T>(error: string, empty: T): T {
+  if (process.env.NEXT_PHASE === "phase-production-build") return empty;
+  throw new Error(error);
+}
+
 export async function getFacultySeating(): Promise<FacultySeat[]> {
   const result = await ishaniGet<{ faculty_seating?: FacultySeat[] }>(
     "/faculty-seating",
   );
-  if (!result.ok) return [];
+  if (!result.ok) return unavailable(result.error, []);
   return Array.isArray(result.data.faculty_seating)
     ? result.data.faculty_seating
     : [];
@@ -208,7 +218,7 @@ export async function getHomeCampusData(): Promise<HomeCampusData> {
     infrastructure?: LabFacility[];
   }>("/home-data");
   if (!result.ok) {
-    return { staff: [], infrastructure: [] };
+    return unavailable(result.error, { staff: [], infrastructure: [] });
   }
   return {
     staff: realignStaffEmails(
