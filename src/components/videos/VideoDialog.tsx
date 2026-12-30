@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { m } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
@@ -48,48 +48,50 @@ export function VideoDialog({
     };
   }, [open]);
 
-  if (!open || typeof document === "undefined") return null;
+  if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
-      <m.button
-        type="button"
-        aria-label="Close dialog"
-        {...motionSafe.fade}
-        transition={{ duration: motionSafe.duration }}
-        className="absolute inset-0 bg-background/90"
-        onClick={onClose}
-      />
-      <m.div
-        ref={panelRef}
-        tabIndex={-1}
-        {...motionSafe.pop}
-        transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
-        className={cn(
-          "relative flex w-full max-h-[min(100dvh-2rem,40rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg outline-none",
-          wide ? "max-w-5xl max-h-[92dvh]" : "max-w-lg",
-        )}
-      >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <h2 className="truncate text-sm font-semibold text-foreground">{title}</h2>
-          <Button
-            variant="ghost"
-            size="sm"
+    <AnimatePresence>
+      {open ? (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+        >
+          <m.button
+            type="button"
+            aria-label="Close dialog"
+            {...motionSafe.fade}
+            className="absolute inset-0 bg-background/90"
             onClick={onClose}
-            aria-label="Close"
-            className="tap-target -mr-1 shrink-0"
+          />
+          <m.div
+            ref={panelRef}
+            tabIndex={-1}
+            {...motionSafe.pop}
+            className={cn(
+              "glass-panel relative flex w-full max-h-[min(100dvh-2rem,40rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg outline-none",
+              wide ? "max-w-5xl max-h-[92dvh]" : "max-w-lg",
+            )}
           >
-            <X className="h-4 w-4" />
-          </Button>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+              <h2 className="truncate text-sm font-semibold text-foreground">{title}</h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                aria-label="Close"
+                className="tap-target -mr-1 shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
+          </m.div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
-      </m.div>
-    </div>,
+      ) : null}
+    </AnimatePresence>,
     document.body,
   );
 }

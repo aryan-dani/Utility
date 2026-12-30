@@ -2,8 +2,10 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, m } from "framer-motion";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useMotionSafe } from "@/lib/motion";
 
 export type VideoOption = { value: string; label: string };
 
@@ -34,6 +36,7 @@ export function VideoSelect({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const listId = useId();
+  const motionSafe = useMotionSafe();
 
   const selected = options.find((option) => option.value === value);
   const filtered = useMemo(() => {
@@ -129,13 +132,16 @@ export function VideoSelect({
           <ChevronDown className={cn("h-3 w-3 shrink-0", open ? "text-foreground" : "text-muted")} />
         )}
       </button>
-      {open
+      {typeof document !== "undefined"
         ? createPortal(
-            <div
+            <AnimatePresence>
+              {open ? (
+            <m.div
               ref={menuRef}
               id={listId}
               role="listbox"
-              style={{ top: box.top, left: box.left, width: box.width }}
+              {...motionSafe.menu}
+              style={{ top: box.top, left: box.left, width: box.width, originY: box.opensUp ? 1 : 0 }}
               className="fixed z-[250] max-h-[min(18rem,40vh)] overflow-y-auto overscroll-contain glass-panel glass-popover rounded-2xl border border-border p-1 shadow-popover"
             >
               {options.length > 8 ? (
@@ -180,7 +186,9 @@ export function VideoSelect({
                   Use “{custom}”
                 </button>
               ) : null}
-            </div>,
+            </m.div>
+              ) : null}
+            </AnimatePresence>,
             document.body,
           )
         : null}

@@ -746,7 +746,7 @@ export default function VideosClient() {
                 <button
                   type="button"
                   onClick={() => openVideo(video.youtube_id)}
-                  className="group block w-full text-left"
+                  className="group block w-full text-left transition-transform duration-[var(--motion-press)] ease-[var(--ease-out-premium)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
                 >
                   <VideoThumb
                     youtubeId={video.youtube_id}
@@ -859,15 +859,7 @@ export default function VideosClient() {
       <VideoDialog open={Boolean(openId)} onClose={closeVideo} title={playing?.title ?? "Video"} wide>
         {openId ? (
           <div className="space-y-3">
-            <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
-              <iframe
-                src={nocookieEmbedUrl(openId)}
-                title={playing?.title ?? "YouTube video"}
-                className="h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-              />
-            </div>
+            <PlayerFrame key={openId} youtubeId={openId} title={playing?.title ?? "YouTube video"} />
             <a
               href={youtubeWatchUrl(openId)}
               target="_blank"
@@ -1285,6 +1277,28 @@ function NamedSelect({
         onChange={setValue}
       />
     </>
+  );
+}
+
+/** The dialog paints first. The YouTube frame starts on the next frame. */
+function PlayerFrame({ youtubeId, title }: { youtubeId: string; title: string }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [youtubeId]);
+  return (
+    <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+      {ready ? (
+        <iframe
+          src={nocookieEmbedUrl(youtubeId)}
+          title={title}
+          className="h-full w-full"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+        />
+      ) : null}
+    </div>
   );
 }
 
