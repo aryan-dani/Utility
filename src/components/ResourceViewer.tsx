@@ -573,7 +573,10 @@ export default function ResourceViewer({
                 )}
                 {!isLoading && loadError && textState.content === null && (
                   <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
-                    <p className="text-sm">Could not load notebook in-app.</p>
+                    <p role="status" className="text-sm">Could not load notebook in-app.</p>
+                    <button type="button" className="min-h-11 px-3 underline text-foreground text-sm" onClick={textState.retry}>
+                      Try again
+                    </button>
                     <a
                       href={downloadUrl}
                       className="text-foreground underline underline-offset-4 text-sm"
@@ -641,7 +644,10 @@ export default function ResourceViewer({
                 )}
                 {!isLoading && loadError && textState.content === null && (
                   <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
-                    <p className="text-sm">Could not load dataset in-app.</p>
+                    <p role="status" className="text-sm">Could not load dataset in-app.</p>
+                    <button type="button" className="min-h-11 px-3 underline text-foreground text-sm" onClick={textState.retry}>
+                      Try again
+                    </button>
                     <a
                       href={downloadUrl}
                       className="text-foreground underline underline-offset-4 text-sm"
@@ -667,7 +673,10 @@ export default function ResourceViewer({
                 )}
                 {!isLoading && loadError && textState.content === null && (
                   <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-muted">
-                    <p className="text-sm">Could not load source in-app.</p>
+                    <p role="status" className="text-sm">Could not load source in-app.</p>
+                    <button type="button" className="min-h-11 px-3 underline text-foreground text-sm" onClick={textState.retry}>
+                      Try again
+                    </button>
                     <a
                       href={downloadUrl}
                       className="text-foreground underline underline-offset-4 text-sm"
