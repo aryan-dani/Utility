@@ -72,6 +72,25 @@ describe("requireUser", () => {
     if (isAuthFailure(res)) expect(res.status).toBe(401);
   });
 
+  it("returns 503 when the token check times out", async () => {
+    vi.useFakeTimers();
+    verifyIdToken.mockReturnValueOnce(new Promise(() => {}));
+    const pending = requireUser(
+      new Request("http://localhost/api", {
+        headers: { Authorization: "Bearer slow" },
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    const res = await pending;
+    expect(isAuthFailure(res)).toBe(true);
+    if (isAuthFailure(res)) {
+      expect(res.status).toBe(503);
+      await expect(res.json()).resolves.toMatchObject({ retryable: true });
+    }
+    expect(verifyIdToken).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it("returns user on success", async () => {
     verifyIdToken.mockResolvedValueOnce({
       uid: "u1",
@@ -191,6 +210,21 @@ describe("requireAdmin", () => {
   afterEach(() => {
     process.env.ADMIN_EMAILS = originalEmails;
     process.env.ADMIN_UIDS = originalUids;
+  });
+
+  it("returns 503 rather than 403 when the token check times out", async () => {
+    vi.useFakeTimers();
+    verifyIdToken.mockReturnValueOnce(new Promise(() => {}));
+    const pending = requireAdmin(
+      new Request("http://localhost/api", {
+        headers: { Authorization: "Bearer slow" },
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    const res = await pending;
+    expect(isAuthFailure(res)).toBe(true);
+    if (isAuthFailure(res)) expect(res.status).toBe(503);
+    vi.useRealTimers();
   });
 
   it("returns 403 when email is not in ADMIN_EMAILS and uid is not listed", async () => {

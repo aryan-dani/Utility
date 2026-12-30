@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  TOKEN_CHECK_TIMEOUT_MS,
+  deadlineResponse,
+  withDeadline,
+} from "@/lib/deadline";
 import { adminAuth } from "@/lib/firebaseAdmin";
 
 export type AuthedUser = {
@@ -58,27 +63,44 @@ async function verifyBearerToken(
   if (!token) return null;
 
   try {
-    const decoded = await adminAuth().verifyIdToken(token, checkRevoked);
+    const decoded = await withDeadline(
+      adminAuth().verifyIdToken(token, checkRevoked),
+      TOKEN_CHECK_TIMEOUT_MS,
+      "token",
+    );
     return {
       uid: decoded.uid,
       email: decoded.email ?? null,
       authTime: typeof decoded.auth_time === "number" ? decoded.auth_time : 0,
       emailVerified: decoded.email_verified === true,
     };
-  } catch {
+  } catch (error) {
+    // A timeout is not a failed sign-in. Callers turn it into 503.
+    if (deadlineResponse(error)) throw error;
     return null;
   }
+}
+
+function authFailure(error: unknown, fallback: NextResponse): NextResponse {
+  return deadlineResponse(error) ?? fallback;
 }
 
 /** Verify Firebase ID token from Authorization: Bearer <token>. */
 export async function requireUser(
   request: Request,
 ): Promise<AuthedUser | NextResponse> {
-  const user = await verifyBearerToken(request);
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const user = await verifyBearerToken(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    return user;
+  } catch (error) {
+    return authFailure(
+      error,
+      NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+    );
   }
-  return user;
 }
 
 /** Return the signed-in user when a valid token is present; otherwise null. */
@@ -92,7 +114,15 @@ export async function optionalUser(
 export async function requireRecentUser(
   request: Request,
 ): Promise<AuthedUser | NextResponse> {
-  const user = await verifyBearerToken(request, true);
+  let user: AuthedUser | null;
+  try {
+    user = await verifyBearerToken(request, true);
+  } catch (error) {
+    return authFailure(
+      error,
+      NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+    );
+  }
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const nowSec = Math.floor(Date.now() / 1000);
