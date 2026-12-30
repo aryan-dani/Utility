@@ -215,7 +215,12 @@ function pointFrame(state: CursorState, x: number, y: number): Frame {
   };
 }
 
-export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, invalidate: () => void) {
+export function createGlassCursor(
+  layer: HTMLDivElement,
+  shape: HTMLDivElement,
+  point: HTMLDivElement,
+  invalidate: () => void,
+) {
   let snappedTo: Element | null = null;
   let cachedRadii: number[] | null = null;
   let cachedClip = "";
@@ -225,6 +230,17 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
   let velocity: Frame;
   let gapTime = 0;
   let lastRect: DOMRect | undefined;
+  let intentHit: Element | null = null;
+  let intent: PointerIntent | undefined;
+  const written = new Map<string, string>();
+
+  /** Skips unchanged values, which would otherwise invalidate style every frame. */
+  function write(element: HTMLElement, property: string, value: string) {
+    const key = `${element.className} ${property}`;
+    if (written.get(key) === value) return;
+    written.set(key, value);
+    element.style.setProperty(property, value);
+  }
 
   function markDirty() {
     geometryDirty = true;
@@ -263,15 +279,21 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
     delete layer.dataset.state;
     layer.removeAttribute("data-disabled");
     layer.removeAttribute("data-pressed");
-    layer.style.clipPath = "";
+    write(layer, "clip-path", "");
+    intentHit = null;
+    intent = undefined;
     frame = null;
     gapTime = 0;
     lastRect = undefined;
     rimOpacity = 0;
   }
 
-  function draw(hit: Element | null, x: number, y: number, elapsed: number, pressed: boolean, scrolling: boolean) {
-    const pointer = hit ? resolvePointer(hit, x, y) : undefined;
+  function draw(hit: Element | null, x: number, y: number, elapsed: number, pressed: boolean, scrolling: boolean, fresh: boolean) {
+    if (fresh || hit !== intentHit) {
+      intentHit = hit;
+      intent = hit ? resolvePointer(hit, x, y) : undefined;
+    }
+    const pointer = intent;
     if (!hit || !pointer) {
       clear();
       return false;
@@ -283,6 +305,8 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
     if (layer.parentElement !== host) {
       host.append(layer);
       clear();
+      intentHit = hit;
+      intent = pointer;
     }
     // A frosted native dialog creates its own containing block for fixed elements.
     const origin = host === document.body ? null : layer.getBoundingClientRect();
@@ -359,24 +383,26 @@ export function createGlassCursor(layer: HTMLDivElement, shape: HTMLDivElement, 
     if (Math.abs(goal - rimOpacity) < .01) rimOpacity = goal;
     else moving = true;
 
-    layer.dataset.state = state;
+    if (layer.dataset.state !== state) layer.dataset.state = state;
     layer.toggleAttribute("data-pressed", pressed);
     layer.toggleAttribute("data-disabled", pointer.disabled);
-    layer.style.clipPath = snapped && !origin ? cachedClip : "";
-    layer.style.setProperty("--pointer-x", (x - (origin?.left ?? 0)) + "px");
-    layer.style.setProperty("--pointer-y", (y - (origin?.top ?? 0)) + "px");
-    layer.style.setProperty("--cursor-rim-opacity", rimOpacity.toFixed(3));
-    const left = frame.left - (origin?.left ?? 0);
-    const top = frame.top - (origin?.top ?? 0);
-    shape.style.transform = `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`;
-    shape.style.width = `${frame.width.toFixed(2)}px`;
-    shape.style.height = `${frame.height.toFixed(2)}px`;
+    write(layer, "clip-path", snapped && !origin ? cachedClip : "");
+    write(layer, "--cursor-rim-opacity", rimOpacity.toFixed(3));
+    write(point, "transform", `translate3d(${x - (origin?.left ?? 0)}px, ${y - (origin?.top ?? 0)}px, 0)`);
+    write(shape, "width", `${frame.width.toFixed(2)}px`);
+    write(shape, "height", `${frame.height.toFixed(2)}px`);
     const corners = frame.radii.map(r => r.toFixed(2) + "px");
     const horizontal = corners.filter((_, i) => i % 2 === 0);
     const vertical = corners.filter((_, i) => i % 2 === 1);
-    shape.style.borderRadius = horizontal.join(" ") + " / " + vertical.join(" ");
-    shape.style.setProperty("--cursor-light-x", (x - frame.left).toFixed(1) + "px");
-    shape.style.setProperty("--cursor-light-y", (y - frame.top).toFixed(1) + "px");
+    write(shape, "border-radius", horizontal.join(" ") + " / " + vertical.join(" "));
+    // An invisible rim has nothing to position or light.
+    if (rimOpacity > 0) {
+      const left = frame.left - (origin?.left ?? 0);
+      const top = frame.top - (origin?.top ?? 0);
+      write(shape, "transform", `translate3d(${left.toFixed(2)}px, ${top.toFixed(2)}px, 0)`);
+      write(shape, "--cursor-light-x", `${Math.round((x - frame.left) / 4) * 4}px`);
+      write(shape, "--cursor-light-y", `${Math.round((y - frame.top) / 4) * 4}px`);
+    }
     return moving;
   }
 
