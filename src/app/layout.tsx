@@ -18,6 +18,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { CANONICAL_ORIGIN } from '@/lib/siteOrigins';
 import { searchVerification, SITE_DESCRIPTION, SITE_TITLE } from '@/lib/seo';
+import { apiOrigins } from '@/lib/utilityServer';
 
 const inter = localFont({
   src: '../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
@@ -104,6 +105,7 @@ export default function RootLayout({
       {/* Inline in <head> so it runs before paint; next/script beforeInteractive
           triggers a React 19 client warning when rendered in <body>. */}
       <head>
+        {apiOrigins()[0] ? <link rel="preconnect" href={apiOrigins()[0]} crossOrigin="anonymous" /> : null}
         {/* Static: Lightning CSS cannot parse ::highlight() yet */}
         {/* eslint-disable-next-line @next/next/no-css-tags -- must stay a public static file; bundling breaks on ::highlight() */}
         <link rel="stylesheet" href="/find-highlight.css" />
