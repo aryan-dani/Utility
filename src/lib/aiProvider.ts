@@ -58,6 +58,21 @@ export function resolveModelId(
   return tier === "fast" ? GROQ_FAST_MODEL : GROQ_CHAT_MODEL;
 }
 
+/**
+ * Vercel sets AWS_REGION to the function's own region. A `us.` inference
+ * profile only resolves in US regions, so ignore a non-US value for it.
+ */
+export function resolveBedrockRegion(
+  modelId: string,
+  envMap: EnvMap = process.env,
+): string {
+  const region = envMap.AWS_REGION?.trim();
+  if (!region || (modelId.startsWith("us.") && !region.startsWith("us-"))) {
+    return DEFAULT_BEDROCK_REGION;
+  }
+  return region;
+}
+
 let warnedFallback = false;
 
 export function getLanguageModel(tier: ModelTier): {
@@ -76,7 +91,7 @@ export function getLanguageModel(tier: ModelTier): {
   const modelId = resolveModelId(provider, tier);
   if (provider === "bedrock") {
     const bedrock = createAmazonBedrock({
-      region: process.env.AWS_REGION?.trim() || DEFAULT_BEDROCK_REGION,
+      region: resolveBedrockRegion(modelId),
       ...(process.env.AWS_BEARER_TOKEN_BEDROCK?.trim()
         ? { apiKey: process.env.AWS_BEARER_TOKEN_BEDROCK.trim() }
         : {

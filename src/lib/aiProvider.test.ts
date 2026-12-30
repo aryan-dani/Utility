@@ -5,6 +5,7 @@ import {
   isBedrockConfigured,
   missingAiConfigMessage,
   resolveAiProvider,
+  resolveBedrockRegion,
   resolveModelId,
 } from "./aiProvider";
 import { GROQ_CHAT_MODEL, GROQ_FAST_MODEL } from "./groqModels";
@@ -54,6 +55,16 @@ describe("aiProvider", () => {
   it("reports a missing Groq key when Bedrock is not configured", () => {
     expect(missingAiConfigMessage({})).toMatch(/GROQ_API_KEY/);
     expect(missingAiConfigMessage({ GROQ_API_KEY: "gsk_test" })).toBeNull();
+  });
+
+  it("keeps us. inference profiles in a US region", () => {
+    const inMumbai = { AWS_REGION: "ap-south-1" };
+    expect(resolveBedrockRegion(DEFAULT_BEDROCK_CHAT_MODEL, inMumbai)).toBe("us-east-1");
+    expect(resolveBedrockRegion("apac.amazon.nova-lite-v1:0", inMumbai)).toBe("ap-south-1");
+    expect(
+      resolveBedrockRegion(DEFAULT_BEDROCK_CHAT_MODEL, { AWS_REGION: "us-west-2" }),
+    ).toBe("us-west-2");
+    expect(resolveBedrockRegion("apac.amazon.nova-lite-v1:0", {})).toBe("us-east-1");
   });
 
   it("resolves default and overridden model IDs per tier", () => {
