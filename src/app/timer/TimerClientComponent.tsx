@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FadeIn } from "@/components/Animations";
@@ -16,17 +15,15 @@ import { logActivity, localDateKey } from "@/lib/activity";
 import { clearFocusRun } from "@/lib/focusTimer";
 import { auth } from "@/lib/firebase/auth";
 import { incrementTaskFocus } from "@/lib/plannerStorage";
+import { preloadable, preloadWhenIdle } from "@/lib/preloadable";
 import type { FocusLog, TimerMode } from "@/lib/timer/types";
 
-const TimerSettingsModal = dynamic(
-  () =>
-    import("@/components/timer/TimerSettingsModal").then((m) => m.TimerSettingsModal),
-  { ssr: false },
+const TimerSettingsModal = preloadable(() =>
+  import("@/components/timer/TimerSettingsModal").then((m) => m.TimerSettingsModal),
 );
 
-const FocusGuardModal = dynamic(
-  () => import("@/components/timer/FocusGuardModal").then((m) => m.FocusGuardModal),
-  { ssr: false },
+const FocusGuardModal = preloadable(() =>
+  import("@/components/timer/FocusGuardModal").then((m) => m.FocusGuardModal),
 );
 
 export default function TimerClient() {
@@ -60,6 +57,8 @@ export default function TimerClient() {
   });
 
   const lastAppliedParamKeyRef = useRef<string | null>(null);
+
+  useEffect(() => preloadWhenIdle(TimerSettingsModal, FocusGuardModal), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -288,28 +287,24 @@ export default function TimerClient() {
         <AmbientSoundCard isActive={isActive} />
       </FadeIn>
 
-      {showSettings && (
-        <TimerSettingsModal
-          open={showSettings}
-          workTime={workTime}
-          breakTime={breakTime}
-          longBreakTime={longBreakTime}
-          onWorkTimeChange={setWorkTime}
-          onBreakTimeChange={setBreakTime}
-          onLongBreakTimeChange={setLongBreakTime}
-          onApply={applySettings}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
+      <TimerSettingsModal
+        open={showSettings}
+        workTime={workTime}
+        breakTime={breakTime}
+        longBreakTime={longBreakTime}
+        onWorkTimeChange={setWorkTime}
+        onBreakTimeChange={setBreakTime}
+        onLongBreakTimeChange={setLongBreakTime}
+        onApply={applySettings}
+        onClose={() => setShowSettings(false)}
+      />
 
-      {(showFocusWarning || isFocusMode) && (
-        <FocusGuardModal
-          open={showFocusWarning}
-          distractions={distractions}
-          onResume={resumeFocus}
-          onExit={exitFocusMode}
-        />
-      )}
+      <FocusGuardModal
+        open={showFocusWarning}
+        distractions={distractions}
+        onResume={resumeFocus}
+        onExit={exitFocusMode}
+      />
     </PageShell>
   );
 }
