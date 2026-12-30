@@ -12,6 +12,6 @@ export function corsMiddleware() {
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Authorization", "Content-Type", "If-None-Match", "X-Utility-Key"],
     exposeHeaders: ["ETag", "Retry-After", "X-Catalog-Updated-At", "X-Utility-Source-Count", "X-Utility-Sources"],
-    maxAge: 600,
+    maxAge: 7200,
   });
 }
