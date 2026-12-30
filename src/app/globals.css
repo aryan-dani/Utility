@@ -856,19 +856,76 @@ input[type="range"].accent-slider::-moz-range-thumb:hover {
   outline: none !important;
 }
 
-.app-toast-content {
-  animation: app-toast-enter var(--dur-base) var(--ease-out-premium) both;
+/*
+ * Toast motion. Sonner positions each toast with `--y`; these rules only set
+ * how it travels there, so stacking, hover spread and swipe keep working.
+ */
+[data-sonner-toaster] [data-sonner-toast].app-toast-host {
+  transition:
+    transform 380ms var(--spring-liquid),
+    opacity 120ms ease-out,
+    height 220ms var(--ease-out-premium);
+}
+[data-sonner-toaster] [data-sonner-toast].app-toast-host[data-mounted="false"] {
+  --y: translateY(calc(var(--lift) * -60%));
+}
+[data-sonner-toaster] [data-sonner-toast].app-toast-host[data-removed="true"] {
+  transition:
+    transform 170ms cubic-bezier(.4, 0, 1, 1),
+    opacity 150ms ease-in;
+}
+/* The finger leads while swiping; letting go early springs back. */
+[data-sonner-toaster] [data-sonner-toast].app-toast-host[data-swiping="true"] {
+  transition: none;
 }
 
-@keyframes app-toast-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.97);
+/* Scale the card, not the host: sonner measures the host to build the stack. */
+.app-toast-content { height: 100%; transition: scale 380ms var(--spring-liquid); }
+/* Opaque: without a live blur, page text ghosts through a translucent fill. */
+.app-toast-content.glass-float { --glass-surface-fill: rgb(var(--card)); }
+[data-sonner-toast][data-mounted="false"] .app-toast-content { scale: .94; }
+.app-toast-content[data-tone="error"] {
+  border-color: rgb(var(--destructive) / .45) !important;
+  animation: toast-settle 360ms var(--ease-out-premium) 120ms;
+}
+.app-toast-content[data-tone="update"] { border-color: rgb(var(--foreground) / .25) !important; }
+.app-toast-part { transition: opacity var(--motion-hover) ease; }
+/* A toast waiting behind the front one is just a sheet of glass. */
+[data-sonner-toast][data-expanded="false"][data-front="false"] .app-toast-part { opacity: 0; }
+
+.toast-swap-icon { --swap-scale: .8; }
+.toast-swap-in { animation: toast-swap-in 260ms var(--spring-snappy) backwards; }
+.toast-swap-out { animation: toast-swap-out 140ms ease-in forwards; }
+.toast-check path {
+  stroke-dasharray: 24;
+  animation: toast-draw 320ms var(--ease-out-premium) 90ms backwards;
+}
+
+@keyframes toast-swap-in {
+  from { opacity: 0; scale: var(--swap-scale, 1); }
+}
+@keyframes toast-swap-out {
+  to { opacity: 0; scale: var(--swap-scale, 1); }
+}
+@keyframes toast-draw {
+  from { stroke-dashoffset: 24; }
+}
+@keyframes toast-settle {
+  25% { transform: translateX(-4px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast].app-toast-host {
+    transition: opacity 140ms linear !important;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+  [data-sonner-toaster] [data-sonner-toast].app-toast-host:is([data-mounted="false"], [data-removed="true"]) {
+    --y: translateY(0);
   }
+  .app-toast-content, .toast-swap-in, .toast-check path { animation: none !important; transition: none; }
+  [data-sonner-toast][data-mounted="false"] .app-toast-content { scale: 1; }
+  .toast-swap-out { display: none; }
 }
 
 /* Kill Sonner’s default close / icon / action chrome only — keep custom content */
@@ -1414,7 +1471,7 @@ pre, code, kbd, .font-mono { font-family: var(--font-code), monospace; }
     box-shadow: var(--glass-rim), var(--glass-shadow);
   }
 }
-:is(.shell-island,.glass-popover,[data-app-tabbar],.mobile-glass-header) {
+:is(.shell-island,.glass-popover,.glass-float,[data-app-tabbar],.mobile-glass-header) {
   --glass-depth: radial-gradient(ellipse at 93% 108%, var(--glass-atmosphere), transparent 66%);
 }
 :is(.glass-panel,.shell-island,.desk-grid,.os-window,[role=dialog]) :is(.bg-card,.bg-surface).rounded-xl,
