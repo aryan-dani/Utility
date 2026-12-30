@@ -1,3 +1,4 @@
+import { aiTimeoutSignal } from '@/lib/aiTimeout';
 import { getLanguageModel, missingAiConfigMessage } from '@/lib/aiProvider';
 import { generateText } from 'ai';
 import { createHash } from 'crypto';
@@ -189,6 +190,7 @@ CRITICAL INSTRUCTION: You MUST output ONLY a block of valid JSON matching the ex
       model: getLanguageModel('chat').model,
       maxOutputTokens: 2048,
       prompt: prompt,
+      abortSignal: aiTimeoutSignal(req.signal),
     });
 
     let data: unknown;

@@ -1,3 +1,4 @@
+import { aiTimeoutSignal } from "@/lib/aiTimeout";
 import { getLanguageModel, missingAiConfigMessage } from "@/lib/aiProvider";
 import {
   createUIMessageStream,
@@ -339,7 +340,7 @@ export async function POST(req: Request) {
     messages: finalMessages,
     maxOutputTokens: 2048,
     temperature: CHAT_TEMPERATURE,
-    abortSignal: req.signal,
+    abortSignal: aiTimeoutSignal(req.signal),
     experimental_transform: citationScrubTransform(markers),
     onFinish: async ({ text }) => {
       const cleaned = stripInvalidCitations(text, markers);

@@ -1,3 +1,4 @@
+import { aiTimeoutSignal } from '@/lib/aiTimeout';
 import { getLanguageModel, missingAiConfigMessage } from '@/lib/aiProvider';
 import { generateText } from 'ai';
 import { adminDb } from '@/lib/firebaseAdmin';
@@ -89,6 +90,7 @@ export async function GET(request: Request) {
       
       CONTENT:
       ${contextContent}`,
+      abortSignal: aiTimeoutSignal(request.signal),
     });
 
     // 4. Cache the summary asynchronously so future requests are instant
