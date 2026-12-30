@@ -33,6 +33,9 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY server/package.json ./
 COPY server/src/db/migrations ./dist/db/migrations
+# The deploy script runs under umask 077, so files git rewrites on the host are 0600
+# and COPY keeps that mode. The non-root user below still has to read them.
+RUN chmod -R a+rX /app/package.json /app/dist /scripts
 USER utility
 # Default command overridden per service in compose
 CMD ["node", "dist/api/index.js"]
