@@ -113,6 +113,7 @@ export default function VideosClient() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const videosRef = useRef(videos);
   const shownScopeRef = useRef("");
   const nextCursorRef = useRef<string | null>(null);
@@ -200,6 +201,7 @@ export default function VideosClient() {
       return next;
     });
     nextCursorRef.current = cursor;
+    setHasMore(Boolean(cursor));
   }, []);
 
   useEffect(() => {
@@ -232,6 +234,7 @@ export default function VideosClient() {
               setVideos([]);
               videosRef.current = [];
             }
+            setHasMore(Boolean(nextCursorRef.current));
             setRefreshing(false);
             setLoading(false);
             pagingRef.current = false;
@@ -624,7 +627,8 @@ export default function VideosClient() {
         </section>
       ) : null}
 
-      <div className="mt-6">
+      {/* Holding the height keeps the footer off screen, so arriving rows do not push it. */}
+      <div className={loading ? "mt-6 min-h-svh" : "mt-6"}>
         {loading ? (
           <p className="text-sm text-muted">Loading videos…</p>
         ) : failed ? (
@@ -764,6 +768,7 @@ export default function VideosClient() {
             </Button>
           </div>
         ) : null}
+        {hasMore && !moreFailed && !loading && !failed ? <div aria-hidden className="h-svh" /> : null}
       </div>
 
       <VideoDialog open={Boolean(openId)} onClose={closeVideo} title={playing?.title ?? "Video"} wide>

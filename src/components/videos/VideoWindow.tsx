@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   VIDEO_ROW_ESTIMATE,
   VIDEO_ROW_OVERSCAN,
@@ -9,18 +9,18 @@ import {
   visibleRowRange,
 } from "@/lib/videoWindow";
 
+function subscribeResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+/** Read during render, so the first rows are never laid out in one column and then re-flowed. */
 function useColumnCount(): number {
-  const [columns, setColumns] = useState(1);
-  useEffect(() => {
-    const read = () => setColumns(videoColumnCount(window.innerWidth));
-    const frame = requestAnimationFrame(read);
-    window.addEventListener("resize", read);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", read);
-    };
-  }, []);
-  return columns;
+  return useSyncExternalStore(
+    subscribeResize,
+    () => videoColumnCount(window.innerWidth),
+    () => 1,
+  );
 }
 
 /**
