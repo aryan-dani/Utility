@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { m } from "framer-motion";
 import { X } from "lucide-react";
@@ -23,20 +23,30 @@ export function VideoDialog({
   wide?: boolean;
 }) {
   const motionSafe = useMotionSafe();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeRef.current();
     };
+    const opener = document.activeElement;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
+    if (!panelRef.current?.contains(document.activeElement)) {
+      panelRef.current?.focus({ preventScroll: true });
+    }
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -56,10 +66,12 @@ export function VideoDialog({
         onClick={onClose}
       />
       <m.div
+        ref={panelRef}
+        tabIndex={-1}
         {...motionSafe.pop}
         transition={{ duration: motionSafe.duration, ease: motionSafe.ease }}
         className={cn(
-          "relative flex w-full max-h-[min(100dvh-2rem,40rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg",
+          "relative flex w-full max-h-[min(100dvh-2rem,40rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg outline-none",
           wide ? "max-w-5xl max-h-[92dvh]" : "max-w-lg",
         )}
       >

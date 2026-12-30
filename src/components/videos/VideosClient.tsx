@@ -359,15 +359,23 @@ export default function VideosClient() {
   const openVideo = (youtubeId: string) => {
     const url = new URL(window.location.href);
     url.searchParams.set("v", youtubeId);
-    window.history.pushState({ v: youtubeId }, "", `${url.pathname}${url.search}`);
+    const next = `${url.pathname}${url.search}`;
+    // Switching video inside the player keeps one history entry, so Close still returns to the list.
+    if (openId) window.history.replaceState({ ...window.history.state, v: youtubeId }, "", next);
+    else window.history.pushState({ v: youtubeId }, "", next);
     setOpenId(youtubeId);
   };
 
   const closeVideo = () => {
+    setOpenId(null);
+    // An entry this page pushed is popped, so Back does not reopen the player.
+    if (window.history.state?.v) {
+      window.history.back();
+      return;
+    }
     const url = new URL(window.location.href);
     url.searchParams.delete("v");
-    window.history.pushState({}, "", `${url.pathname}${url.search}`);
-    setOpenId(null);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
   };
 
   const playing = videos.find((video) => video.youtube_id === openId) ?? null;
