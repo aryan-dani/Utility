@@ -12,6 +12,7 @@ import { isImeKey } from "@/lib/videosIme";
 import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtubeId";
 import { notify } from "@/lib/toast";
 import { VideoDialog } from "@/components/videos/VideoDialog";
+import { VideoThumb } from "@/components/videos/VideoThumb";
 import { VideoWindow } from "@/components/videos/VideoWindow";
 import { VIDEO_BROWSE_PAGE, VIDEO_LEGACY_PAGE, VIDEO_SEARCH_PAGE, catalogNextCursor } from "@/lib/videoWindow";
 import { VideoSelect, type VideoOption } from "@/components/videos/VideoSelect";
@@ -662,7 +663,11 @@ export default function VideosClient() {
                   onClick={() => openVideo(video.youtube_id)}
                   className="group block w-full text-left"
                 >
-                  <VideoThumb youtubeId={video.youtube_id} fallback={video.thumbnail_url} />
+                  <VideoThumb
+                    youtubeId={video.youtube_id}
+                    fallback={video.thumbnail_url}
+                    priority={video.id === videos[0]?.id}
+                  />
                   <div className="space-y-1 px-3 pt-2.5">
                     <h2 className="line-clamp-2 text-sm font-semibold leading-5 text-foreground group-hover:underline">
                       {video.title}
@@ -1190,36 +1195,6 @@ function NamedSelect({
         onChange={setValue}
       />
     </>
-  );
-}
-
-const THUMB_SIZES = ["maxresdefault", "sddefault", "hqdefault", "mqdefault"] as const;
-
-function VideoThumb({ youtubeId, fallback }: { youtubeId: string; fallback: string }) {
-  const [step, setStep] = useState(0);
-  const src =
-    step < THUMB_SIZES.length
-      ? `https://i.ytimg.com/vi/${youtubeId}/${THUMB_SIZES[step]}.jpg`
-      : fallback;
-  return (
-    <div className="overflow-hidden rounded-xl bg-surface">
-      {/* Browser loads i.ytimg.com directly. maxresdefault is sharp; smaller sizes are the fallback. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="aspect-video w-full object-cover"
-        onLoad={(event) => {
-          const img = event.currentTarget;
-          if (step < THUMB_SIZES.length - 1 && img.naturalWidth > 0 && img.naturalWidth < 320) {
-            setStep((current) => current + 1);
-          }
-        }}
-        onError={() => setStep((current) => current + 1)}
-      />
-    </div>
   );
 }
 
