@@ -72,7 +72,7 @@ export default function CsvPreview({ content }: { content: string }) {
 
   return (
     <div className="h-full w-full flex flex-col bg-background">
-      <div className="sticky top-0 z-[1] border-b border-border bg-card/95 backdrop-blur px-4 py-3 flex items-center justify-between gap-3">
+      <div className="sticky top-0 z-[1] border-b border-border bg-card px-4 py-3 flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-foreground">Dataset preview</p>
           <p className="text-[11px] text-muted mt-0.5">

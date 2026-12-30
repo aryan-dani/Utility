@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { m as motion, useReducedMotion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import {
   Code2,
   Download,
@@ -29,7 +29,7 @@ import {
 } from "@/lib/fileUtils";
 import { notify } from "@/lib/toast";
 import { readMaterial } from "@/lib/resources/deviceCache";
-import { MOTION } from "@/lib/motion";
+import { useMotionSafe } from "@/lib/motion";
 import { cleanResourceTitle } from "@/lib/titleUtils";
 import type { PdfPreviewHandle } from "@/components/PdfPreview";
 import { folderIdForResource, folderLabelFromId } from "@/lib/resourceGroups";
@@ -94,7 +94,7 @@ export default function ResourceViewer({
   onOpenRelated,
   initialPage = null,
 }: ResourceViewerProps) {
-  const reduceMotion = useReducedMotion();
+  const motionSafe = useMotionSafe();
   const extension = getFileExtension(resource.title, resource.file_url);
   const isDrive = resource.file_url.includes("drive.google.com");
   const isPdf = extension === "pdf";
@@ -417,10 +417,7 @@ export default function ResourceViewer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="viewer-title"
-      initial={reduceMotion ? false : { opacity: .45, scale: .965, y: 12 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={reduceMotion ? undefined : { opacity: 0, scale: .98 }}
-      transition={{ duration: MOTION.duration.base, ease: MOTION.ease }}
+      {...motionSafe.pop}
       className="viewer-fullscreen-shell fixed inset-0 z-modal bg-background outline-none flex flex-col overscroll-none p-2 sm:p-3"
     >
       <div

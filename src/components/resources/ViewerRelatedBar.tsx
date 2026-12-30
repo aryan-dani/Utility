@@ -2,10 +2,10 @@
 
 import { memo } from "react";
 import { Code2, FileText, Table2 } from "lucide-react";
-import { m as motion, useReducedMotion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import type { ResourceItem } from "@/lib/dataFetcher";
 import { getResourceFileRole } from "@/lib/resourceGroups";
-import { MOTION } from "@/lib/motion";
+import { useMotionSafe } from "@/lib/motion";
 import { cleanResourceTitle, shortCodeLabel } from "@/lib/titleUtils";
 
 function siblingIcon(item: ResourceItem) {
@@ -34,17 +34,11 @@ export const ViewerRelatedBar = memo(function ViewerRelatedBar({
   items: ResourceItem[];
   onOpenRelated?: (item: ResourceItem) => void;
 }) {
-  const reduceMotion = useReducedMotion();
+  const motionSafe = useMotionSafe();
 
   return (
     <motion.div
-      initial={reduceMotion ? false : { y: 20, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{
-        delay: reduceMotion ? 0 : MOTION.duration.fast,
-        duration: MOTION.duration.base,
-        ease: MOTION.ease,
-      }}
+      {...motionSafe.sheet}
       className="viewer-fullscreen-related absolute bottom-4 inset-x-0 z-10 flex justify-center px-4 pointer-events-none"
     >
       <div className="pointer-events-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-card border border-border rounded-2xl pl-3 pr-1.5 py-1.5 shadow-popover max-w-[min(96vw,48rem)]">

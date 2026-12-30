@@ -1,7 +1,8 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { m as motion, useReducedMotion } from "framer-motion";
+import { m as motion } from "framer-motion";
+import { useMotionSafe } from "@/lib/motion";
 
 export function ViewerLoadingOverlay({
   label,
@@ -12,10 +13,10 @@ export function ViewerLoadingOverlay({
   loadError: boolean;
   fallbackUrl: string;
 }) {
-  const reduceMotion = useReducedMotion();
+  const motionSafe = useMotionSafe();
 
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-between p-8 bg-background z-20">
+    <motion.div {...motionSafe.fade} className="absolute inset-0 flex flex-col items-center justify-between p-8 bg-background z-20">
       <div className="w-full flex-1 flex flex-col gap-6 mt-12 max-w-4xl mx-auto">
         <div className="skeleton h-8 rounded-lg w-1/3" />
         <div className="skeleton h-4 rounded-lg w-full" />
@@ -36,8 +37,7 @@ export function ViewerLoadingOverlay({
         </p>
         {loadError && (
           <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            {...motionSafe.fade}
             className="text-xs text-muted flex flex-col items-center gap-1.5 mt-2"
           >
             <span>Having trouble loading?</span>
@@ -52,6 +52,6 @@ export function ViewerLoadingOverlay({
           </motion.div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

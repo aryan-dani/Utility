@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { m as motion } from "framer-motion";
+import { useMotionSafe } from "@/lib/motion";
 import AppLink from "@/components/ui/AppLink";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { groundedChatFetch } from "@/lib/utilityServer";
@@ -28,10 +30,11 @@ const panelClass = "flex w-full lg:w-80 shrink-0 flex-col border-l border-border
 
 export function StudyCompanion(props: CompanionProps) {
   const { authResolved, user } = useNavUserSession();
+  const motionSafe = useMotionSafe();
   if (user) return <StudentPanel key={user.uid} {...props} />;
   const returnPath = window.location.pathname + window.location.search;
   return (
-    <aside className={panelClass}>
+    <motion.aside {...motionSafe.fade} className={panelClass}>
       <div className="p-5 space-y-4">
         <h2 className="font-display text-2xl">Study this file</h2>
         {authResolved ? (
@@ -41,7 +44,7 @@ export function StudyCompanion(props: CompanionProps) {
         ) : <p role="status">Checking your sessionâ€¦</p>}
         <button className="block min-h-11 text-sm" onClick={props.onCollapse}>Back to file</button>
       </div>
-    </aside>
+    </motion.aside>
   );
 }
 
@@ -161,8 +164,9 @@ function StudentPanel({ resource, onJump, onCollapse }: CompanionProps) {
     }, 300);
   };
 
+  const motionSafe = useMotionSafe();
   return (
-    <aside className={panelClass}>
+    <motion.aside {...motionSafe.fade} className={panelClass}>
       <div className="flex border-b border-border shrink-0">
         {(
           [
@@ -269,6 +273,6 @@ function StudentPanel({ resource, onJump, onCollapse }: CompanionProps) {
           />
         )}
       </div>
-    </aside>
+    </motion.aside>
   );
 }
