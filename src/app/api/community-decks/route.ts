@@ -47,7 +47,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       { decks },
-      { headers: { "Cache-Control": "private, max-age=60" } },
+      { headers: { "Cache-Control": "private, max-age=60", Vary: "Authorization" } },
     );
   } catch (error) {
     console.error("community-decks GET", error);

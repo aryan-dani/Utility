@@ -41,6 +41,7 @@ export async function GET(
       {
         headers: {
           "Cache-Control": "private, max-age=3600",
+          Vary: "Authorization",
         },
       },
     );
