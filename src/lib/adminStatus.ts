@@ -40,16 +40,31 @@ function writeCache(uid: string, status: AdminStatus): void {
   }
 }
 
+const inflight = new Map<string, Promise<AdminStatus>>();
+
 /**
- * Calls /api/admin/me once per session (1h TTL), keyed by uid.
+ * Asks the server once per session (1h TTL), keyed by uid. Navigation, the
+ * command palette and admin pages share one request.
  */
-export async function fetchAdminStatus(
+export function fetchAdminStatus(
   getIdToken: () => Promise<string>,
   uid: string,
 ): Promise<AdminStatus> {
   const cached = readCache(uid);
-  if (cached) return cached;
+  if (cached) return Promise.resolve(cached);
 
+  let pending = inflight.get(uid);
+  if (!pending) {
+    pending = loadAdminStatus(getIdToken, uid).finally(() => inflight.delete(uid));
+    inflight.set(uid, pending);
+  }
+  return pending;
+}
+
+async function loadAdminStatus(
+  getIdToken: () => Promise<string>,
+  uid: string,
+): Promise<AdminStatus> {
   const { utilityFetch } = await import("@/lib/utilityServer");
   const homeRes = await utilityFetch("/v1/admin/me", {
     timeoutMs: 6_000,
@@ -62,13 +77,11 @@ export async function fetchAdminStatus(
     const token = await getIdToken();
     res = await fetch("/api/admin/me", {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
     });
   }
-  if (!res.ok) {
-    const status: AdminStatus = { isAdmin: false, email: null };
-    writeCache(uid, status);
-    return status;
-  }
+  // Non-admins get a 200, so a failure here says nothing worth caching.
+  if (!res.ok) return { isAdmin: false, email: null };
   const data = (await res.json()) as { isAdmin?: boolean; email?: string | null };
   const status: AdminStatus = {
     isAdmin: !!data.isAdmin,
