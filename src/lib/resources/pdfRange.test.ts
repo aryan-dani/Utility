@@ -81,6 +81,49 @@ describe("PDF range loading", () => {
     await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
   });
 
+  it("does not start a second download while the first mirror's body is still arriving", async () => {
+    vi.useFakeTimers();
+    try {
+      let feed!: ReadableStreamDefaultController<Uint8Array>;
+      const fetch = vi.fn().mockResolvedValue(new Response(
+        new ReadableStream<Uint8Array>({ start: (controller) => { feed = controller; } }),
+        { status: 206, headers: { "Content-Range": "bytes 0-3/100" } },
+      ));
+      vi.stubGlobal("fetch", fetch);
+      const onData = vi.fn();
+      const loader = createPdfRangeLoader({
+        urls: ["https://primary.example/file", "https://alternate.example/file"],
+        length: 100, onData, onFailure: vi.fn(),
+      });
+      loader.request(0, 4);
+      for (let chunk = 0; chunk < 4; chunk++) {
+        await vi.advanceTimersByTimeAsync(5_000);
+        feed.enqueue(new Uint8Array(1));
+      }
+      feed.close();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(onData).toHaveBeenCalledWith(0, new Uint8Array(4));
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a failed range for retry", async () => {
+    const fetch = vi.fn().mockImplementation(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetch);
+    const onData = vi.fn();
+    const onFailure = vi.fn();
+    const loader = createPdfRangeLoader({ urls: ["https://files.example/file"], length: 100, onData, onFailure });
+    loader.request(0, 4);
+    loader.request(4, 8);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4), { timeout: 3_000 });
+    await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
+    fetch.mockImplementation(async (_url, init) => partial(...(init.headers.Range === "bytes=0-3" ? [0, 4] : [4, 8]) as [number, number], 100));
+    loader.retry();
+    await vi.waitFor(() => expect(onData).toHaveBeenCalledTimes(2));
+  });
+
   it("serves the prefetched final range without another network request", async () => {
     const begin = PDF_RANGE_CHUNK_SIZE * 2;
     const length = begin + 37;

@@ -143,7 +143,9 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       observer.observe(root);
       return () => observer.disconnect();
     }, [dimensions, fit]);
-    const [failed, setFailed] = useState(false);
+    const [failure, setFailure] = useState<string | null>(null);
+    const [interrupted, setInterrupted] = useState(false);
+    const resumeRangesRef = useRef<() => void>(() => {});
     const [loading, setLoading] = useState(true);
     const [textReady, setTextReady] = useState(false);
     const [indexFailed, setIndexFailed] = useState(false);
@@ -298,12 +300,23 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       const controller = new AbortController();
       let task: ReturnType<PdfModule["getDocument"]> | undefined;
       let rangeLoader: ReturnType<typeof createPdfRangeLoader> | undefined;
-      const fail = () => {
+      let opened = false;
+      const fail = (error?: unknown) => {
         if (cancelled || gen !== genRef.current) return;
         setPdf(null);
-        setFailed(true);
+        setFailure(
+          (error as Error | undefined)?.name === "InvalidPDFException"
+            ? "The file looks damaged."
+            : navigator.onLine === false
+              ? "You’re offline. Reconnect, then try again."
+              : "The file server did not respond.",
+        );
         setLoading(false);
         onLoadFailureRef.current?.();
+      };
+      resumeRangesRef.current = () => {
+        setInterrupted(false);
+        rangeLoader?.retry();
       };
       anchorPageRef.current = null;
       suppressProgressRef.current = false;
@@ -311,7 +324,8 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
       queueMicrotask(() => {
         if (cancelled) return;
         setLoading(true);
-        setFailed(false);
+        setFailure(null);
+        setInterrupted(false);
         setOfflineStatus("idle");
         setTextReady(false);
         setIndexFailed(false);
@@ -338,8 +352,10 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
                 const urls = preferredPdfRangeUrls({ filesUrl: readerUrl });
                 const prefix = await readPdfPrefix(urls, readerBytes, controller.signal);
                 return { cached: false, ...prefix } as const;
-              } catch {
+              } catch (error) {
                 controller.signal.throwIfAborted();
+                // A silent server will not answer for the original either.
+                if ((error as Error)?.name === "TimeoutError") throw error;
                 // The original remains available while a new derivative propagates.
               }
             }
@@ -358,6 +374,11 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
               length,
               onData: (begin, bytes) => transport.onDataRange(begin, bytes),
               onFailure: () => {
+                // Keep the pages already on screen; only an unopened document fails outright.
+                if (opened) {
+                  if (!cancelled) setInterrupted(true);
+                  return;
+                }
                 fail();
                 void task?.destroy().catch(() => {});
               },
@@ -399,6 +420,7 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           setJumpValue(String(resume));
           setVisible(visibleWindow(resume, doc.numPages));
           setLoading(false);
+          opened = true;
           onReadyRef.current?.();
           // Let the target page mount before adjusting the scroll position.
           await new Promise((r) => requestAnimationFrame(() => r(undefined)));
@@ -412,8 +434,8 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
             });
           }
 
-        } catch {
-          fail();
+        } catch (error) {
+          fail(error);
         }
       })();
 
@@ -430,6 +452,13 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
         void task?.destroy().catch(() => {});
       };
     }, [driveId, ext, sourceUrl, readerUrl, readerBytes, driveUrl, byteLength, initialPage, contentVersion, retry]);
+
+    useEffect(() => {
+      if (!interrupted) return;
+      const resume = () => resumeRangesRef.current();
+      window.addEventListener("online", resume);
+      return () => window.removeEventListener("online", resume);
+    }, [interrupted]);
 
     // Find is the only action requiring every page.
     useEffect(() => {
@@ -762,6 +791,15 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
           />
         )}
 
+        {interrupted && (
+          <div role="status" className="flex items-center justify-center gap-2 px-3 text-sm text-muted">
+            Some pages didn’t load.
+            <button type="button" className="min-h-11 px-2 underline text-foreground" onClick={() => resumeRangesRef.current()}>
+              Try again
+            </button>
+          </div>
+        )}
+
         <div ref={scrollRef} onDoubleClick={(event) => {
           if (window.getSelection()?.toString()) return;
           if (event.target instanceof HTMLInputElement) return;
@@ -770,16 +808,16 @@ const PdfPreview = forwardRef<PdfPreviewHandle, PdfPreviewProps>(
             setScale(Math.min(3, scale * 2));
           } else setFit("width");
         }} className="flex-1 overflow-auto pdf-scroll p-2 sm:p-5">
-          {loading && !failed && (
+          {loading && !failure && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted w-full max-w-sm mx-auto px-4">
               <span className="loading-orb" aria-hidden />
               <p className="text-sm font-medium">Loading PDF…</p>
             </div>
           )}
 
-          {failed && (
+          {failure && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-muted">
-              <p role="status" className="text-sm">Could not load this PDF.</p>
+              <p role="status" className="text-sm">Could not load this PDF. {failure}</p>
               <button type="button" className="min-h-11 px-3 underline" onClick={() => setRetry((value) => value + 1)}>
                 Try again
               </button>

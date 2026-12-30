@@ -1,11 +1,32 @@
 "use client";
 
 import { readMaterial, storeMaterial } from "./deviceCache";
+import { preferredPdfRangeUrls } from "./pdfSource";
+import { readBytes, stallTimer } from "./stallTimeout";
 import { useEffect, useState } from "react";
 import { fetchCachedDriveFile, matchCachedDriveFile } from "@/lib/driveFileCache";
 import { utilityFetch } from "@/lib/utilityServer";
 
 const MAX_TEXT_BYTES = 8 * 1024 * 1024;
+const TEXT_STALL_MS = 8_000;
+const FALLBACK_TIMEOUT_MS = 15_000;
+
+async function fetchText(url: string, signal: AbortSignal) {
+  const stall = stallTimer(signal, TEXT_STALL_MS);
+  try {
+    const response = await fetch(url, { signal: stall.signal, credentials: "omit", redirect: "follow" });
+    // Drive answers with an HTML interstitial instead of the file.
+    if (!response.ok || response.headers.get("content-type")?.toLowerCase().includes("text/html") ||
+        Number(response.headers.get("content-length")) > MAX_TEXT_BYTES) {
+      void response.body?.cancel().catch(() => {});
+      throw new Error("Failed to load file");
+    }
+    stall.touch();
+    return new TextDecoder().decode(await readBytes(response, MAX_TEXT_BYTES, stall.touch));
+  } finally {
+    stall.clear();
+  }
+}
 
 export function useResourceTextContent({
   mirrorUrl,
@@ -23,6 +44,7 @@ export function useResourceTextContent({
   const [content, setContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(isTextFetch);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!isTextFetch) {
@@ -56,17 +78,15 @@ export function useResourceTextContent({
           const key = "text:" + mirrorUrl;
           const storedText = await readMaterial<string>(key);
           if (storedText) return acceptText(storedText);
-          try {
-            const response = await fetch(mirrorUrl, { signal: abort.signal, credentials: "omit" });
-            if (response.ok && !response.headers.get("content-type")?.includes("text/html") &&
-                Number(response.headers.get("content-length")) <= MAX_TEXT_BYTES) {
-              const text = await response.text();
+          for (const url of preferredPdfRangeUrls({ filesUrl: mirrorUrl })) {
+            try {
+              const text = await fetchText(url, abort.signal);
               acceptText(text);
               void storeMaterial("text", key, text);
               return;
+            } catch {
+              if (abort.signal.aborted || cancelled) return;
             }
-          } catch {
-            if (cancelled) return;
           }
         }
         if (driveId) {
@@ -86,7 +106,7 @@ export function useResourceTextContent({
                 ? homeRes
                 : await fetch(
                     `/api/resources/text?id=${encodeURIComponent(resourceId)}`,
-                    { signal: abort.signal },
+                    { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(FALLBACK_TIMEOUT_MS)]) },
                   );
             if (previewRes.ok) {
               const payload = (await previewRes.json()) as { text?: string };
@@ -102,32 +122,14 @@ export function useResourceTextContent({
             return;
           }
           const blob = await fetchCachedDriveFile(driveId, {
-            signal: abort.signal,
+            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(FALLBACK_TIMEOUT_MS)]),
             maxBytes: MAX_TEXT_BYTES,
           });
           acceptText(await blob.text());
           return;
         }
 
-        const res = await fetch(fileUrl, {
-          signal: abort.signal,
-          credentials: "omit",
-          redirect: "follow",
-        });
-        if (!res.ok) throw new Error("Failed to load file");
-
-        const contentType = (res.headers.get("content-type") || "").toLowerCase();
-        if (contentType.includes("text/html")) {
-          throw new Error("drive interstitial");
-        }
-
-        const totalHeader = res.headers.get("content-length");
-        const total = totalHeader ? Number(totalHeader) : null;
-        if (total !== null && Number.isFinite(total) && total > MAX_TEXT_BYTES) {
-          throw new Error("File too large to preview in-app");
-        }
-
-        acceptText(await res.text());
+        acceptText(await fetchText(fileUrl, abort.signal));
       } catch {
         if (abort.signal.aborted || cancelled) return;
         if (!cancelled) {
@@ -142,7 +144,7 @@ export function useResourceTextContent({
       cancelled = true;
       abort.abort();
     };
-  }, [isTextFetch, fileUrl, resourceId, driveId, mirrorUrl]);
+  }, [isTextFetch, fileUrl, resourceId, driveId, mirrorUrl, attempt]);
 
-  return { content, loading, error };
+  return { content, loading, error, retry: () => setAttempt((n) => n + 1) };
 }
