@@ -15,10 +15,17 @@ import { apiOrigins } from "@/lib/utilityServer";
 
 const READ_TIMEOUT_MS = 15_000;
 const WRITE_TIMEOUT_MS = 20_000;
+const AUTH_WAIT_MS = 2_000;
 
 async function bearer(): Promise<string | null> {
   try {
     const { auth } = await import("@/lib/firebase/auth");
+    // currentUser is null until Firebase restores the session. Asking earlier
+    // sends a signed-in viewer's list request without their votes and saves.
+    await Promise.race([
+      auth.authStateReady?.(),
+      new Promise((resolve) => setTimeout(resolve, AUTH_WAIT_MS)),
+    ]);
     const user = auth.currentUser;
     if (!user) return null;
     const token = await requestToken(user);

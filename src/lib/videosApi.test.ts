@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { videosFetch } from "./videosApi";
 
-vi.mock("@/lib/firebase/auth", () => ({
-  auth: { currentUser: null },
+const session = vi.hoisted(() => ({
+  auth: {
+    currentUser: null as { uid: string } | null,
+    authStateReady: undefined as undefined | (() => Promise<void>),
+  },
 }));
+vi.mock("@/lib/firebase/auth", () => session);
+vi.mock("@/lib/firebase/requestToken", () => ({ requestToken: async () => "token" }));
 
 const LIST = "/v1/videos?academic_year=2026-2027&branch=AIDS&semester=5";
 
@@ -66,6 +71,21 @@ describe("videosFetch", () => {
 
     expect(body.videos).toEqual([]);
     expect(String(fetchMock.mock.calls[1]?.[0])).toBe(`https://utility-api.aryandani.com${LIST}`);
+  });
+
+  it("waits for the session before reading the list", async () => {
+    vi.stubEnv("NEXT_PUBLIC_UTILITY_API_ORIGINS", "https://api.utilityos.tech");
+    session.auth.authStateReady = async () => {
+      session.auth.currentUser = { uid: "u1" };
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await videosFetch(LIST);
+
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({ Authorization: "Bearer token" });
+    session.auth.currentUser = null;
+    session.auth.authStateReady = undefined;
   });
 
   it("does not send a mutation without a signed-in token", async () => {

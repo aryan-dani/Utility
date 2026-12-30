@@ -8,6 +8,7 @@ import { useWorkspaceResources } from "@/lib/useWorkspaceResources";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { useAdminStatus } from "@/lib/adminStatus";
 import { videosFetch } from "@/lib/videosApi";
+import { readLastList, saveLastList } from "@/lib/videoLastList";
 import { arrivedByHistory, recallList, rememberList, rememberView, type VideoView } from "@/lib/videoListCache";
 import { isImeKey } from "@/lib/videosIme";
 import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtubeId";
@@ -36,6 +37,9 @@ const KINDS = [
   { value: "full-lecture", label: "Full lecture" },
   { value: "crash-course", label: "Crash course" },
 ] as const;
+
+/** After this long, a returning visitor sees their last list while the request continues. */
+const SLOW_LIST_MS = 4000;
 
 const LANGUAGES = [
   { value: "en", label: "English" },
@@ -138,12 +142,15 @@ export default function VideosClient() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
+  // The stored copy has no votes or saves, so acting on it could undo one.
+  const [stale, setStale] = useState(false);
   const [hasMore, setHasMore] = useState(() => Boolean(cached?.cursor));
   const [unitOptions, setUnitOptions] = useState<string[]>(() => cached?.units ?? []);
   const videosRef = useRef(videos);
   const shownKeyRef = useRef(cached ? listKey : "");
   const shownScopeRef = useRef(cached ? `${academicYear}|${branch}|${semester}` : "");
   const shownUidRef = useRef(uid);
+  const shownBrowseRef = useRef("");
   const uidRef = useRef(uid);
   useEffect(() => {
     uidRef.current = uid;
@@ -221,6 +228,24 @@ export default function VideosClient() {
     pagingRef.current = true;
     let cancelled = false;
     const key = listQuery().path;
+    const browsing = query.trim().length < 2 && !subject && !unit && !kind && !language.trim();
+    let slowTimer: number | undefined;
+    let showingStored = false;
+    const showStored = () => {
+      if (!browsing || shownScopeRef.current === scope) return showingStored;
+      const stored = readLastList<VideoRow>(scope);
+      if (!stored) return false;
+      showingStored = true;
+      shownKeyRef.current = "";
+      shownScopeRef.current = scope;
+      applyPage(stored.rows, null, true);
+      setUnitOptions(stored.units);
+      setStale(true);
+      setFailed(false);
+      setLoading(false);
+      return true;
+    };
+    const retry = { label: "Retry", onClick: () => setReload((n) => n + 1) };
     const timer = window.setTimeout(() => {
       // Refreshing the list already on screen keeps its length, so nothing moves under the reader.
       const sameList = shownKeyRef.current === key && videosRef.current.length > 0;
@@ -229,6 +254,7 @@ export default function VideosClient() {
       setRefreshing(!sameList);
       setMoreFailed(false);
       nextCursorRef.current = null;
+      slowTimer = window.setTimeout(showStored, SLOW_LIST_MS);
       const load = async () => {
         let cursor: string | null = null;
         let first = true;
@@ -237,14 +263,20 @@ export default function VideosClient() {
           const { path, searching } = listQuery(cursor, first && keep > VIDEO_BROWSE_PAGE ? keep : undefined);
           const res = await videosFetch(path);
           if (cancelled || gen !== listGenRef.current) return;
+          window.clearTimeout(slowTimer);
           if (!res?.ok) {
-            // Rows from another year, branch, or semester would be wrong, so only this scope is kept.
-            if (videosRef.current.length > 0 && shownScopeRef.current === scope) {
+            if (showStored()) {
+              notify.error("The home server didn't answer. Showing the last list you loaded.", {
+                id: "videos-list",
+                action: retry,
+              });
+            } else if (videosRef.current.length > 0 && shownScopeRef.current === scope) {
+              // Rows from another year, branch, or semester would be wrong, so only this scope is kept.
               setFailed(false);
               if (sameList) nextCursorRef.current = previousCursor;
               notify.error(sameList ? "Couldn't refresh. Showing the last list." : "Search didn't finish. Showing the last results.", {
                 id: "videos-list",
-                action: { label: "Retry", onClick: () => setReload((n) => n + 1) },
+                action: retry,
               });
             } else {
               setFailed(true);
@@ -278,6 +310,9 @@ export default function VideosClient() {
           shownKeyRef.current = key;
           shownUidRef.current = uidRef.current;
           shownScopeRef.current = scope;
+          shownBrowseRef.current = browsing ? scope : "";
+          showingStored = false;
+          setStale(false);
           applyPage(page, nextCursor, first);
           if (Array.isArray(data.units)) setUnitOptions(data.units);
           setFailed(false);
@@ -299,8 +334,9 @@ export default function VideosClient() {
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      window.clearTimeout(slowTimer);
     };
-  }, [applyPage, listQuery, reload, academicYear, branch, semester]);
+  }, [applyPage, listQuery, reload, academicYear, branch, semester, query, subject, unit, kind, language]);
 
   const loadMore = useCallback(() => {
     const cursor = nextCursorRef.current;
@@ -333,6 +369,7 @@ export default function VideosClient() {
       cursor: nextCursorRef.current,
       units: unitOptions,
     });
+    if (shownBrowseRef.current) saveLastList(shownBrowseRef.current, videos, unitOptions);
   }, [videos, unitOptions, loading, failed]);
 
   const onView = useCallback((view: VideoView) => {
@@ -747,6 +784,7 @@ export default function VideosClient() {
                         type="button"
                         size="sm"
                         variant="ghost"
+                        disabled={stale}
                         aria-pressed={video.user_vote === 1}
                         className={`transition-colors duration-150 ${video.user_vote === 1 ? "bg-foreground/15 text-foreground" : ""}`}
                         onClick={() => void vote(video)}
@@ -758,6 +796,7 @@ export default function VideosClient() {
                         type="button"
                         size="sm"
                         variant="ghost"
+                        disabled={stale}
                         aria-pressed={Boolean(video.is_saved)}
                         className={`transition-colors duration-150 ${video.is_saved ? "bg-foreground/15 text-foreground" : ""}`}
                         onClick={() => void save(video)}
@@ -769,6 +808,7 @@ export default function VideosClient() {
                         type="button"
                         size="sm"
                         variant="ghost"
+                        disabled={stale}
                         aria-pressed={video.status === "reported" || video.status === "hidden"}
                         className={`transition-colors duration-150 ${video.status === "reported" ? "bg-foreground/15 text-foreground" : ""}`}
                         onClick={() => void report(video)}
@@ -787,13 +827,14 @@ export default function VideosClient() {
                   )}
                   {canPublish ? (
                     <>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(video)}>
+                      <Button type="button" size="sm" variant="ghost" disabled={stale} onClick={() => setEditing(video)}>
                         Edit
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
+                        disabled={stale}
                         onClick={() => void setHidden(video, video.status !== "hidden")}
                       >
                         {video.status === "hidden" ? "Unhide" : "Hide"}
