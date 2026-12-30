@@ -111,7 +111,9 @@ export default function VideosClient() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const videosRef = useRef(videos);
+  const shownScopeRef = useRef("");
   const nextCursorRef = useRef<string | null>(null);
   const pagingRef = useRef(false);
   const listGenRef = useRef(0);
@@ -201,10 +203,12 @@ export default function VideosClient() {
 
   useEffect(() => {
     const gen = ++listGenRef.current;
+    const scope = `${academicYear}|${branch}|${semester}`;
     pagingRef.current = true;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setRefreshing(true);
+      setMoreFailed(false);
       nextCursorRef.current = null;
       const load = async () => {
         let cursor: string | null = null;
@@ -215,12 +219,17 @@ export default function VideosClient() {
           const res = await videosFetch(path);
           if (cancelled || gen !== listGenRef.current) return;
           if (!res?.ok) {
-            if (videosRef.current.length === 0 || first) {
+            // Rows from another year, branch, or semester would be wrong, so only this scope is kept.
+            if (videosRef.current.length > 0 && shownScopeRef.current === scope) {
+              setFailed(false);
+              notify.error("Search didn't finish. Showing the last results.", {
+                id: "videos-list",
+                action: { label: "Retry", onClick: () => setReload((n) => n + 1) },
+              });
+            } else {
               setFailed(true);
               setVideos([]);
               videosRef.current = [];
-            } else {
-              notify.error("Search didn't finish. Showing the last results.");
             }
             setRefreshing(false);
             setLoading(false);
@@ -246,6 +255,7 @@ export default function VideosClient() {
             }
           }
           applyPage(page, nextCursor, first);
+          shownScopeRef.current = scope;
           if (Array.isArray(data.units)) setUnitOptions(data.units);
           setFailed(false);
           first = false;
@@ -267,20 +277,21 @@ export default function VideosClient() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [applyPage, listQuery, reload]);
+  }, [applyPage, listQuery, reload, academicYear, branch, semester]);
 
   const loadMore = useCallback(() => {
     const cursor = nextCursorRef.current;
     if (!cursor || pagingRef.current) return;
     const gen = listGenRef.current;
     pagingRef.current = true;
+    setMoreFailed(false);
     const { path } = listQuery(cursor);
     void videosFetch(path)
       .then(async (res) => {
         if (gen !== listGenRef.current) return;
         if (!res?.ok) {
-          nextCursorRef.current = null;
-          notify.error("Couldn't load more videos.");
+          setMoreFailed(true);
+          notify.error("Couldn't load more videos.", { id: "videos-more" });
           return;
         }
         const data = (await res.json()) as { videos?: VideoRow[]; next_cursor?: string | null };
@@ -741,6 +752,13 @@ export default function VideosClient() {
             )}
           />
         )}
+        {moreFailed && !loading && !failed ? (
+          <div className="flex justify-center">
+            <Button type="button" size="sm" variant="secondary" onClick={loadMore}>
+              Load more
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <VideoDialog open={Boolean(openId)} onClose={closeVideo} title={playing?.title ?? "Video"} wide>
