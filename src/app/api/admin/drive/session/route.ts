@@ -94,6 +94,7 @@ export async function POST(request: Request) {
             name: parsed.remoteName,
             parents: [folderId],
           }),
+      signal: AbortSignal.timeout(20_000),
     });
 
     if (!initRes.ok) {
