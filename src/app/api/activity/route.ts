@@ -208,6 +208,8 @@ export async function GET(request: Request) {
       {
         headers: {
           "Cache-Control": "private, max-age=300",
+          // Another account on this browser must not get these counts.
+          Vary: "Authorization",
         },
       },
     );
