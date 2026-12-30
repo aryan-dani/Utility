@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("support POST", error);
     return NextResponse.json({ error: "Failed to save message" }, { status: 500 });
   }

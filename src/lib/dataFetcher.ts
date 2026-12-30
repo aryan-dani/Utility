@@ -1,3 +1,4 @@
+import { isDeadlineError } from "@/lib/deadline";
 import { adminDb, hasFirebaseCredentials } from "./firebaseAdmin";
 import { unstable_cache } from "next/cache";
 import { matchesAcademicYear } from "@/lib/academic/scope";
@@ -318,6 +319,7 @@ async function fetchSubjectsFromFirestore(
       .filter((item) => !excluded.includes(item.name.toUpperCase()))
       .filter((item) => item.name.toUpperCase() !== "SYLLABUS");
   } catch (error) {
+    if (isDeadlineError(error)) throw error;
     console.error("Error fetching subjects from Firestore:", error);
     return [];
   }
@@ -436,6 +438,7 @@ async function fetchSyllabusFile(
     if (resourcesSnapshot.empty) return null;
     return resourcesSnapshot.docs[0].data().file_url || null;
   } catch (error) {
+    if (isDeadlineError(error)) throw error;
     console.error("Error fetching syllabus file from Firestore:", error);
     return null;
   }
@@ -540,6 +543,7 @@ async function fetchHomeStatsFromGlobal(): Promise<HomeStats | null> {
       semesters: Number(d.semesters),
     });
   } catch (err) {
+    if (isDeadlineError(err)) throw err;
     console.warn("stats/global read failed:", err);
     return null;
   }

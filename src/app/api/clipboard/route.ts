@@ -3,6 +3,7 @@ import { z } from "zod";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 import {
   CLIPBOARD_COLLECTION,
   CLIPBOARD_MAX_CHARS,
@@ -61,6 +62,8 @@ export async function GET(request: Request) {
         typeof data.drive_file_name === "string" ? data.drive_file_name : null,
     });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("clipboard GET", error);
     return NextResponse.json({ error: "Failed to load clipboard" }, { status: 500 });
   }
@@ -117,6 +120,8 @@ export async function PUT(request: Request) {
       share_expires_at: expired ? null : shareExpires,
     });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("clipboard PUT", error);
     return NextResponse.json({ error: "Failed to save clipboard" }, { status: 500 });
   }

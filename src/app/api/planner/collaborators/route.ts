@@ -4,6 +4,7 @@ import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
 import { z } from "zod";
 import { legacyPlannerEnabled } from "@/lib/legacyWorkspace";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,8 @@ export async function POST(request: Request) {
       collaborator: { id: newCollabRef.id, ...newCollab },
     });
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error adding collaborator:", error);
     return NextResponse.json({ error: "Failed to add collaborator" }, { status: 500 });
   }
@@ -137,6 +140,8 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error deleting collaborator:", error);
     return NextResponse.json({ error: "Failed to delete collaborator" }, { status: 500 });
   }

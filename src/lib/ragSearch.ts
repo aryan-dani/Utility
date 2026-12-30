@@ -1,3 +1,4 @@
+import { isDeadlineError } from "@/lib/deadline";
 import { retrieve } from "@/lib/rag/retrieve";
 
 export interface RAGSearchResult {
@@ -49,6 +50,7 @@ export async function performRAGSearch(
       section_label: s.section_label,
     }));
   } catch (err) {
+    if (isDeadlineError(err)) throw err;
     console.error("RAG Search Critical Error:", err);
     return [];
   }

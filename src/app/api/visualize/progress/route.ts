@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { getAlgorithm } from "@/lib/visualize/catalog";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ progress }, { headers: PRIVATE_NO_STORE });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("visualize progress GET", error);
     return NextResponse.json(
       { error: "Failed to load progress" },
@@ -97,6 +100,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("visualize progress POST", error);
     return NextResponse.json(
       { error: "Failed to save progress" },

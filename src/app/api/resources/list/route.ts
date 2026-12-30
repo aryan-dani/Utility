@@ -1,3 +1,4 @@
+import { deadlineResponse } from "@/lib/deadline";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getWorkspaceList, fetchWorkspaceListRaw } from "@/lib/dataFetcher";
@@ -56,6 +57,8 @@ export async function GET(request: Request) {
       },
     );
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error fetching resources:", error);
     if (isQuotaExhausted(error)) {
       return NextResponse.json(

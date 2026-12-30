@@ -4,6 +4,7 @@ import { generateText } from 'ai';
 import { isAuthFailure, requireUser } from '@/lib/apiAuth';
 import { enforceAiRateLimit } from '@/lib/rateLimit';
 import { z } from 'zod';
+import { deadlineResponse } from "@/lib/deadline";
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -130,6 +131,8 @@ Example JSON output format:
     });
 
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error('Parse API Error:', error);
     return new Response(JSON.stringify({ error: 'Failed to parse prompt with AI' }), {
       status: 500,

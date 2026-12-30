@@ -4,6 +4,7 @@ import { isAuthFailure, requireUser } from '@/lib/apiAuth';
 import { enforceUserRateLimit } from '@/lib/rateLimit';
 import { DEFAULT_ACADEMIC_YEAR, DEFAULT_BRANCH, DEFAULT_SEMESTER } from '@/lib/workspace';
 import { z } from 'zod';
+import { deadlineResponse } from "@/lib/deadline";
 
 const searchSchema = z.object({
   q: z.string().min(2).max(200),
@@ -50,6 +51,8 @@ export async function GET(request: Request) {
       },
     );
   } catch (err) {
+    const timedOut = deadlineResponse(err);
+    if (timedOut) return timedOut;
     console.error('Search API Error:', err);
     return NextResponse.json(
       { error: 'Failed to search resources' },

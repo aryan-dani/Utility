@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 import {
   CLIPBOARD_COLLECTION,
   CLIPBOARD_SHARES_COLLECTION,
@@ -64,6 +65,8 @@ export async function POST(request: Request) {
       share_expires_at: expiresAt,
     });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("clipboard share POST", error);
     return NextResponse.json({ error: "Failed to create share" }, { status: 500 });
   }
@@ -96,6 +99,8 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ ok: true, share_id: null });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("clipboard share DELETE", error);
     return NextResponse.json({ error: "Failed to revoke share" }, { status: 500 });
   }

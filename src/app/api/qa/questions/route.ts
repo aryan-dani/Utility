@@ -11,6 +11,7 @@ import {
   isSafeResourceUrl,
 } from "@/lib/qa/types";
 import { attachQuestionViewerState } from "@/lib/qa/viewerState";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,8 @@ export async function GET(request: Request) {
     const withViewer = await attachQuestionViewerState(db, auth.uid, questions);
     return NextResponse.json({ questions: withViewer });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/questions GET", error);
     return NextResponse.json({ error: "Failed to fetch questions" }, { status: 500 });
   }
@@ -177,6 +180,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, id: ref.id });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/questions POST", error);
     return NextResponse.json({ error: "Failed to create question" }, { status: 500 });
   }

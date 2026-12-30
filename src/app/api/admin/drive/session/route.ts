@@ -6,6 +6,7 @@ import {
   getWritableDriveAccessToken,
   hasWritableDriveOAuth,
 } from "../../../../../../runtime/lib/drive.mjs";
+import { deadlineResponse } from "@/lib/deadline";
 import {
   findChildFile,
   resolveFolderPath,
@@ -45,6 +46,8 @@ export async function POST(request: Request) {
   try {
     parsed = parseDestinationBody(body);
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Invalid destination" },
       { status: 400 },
@@ -126,6 +129,8 @@ export async function POST(request: Request) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("admin drive session failed:", error);
     return NextResponse.json(
       {

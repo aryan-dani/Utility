@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminDb, hasFirebaseCredentials } from "@/lib/firebaseAdmin";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,8 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("resource preview read failed:", error);
     return NextResponse.json({ error: "Failed to load preview" }, { status: 500 });
   }

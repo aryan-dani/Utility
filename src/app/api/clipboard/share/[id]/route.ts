@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 import {
   CLIPBOARD_COLLECTION,
   CLIPBOARD_SHARES_COLLECTION,
@@ -69,6 +70,8 @@ export async function GET(
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("clipboard share GET", error);
     return NextResponse.json({ error: "Failed to load share" }, { status: 500 });
   }

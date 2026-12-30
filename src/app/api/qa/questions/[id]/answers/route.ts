@@ -10,6 +10,7 @@ import {
   isSafeAttachmentUrl,
 } from "@/lib/qa/types";
 import { resolveAuthorProfile } from "@/lib/qa/authorProfile";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +88,8 @@ export async function POST(
 
     return NextResponse.json({ success: true, id: answerRef.id });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/questions/[id]/answers POST", error);
     return NextResponse.json({ error: "Failed to post answer" }, { status: 500 });
   }

@@ -6,6 +6,7 @@ import {
 } from "@/lib/syllabusData";
 import { retrieve } from "@/lib/rag/retrieve";
 import type { RetrievalResult } from "@/lib/rag/types";
+import { isDeadlineError } from "@/lib/deadline";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { matchesAcademicYear } from "@/lib/academic/scope";
 import type { AcademicYear } from "@/lib/academic/scope";
@@ -115,7 +116,8 @@ export async function listResources(
   let subjectSnap;
   try {
     subjectSnap = await subjectRef.limit(200).get();
-  } catch {
+  } catch (error) {
+    if (isDeadlineError(error)) throw error;
     subjectSnap = { docs: [] };
   }
   const subjectMap = new Map<string, string>(

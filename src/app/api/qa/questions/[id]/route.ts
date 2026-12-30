@@ -5,6 +5,7 @@ import { isAuthFailure, requireUser, isAdminUser } from "@/lib/apiAuth";
 import { attachAnswerVotes } from "@/lib/qa/viewerState";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
 import type { QAQuestion, QAAnswer } from "@/lib/qa/types";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,8 @@ export async function GET(
       },
     });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/questions/[id] GET", error);
     return NextResponse.json({ error: "Failed to fetch question" }, { status: 500 });
   }
@@ -134,6 +137,8 @@ export async function PATCH(
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/questions/[id] PATCH", error);
     return NextResponse.json({ error: "Failed to update question" }, { status: 500 });
   }
@@ -203,6 +208,8 @@ export async function DELETE(
     await commitChunkedDeletes(db, refsToDelete);
     return NextResponse.json({ success: true });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/questions/[id] DELETE", error);
     return NextResponse.json({ error: "Failed to delete question" }, { status: 500 });
   }

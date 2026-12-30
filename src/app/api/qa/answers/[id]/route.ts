@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb, commitChunkedDeletes } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser, isAdminUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,8 @@ export async function DELETE(
     }
     return NextResponse.json({ success: true });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/answers/[id] DELETE", error);
     return NextResponse.json({ error: "Failed to delete answer" }, { status: 500 });
   }

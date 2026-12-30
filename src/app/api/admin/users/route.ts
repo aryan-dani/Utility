@@ -6,6 +6,7 @@ import {
   requireAdmin,
 } from "@/lib/apiAuth";
 import { callHomeInternal, proxyAdminGet } from "@/lib/homeProxy";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,8 @@ export async function DELETE(request: Request) {
         await batch.commit();
       }
     } catch (usageErr) {
+    const timedOut = deadlineResponse(usageErr);
+    if (timedOut) return timedOut;
       console.error("Error deleting resource_usage for user:", usageErr);
     }
 
@@ -109,6 +112,8 @@ export async function DELETE(request: Request) {
       homeCleared,
     });
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error deleting user profile:", error);
     return NextResponse.json(
       { error: "Failed to remove user profile" },

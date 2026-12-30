@@ -11,6 +11,7 @@ import {
   type Firestore,
 } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
+import { withFirestoreDeadlines } from "@/lib/firestoreDeadline";
 
 function cleanPrivateKey(key: string | undefined): string | undefined {
   if (!key) return undefined;
@@ -74,7 +75,7 @@ export function getFirebaseAdmin(): App {
   return app;
 }
 
-export const adminDb = () => getFirestore(getFirebaseAdmin());
+export const adminDb = () => withFirestoreDeadlines(getFirestore(getFirebaseAdmin()));
 export const adminAuth = () => getAuth(getFirebaseAdmin());
 export const adminStorage = () => getStorage(getFirebaseAdmin());
 

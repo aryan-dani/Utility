@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireAdmin } from "@/lib/apiAuth";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +109,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ subjects, resources: resourcesList });
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error fetching admin resources:", error);
     return NextResponse.json(
       { error: "Failed to fetch admin resources" },
@@ -146,6 +149,8 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error updating resource:", error);
     return NextResponse.json(
       { error: "Failed to update resource" },
@@ -180,6 +185,8 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error deleting resource:", error);
     return NextResponse.json(
       { error: "Failed to delete resource" },

@@ -8,6 +8,7 @@ import { isAuthFailure, requireUser } from '@/lib/apiAuth';
 import { enforceAiRateLimit } from '@/lib/rateLimit';
 import { DEFAULT_ACADEMIC_YEAR, DEFAULT_BRANCH, DEFAULT_SEMESTER } from '@/lib/workspace';
 import { z } from 'zod';
+import { deadlineResponse } from "@/lib/deadline";
 
 export const maxDuration = 30;
 
@@ -106,6 +107,8 @@ export async function POST(req: Request) {
         }
       }
     } catch (err) {
+    const timedOut = deadlineResponse(err);
+    if (timedOut) return timedOut;
       console.warn('Study semantic cache check error:', err);
     }
 
@@ -227,6 +230,8 @@ CRITICAL INSTRUCTION: You MUST output ONLY a block of valid JSON matching the ex
     });
 
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error('Study API Error:', error);
     return new Response(JSON.stringify({ error: 'Failed to generate study material' }), {
       status: 500,

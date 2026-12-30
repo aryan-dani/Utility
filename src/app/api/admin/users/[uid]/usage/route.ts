@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireAdmin } from "@/lib/apiAuth";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,8 @@ export async function GET(request: Request, context: RouteContext) {
       },
     );
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error fetching user resource usage:", error);
     return NextResponse.json(
       { error: "Failed to fetch user usage" },

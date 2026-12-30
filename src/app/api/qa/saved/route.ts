@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import type { QAQuestion } from "@/lib/qa/types";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ questions });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/saved GET", error);
     return NextResponse.json({ error: "Failed to fetch saved questions" }, { status: 500 });
   }

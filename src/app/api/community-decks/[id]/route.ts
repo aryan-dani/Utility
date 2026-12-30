@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb, commitChunkedDeletes } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 
 export async function GET(
   request: Request,
@@ -46,6 +47,8 @@ export async function GET(
       },
     );
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error fetching deck:", error);
     return NextResponse.json(
       { error: "Internal Server Error" },
@@ -122,6 +125,8 @@ export async function POST(
       ...(outcome.alreadyUpvoted ? { alreadyUpvoted: true } : {}),
     });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error upvoting deck:", error);
     return NextResponse.json(
       { error: "Internal Server Error" },
@@ -191,6 +196,8 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error deleting deck:", error);
     return NextResponse.json(
       { error: "Internal Server Error" },

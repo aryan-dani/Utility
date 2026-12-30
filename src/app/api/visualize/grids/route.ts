@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { SavedGridData } from "@/lib/visualize/grid";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +103,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ grids }, { headers: PRIVATE_NO_STORE });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("visualize grids GET", error);
     return NextResponse.json({ error: "Failed to load mazes" }, { status: 500 });
   }
@@ -140,6 +143,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ id: ref.id });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("visualize grids POST", error);
     return NextResponse.json({ error: "Failed to save maze" }, { status: 500 });
   }
@@ -177,6 +182,8 @@ export async function DELETE(request: Request) {
     await ref.delete();
     return NextResponse.json({ ok: true });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("visualize grids DELETE", error);
     return NextResponse.json({ error: "Failed to delete maze" }, { status: 500 });
   }

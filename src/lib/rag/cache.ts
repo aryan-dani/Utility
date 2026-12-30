@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { isDeadlineError } from "@/lib/deadline";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue, type Query } from "firebase-admin/firestore";
 import { DEFAULT_ACADEMIC_YEAR } from "@/lib/academic/scope";
@@ -160,6 +161,7 @@ export async function lookupSemanticCache(params: {
       }
     }
   } catch (err) {
+    if (isDeadlineError(err)) throw err;
     console.warn("Semantic cache vector lookup failed:", err);
   }
 
@@ -217,6 +219,7 @@ export async function storeSemanticCache(params: {
       { merge: true },
     );
   } catch (err) {
+    if (isDeadlineError(err)) throw err;
     console.warn("Semantic cache store failed:", err);
   }
 }

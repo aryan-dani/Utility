@@ -5,6 +5,7 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { isAuthFailure, requireUser } from '@/lib/apiAuth';
 import { enforceAiRateLimit } from '@/lib/rateLimit';
 import { NextResponse } from 'next/server';
+import { deadlineResponse } from "@/lib/deadline";
 
 export const maxDuration = 30;
 
@@ -105,6 +106,8 @@ export async function GET(request: Request) {
       }
     );
   } catch (err: unknown) {
+    const timedOut = deadlineResponse(err);
+    if (timedOut) return timedOut;
     console.error('Summarization error:', err);
     return NextResponse.json(
       { error: 'Failed to generate AI summary' },

@@ -4,6 +4,7 @@ import { isAuthFailure, requireRecentUser } from "@/lib/apiAuth";
 import { deleteUserFirestoreData } from "@/lib/accountDeletion";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
 import { purgeServerUser } from "@/lib/utilityServer.server";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,8 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("account DELETE", error);
     return NextResponse.json(
       { error: "Failed to delete account" },

@@ -4,6 +4,7 @@ import {
   hasWritableDriveOAuth,
   getWritableDrive,
 } from "../../../../../../runtime/lib/drive.mjs";
+import { deadlineResponse } from "@/lib/deadline";
 import {
   FOLDER_MIME,
   getRootFolderId,
@@ -79,6 +80,8 @@ export async function GET(request: Request) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     const message =
       error instanceof Error ? error.message : "Failed to list Drive folder";
     console.error("admin drive list failed:", error);

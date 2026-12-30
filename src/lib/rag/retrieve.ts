@@ -1,3 +1,4 @@
+import { isDeadlineError } from "@/lib/deadline";
 import { matchesAcademicYear } from "@/lib/academic/scope";
 import type { AcademicYear } from "@/lib/academic/scope";
 import { DEFAULT_ACADEMIC_YEAR } from "@/lib/academic/scope";
@@ -45,6 +46,7 @@ async function loadCorpusStats(): Promise<CorpusStats> {
       return cachedStats;
     }
   } catch (err) {
+    if (isDeadlineError(err)) throw err;
     console.warn("Corpus stats load failed:", err);
   }
   return defaultCorpusStats();
@@ -162,6 +164,7 @@ async function vectorCandidates(
         : true,
     );
   } catch (err) {
+    if (isDeadlineError(err)) throw err;
     console.warn("Vector search unavailable, lexical only:", err);
     return [];
   }

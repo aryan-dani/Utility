@@ -4,6 +4,7 @@ import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
 import { z } from "zod";
 import { legacyPlannerEnabled } from "@/lib/legacyWorkspace";
+import { deadlineResponse } from "@/lib/deadline";
 
 const PRIVATE_NO_STORE = { "Cache-Control": "private, no-store" };
 
@@ -131,6 +132,8 @@ export async function GET(request: Request) {
       { headers: PRIVATE_NO_STORE },
     );
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error fetching planner plan:", error);
     return NextResponse.json({ error: "Failed to fetch plan" }, { status: 500 });
   }
@@ -309,6 +312,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, id: docId, updated_at: now });
   } catch (error: unknown) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("Error saving planner plan:", error);
     return NextResponse.json({ error: "Failed to save plan" }, { status: 500 });
   }

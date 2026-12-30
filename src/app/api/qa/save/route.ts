@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { isAuthFailure, requireUser } from "@/lib/apiAuth";
 import { enforceUserRateLimit } from "@/lib/rateLimit";
 import { z } from "zod";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, saved: true });
     }
   } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
     console.error("qa/save POST", error);
     return NextResponse.json({ error: "Failed to toggle bookmark" }, { status: 500 });
   }

@@ -16,6 +16,7 @@ import { lookupSemanticCache, storeSemanticCache } from "@/lib/rag/cache";
 import { embedQuery } from "@/lib/rag/embed";
 import { CHAT_TEMPERATURE, EMBED_DIMS } from "@/lib/rag/config";
 import type { RetrievalResult, RetrievalSource } from "@/lib/rag/types";
+import { deadlineResponse } from "@/lib/deadline";
 
 export const maxDuration = 30;
 
@@ -188,6 +189,19 @@ export async function POST(req: Request) {
     });
   }
 
+  try {
+    return await answerChat(req, auth);
+  } catch (error) {
+    const timedOut = deadlineResponse(error);
+    if (timedOut) return timedOut;
+    throw error;
+  }
+}
+
+async function answerChat(
+  req: Request,
+  auth: { uid: string },
+): Promise<Response> {
   let body;
   try {
     body = await req.json();
@@ -221,6 +235,8 @@ export async function POST(req: Request) {
       const emb = await embedQuery(lastMessage);
       if (emb?.length === EMBED_DIMS) queryEmbedding = emb;
     } catch (err) {
+    const timedOut = deadlineResponse(err);
+    if (timedOut) return timedOut;
       console.warn("Query embed error:", err);
     }
   }
