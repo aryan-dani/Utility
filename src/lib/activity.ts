@@ -130,7 +130,13 @@ async function flushPending() {
       body: { events },
       timeoutMs: 4000,
     });
-    if (home?.ok) return;
+    if (home && home.status !== 404) {
+      // 401/429 were refused before writing. A 5xx may have committed, so
+      // sending the batch again (here or to Vercel) could count it twice.
+      if (home.status === 401 || home.status === 429) requeue(actionBatch, openBatch);
+      else if (!home.ok) console.error("API logActivity failed:", home.status);
+      return;
+    }
 
     const res = await fetch("/api/activity", {
       method: "POST",

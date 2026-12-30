@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiOrigins, filesOrigins } from "./utilityServer";
+import { apiOrigins, filesOrigins, utilityFetch } from "./utilityServer";
 
 const PRODUCTION_API = [
   "https://api.utilityos.tech",
@@ -51,6 +51,24 @@ describe("utility server origins", () => {
       "https://api-alt.example.test",
     ]);
     expect(filesOrigins()).toEqual(["https://files.example.test"]);
+  });
+
+  it("health-checks again before the write after a failed one", async () => {
+    vi.stubEnv("NEXT_PUBLIC_UTILITY_API_ORIGINS", "https://api.example.test");
+    const fetchMock = vi.fn(async (url: string) =>
+      new Response(null, { status: url.endsWith("/health") ? 200 : 502 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await utilityFetch("/public/write", { method: "POST", public: true });
+    await utilityFetch("/public/write", { method: "POST", public: true });
+
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      "/health",
+      "/public/write",
+      "/health",
+      "/public/write",
+    ]);
   });
 
   it("keeps the live hosts when the page is served from production", () => {

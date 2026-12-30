@@ -172,7 +172,8 @@ export async function utilityFetch(
         lastResponse = res;
         continue;
       }
-      if (res.status < 500) preferredApiOrigin = origin;
+      // A failed write makes the next one health-check before sending.
+      preferredApiOrigin = res.status < 500 ? origin : undefined;
       clearBreaker();
       return res;
     } catch {
