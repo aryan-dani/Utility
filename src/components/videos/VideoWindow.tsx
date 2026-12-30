@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { VideoView } from "@/lib/videoListCache";
 import {
   VIDEO_ROW_ESTIMATE,
   VIDEO_ROW_OVERSCAN,
@@ -33,12 +34,17 @@ export function VideoWindow<T>({
   refreshing = false,
   onNearEnd,
   renderItem,
+  restore,
+  onView,
 }: {
   items: readonly T[];
   getKey: (item: T) => string;
   refreshing?: boolean;
   onNearEnd?: () => void;
   renderItem: (item: T) => ReactNode;
+  /** Where the reader was, when they come back to this page. Read once on mount. */
+  restore?: VideoView;
+  onView?: (view: VideoView) => void;
 }) {
   const columns = useColumnCount();
   const rows = useMemo(() => chunkRows(items, columns), [items, columns]);
@@ -47,10 +53,13 @@ export function VideoWindow<T>({
   const head = items.length > 0 ? getKey(items[0]) : "";
   const shapeKey = `${head}:${columns}`;
   const [shape, setShape] = useState(shapeKey);
-  const [heights, setHeights] = useState<number[]>([]);
-  const [scrollY, setScrollY] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(800);
-  const [listTop, setListTop] = useState(0);
+  const [restored] = useState(() => (restore?.columns === columns ? restore : undefined));
+  const [heights, setHeights] = useState<number[]>(() => restored?.heights ?? []);
+  const [scrollY, setScrollY] = useState(() => restored?.scrollY ?? 0);
+  const [viewportHeight, setViewportHeight] = useState(() =>
+    typeof window === "undefined" ? 800 : window.innerHeight,
+  );
+  const [listTop, setListTop] = useState(() => restored?.listTop ?? 0);
 
   if (shape !== shapeKey) {
     setShape(shapeKey);
@@ -67,13 +76,37 @@ export function VideoWindow<T>({
     overscan: VIDEO_ROW_OVERSCAN,
   });
 
+  const latest = useRef({ start: range.start, end: range.end, rowCount: rows.length, heights, columns, onView });
+  useEffect(() => {
+    latest.current = { start: range.start, end: range.end, rowCount: rows.length, heights, columns, onView };
+  });
+
+  useLayoutEffect(() => {
+    if (restored) window.scrollTo({ top: restored.scrollY, behavior: "instant" });
+  }, [restored]);
+
   useEffect(() => {
     const read = () => {
       const root = listRef.current;
-      setScrollY(window.scrollY);
-      setViewportHeight(window.innerHeight);
       if (!root) return;
-      const top = root.getBoundingClientRect().top + window.scrollY;
+      const y = window.scrollY;
+      const height = window.innerHeight;
+      const top = root.getBoundingClientRect().top + y;
+      const shown = latest.current;
+      shown.onView?.({ scrollY: y, listTop: top, columns: shown.columns, heights: shown.heights });
+      // Scrolling inside the rows that are already mounted changes nothing on screen.
+      const next = visibleRowRange({
+        scrollY: y,
+        viewportHeight: height,
+        listTop: top,
+        rowCount: shown.rowCount,
+        heights: shown.heights,
+        estimate: VIDEO_ROW_ESTIMATE,
+        overscan: VIDEO_ROW_OVERSCAN,
+      });
+      if (next.start === shown.start && next.end === shown.end) return;
+      setScrollY(y);
+      setViewportHeight(height);
       setListTop((prev) => (Math.abs(prev - top) < 1 ? prev : top));
     };
     const frame = requestAnimationFrame(read);
@@ -84,7 +117,7 @@ export function VideoWindow<T>({
       window.removeEventListener("scroll", read);
       window.removeEventListener("resize", read);
     };
-  }, [rows.length]);
+  }, [rows.length, heights]);
 
   useEffect(() => {
     const root = listRef.current;

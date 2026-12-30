@@ -8,6 +8,7 @@ import { useWorkspaceResources } from "@/lib/useWorkspaceResources";
 import { useNavUserSession } from "@/lib/firebase/useNavUserSession";
 import { useAdminStatus } from "@/lib/adminStatus";
 import { videosFetch } from "@/lib/videosApi";
+import { arrivedByHistory, recallList, rememberList, rememberView, type VideoView } from "@/lib/videoListCache";
 import { isImeKey } from "@/lib/videosIme";
 import { nocookieEmbedUrl, parseYouTubeId, youtubeWatchUrl } from "@/lib/youtubeId";
 import { notify } from "@/lib/toast";
@@ -103,20 +104,51 @@ export default function VideosClient() {
   const [subject, setSubject] = useState(() => searchParams.get("subject") ?? "");
   const [unit, setUnit] = useState(() => searchParams.get("unit") ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [unitOptions, setUnitOptions] = useState<string[]>([]);
   const [kind, setKind] = useState(() => searchParams.get("kind") ?? "");
   const [language, setLanguage] = useState(() => searchParams.get("language") ?? "");
   const [openId, setOpenId] = useState<string | null>(() => searchParams.get("v"));
-  const [videos, setVideos] = useState<VideoRow[]>([]);
+  const listQuery = useCallback(
+    (cursor?: string | null, limit?: number) => {
+      const params = new URLSearchParams({
+        academic_year: academicYear,
+        branch,
+        semester: String(semester),
+      });
+      const trimmed = query.trim();
+      const searching = trimmed.length >= 2;
+      if (searching) params.set("q", trimmed);
+      if (subject) params.set("subject", subject);
+      if (unit) params.set("unit", unit);
+      if (kind) params.set("kind", kind);
+      if (language.trim()) params.set("language", language.trim());
+      params.set("limit", String(limit ?? (searching ? VIDEO_SEARCH_PAGE : VIDEO_BROWSE_PAGE)));
+      if (!searching && cursor) params.set("cursor", cursor);
+      return { path: `/v1/videos?${params.toString()}`, searching };
+    },
+    [academicYear, branch, semester, query, subject, unit, kind, language],
+  );
+
+  const listKey = listQuery().path;
+  const uid = user?.uid ?? "";
+  const [cached] = useState(() => recallList<VideoRow>(listKey, uid));
+  const [restoreView] = useState(() => (cached && arrivedByHistory() ? cached.view : undefined));
+  const [videos, setVideos] = useState<VideoRow[]>(() => cached?.rows ?? []);
   const [requests, setRequests] = useState<RequestRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(() => Boolean(cached?.cursor));
+  const [unitOptions, setUnitOptions] = useState<string[]>(() => cached?.units ?? []);
   const videosRef = useRef(videos);
-  const shownScopeRef = useRef("");
-  const nextCursorRef = useRef<string | null>(null);
+  const shownKeyRef = useRef(cached ? listKey : "");
+  const shownScopeRef = useRef(cached ? `${academicYear}|${branch}|${semester}` : "");
+  const shownUidRef = useRef(uid);
+  const uidRef = useRef(uid);
+  useEffect(() => {
+    uidRef.current = uid;
+  }, [uid]);
+  const nextCursorRef = useRef<string | null>(cached?.cursor ?? null);
   const pagingRef = useRef(false);
   const listGenRef = useRef(0);
   const openIdRef = useRef(openId);
@@ -171,27 +203,6 @@ export default function VideosClient() {
     return () => window.removeEventListener("popstate", sync);
   }, []);
 
-  const listQuery = useCallback(
-    (cursor?: string | null, limit?: number) => {
-      const params = new URLSearchParams({
-        academic_year: academicYear,
-        branch,
-        semester: String(semester),
-      });
-      const trimmed = query.trim();
-      const searching = trimmed.length >= 2;
-      if (searching) params.set("q", trimmed);
-      if (subject) params.set("subject", subject);
-      if (unit) params.set("unit", unit);
-      if (kind) params.set("kind", kind);
-      if (language.trim()) params.set("language", language.trim());
-      params.set("limit", String(limit ?? (searching ? VIDEO_SEARCH_PAGE : VIDEO_BROWSE_PAGE)));
-      if (!searching && cursor) params.set("cursor", cursor);
-      return { path: `/v1/videos?${params.toString()}`, searching };
-    },
-    [academicYear, branch, semester, query, subject, unit, kind, language],
-  );
-
   const applyPage = useCallback((page: VideoRow[], cursor: string | null, replace: boolean) => {
     setVideos((prev) => {
       const base = replace ? [] : prev;
@@ -209,8 +220,13 @@ export default function VideosClient() {
     const scope = `${academicYear}|${branch}|${semester}`;
     pagingRef.current = true;
     let cancelled = false;
+    const key = listQuery().path;
     const timer = window.setTimeout(() => {
-      setRefreshing(true);
+      // Refreshing the list already on screen keeps its length, so nothing moves under the reader.
+      const sameList = shownKeyRef.current === key && videosRef.current.length > 0;
+      const keep = sameList ? Math.min(videosRef.current.length, VIDEO_LEGACY_PAGE) : 0;
+      const previousCursor = nextCursorRef.current;
+      setRefreshing(!sameList);
       setMoreFailed(false);
       nextCursorRef.current = null;
       const load = async () => {
@@ -218,14 +234,15 @@ export default function VideosClient() {
         let first = true;
         let guard = 0;
         do {
-          const { path, searching } = listQuery(cursor);
+          const { path, searching } = listQuery(cursor, first && keep > VIDEO_BROWSE_PAGE ? keep : undefined);
           const res = await videosFetch(path);
           if (cancelled || gen !== listGenRef.current) return;
           if (!res?.ok) {
             // Rows from another year, branch, or semester would be wrong, so only this scope is kept.
             if (videosRef.current.length > 0 && shownScopeRef.current === scope) {
               setFailed(false);
-              notify.error("Search didn't finish. Showing the last results.", {
+              if (sameList) nextCursorRef.current = previousCursor;
+              notify.error(sameList ? "Couldn't refresh. Showing the last list." : "Search didn't finish. Showing the last results.", {
                 id: "videos-list",
                 action: { label: "Retry", onClick: () => setReload((n) => n + 1) },
               });
@@ -258,8 +275,10 @@ export default function VideosClient() {
               nextCursor = null;
             }
           }
-          applyPage(page, nextCursor, first);
+          shownKeyRef.current = key;
+          shownUidRef.current = uidRef.current;
           shownScopeRef.current = scope;
+          applyPage(page, nextCursor, first);
           if (Array.isArray(data.units)) setUnitOptions(data.units);
           setFailed(false);
           first = false;
@@ -305,6 +324,21 @@ export default function VideosClient() {
         if (gen === listGenRef.current) pagingRef.current = false;
       });
   }, [applyPage, listQuery]);
+
+  useEffect(() => {
+    if (!shownKeyRef.current || loading || failed) return;
+    rememberList(shownKeyRef.current, {
+      uid: shownUidRef.current,
+      rows: videos,
+      cursor: nextCursorRef.current,
+      units: unitOptions,
+    });
+  }, [videos, unitOptions, loading, failed]);
+
+  const onView = useCallback((view: VideoView) => {
+    // The next page scrolls to its top while this grid is still mounted.
+    if (window.location.pathname === "/videos") rememberView(shownKeyRef.current, view);
+  }, []);
 
   useEffect(() => {
     if (!canPublish) return;
@@ -660,6 +694,8 @@ export default function VideosClient() {
             getKey={(video) => video.id}
             refreshing={refreshing}
             onNearEnd={loadMore}
+            restore={restoreView}
+            onView={onView}
             renderItem={(video) => (
               <li key={video.id} data-video-card="" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
                 <button
