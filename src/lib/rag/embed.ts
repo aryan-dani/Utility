@@ -17,6 +17,7 @@ export async function embedQuery(text: string): Promise<number[]> {
         taskType: "RETRIEVAL_QUERY",
         outputDimensionality: EMBED_DIMS,
       }),
+      signal: AbortSignal.timeout(8_000),
     });
 
     if (res.status === 429) {
