@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   Check,
@@ -122,6 +122,20 @@ export function AppToast({
   const isEmphasis = kind === "star" || isUpdate;
   const hasActions = Boolean(action || secondaryAction);
   const ref = useHeightMorph(`${kind}|${title}|${description ?? ""}`);
+
+  useEffect(() => {
+    if (!onDismiss) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const host = ref.current?.closest("[data-sonner-toast]");
+      const active = document.activeElement;
+      if (!host || !(active instanceof Node) || !host.contains(active)) return;
+      event.preventDefault();
+      onDismiss();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onDismiss, ref]);
 
   return (
     <div
