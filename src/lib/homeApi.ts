@@ -172,7 +172,8 @@ export async function homeOrVercelStudy(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = (await res.json()) as Record<string, unknown>;
+  // A platform timeout answers with HTML, not JSON.
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     return {
       error:
@@ -193,13 +194,12 @@ export async function homeOrVercelSummarize(
     { timeoutMs: 60_000, signal },
   );
   if (home) {
-    const data = (await home.json()) as { summary?: string; error?: string };
+    const data = (await home.json().catch(() => ({}))) as { summary?: string; error?: string };
     if (home.ok && data.summary) {
       return { summary: data.summary, ok: true };
     }
-    if (home.status === 404) {
-      /* no indexed text on home — try Vercel */
-    } else if (!home.ok) {
+    // 404 (no indexed text) and a sick server both fall through to Vercel.
+    if (!home.ok && home.status !== 404 && home.status < 500) {
       return { error: data.error || "Failed to generate summary", ok: false };
     }
   }
@@ -207,7 +207,7 @@ export async function homeOrVercelSummarize(
   const res = await authFetch(`/api/resources/summarize?id=${resourceId}`, {
     signal,
   });
-  const data = (await res.json()) as { summary?: string; error?: string };
+  const data = (await res.json().catch(() => ({}))) as { summary?: string; error?: string };
   if (!res.ok) {
     return { error: data.error || "Failed to generate summary", ok: false };
   }

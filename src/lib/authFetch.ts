@@ -15,10 +15,14 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
   }
 }
 
+const READ_TIMEOUT_MS = 60_000;
+
 /**
  * fetch() with Firebase ID token attached when signed in.
  * On 401, refreshes the token once and retries.
  * If no user, fetches without an Authorization header.
+ * Reads without their own signal time out; writes don't, so a slow commit is
+ * never reported as failed and sent again.
  */
 export async function authFetch(
   input: RequestInfo | URL,
@@ -39,6 +43,9 @@ export async function authFetch(
   }
 
   if (auth.currentUser !== user) throw new DOMException("Session changed", "AbortError");
+  if (!requestInit.signal && (requestInit.method ?? "GET").toUpperCase() === "GET") {
+    requestInit.signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+  }
   const res = await fetch(input, { ...requestInit, headers });
 
   if (res.status === 401 && user && auth.currentUser === user && !init?.signal?.aborted) {

@@ -38,6 +38,17 @@ describe("authFetch", () => {
     expect(retryHeaders.get("Authorization")).toBe("Bearer token-1");
   });
 
+  it("gives reads a deadline and leaves writes alone", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await authFetch("/api/test");
+    await authFetch("/api/test", { method: "POST" });
+
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(fetchMock.mock.calls[1][1]?.signal).toBeUndefined();
+  });
+
   it("returns the 401 response when refresh fails", async () => {
     const unauthorized = new Response(null, { status: 401 });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(unauthorized));
