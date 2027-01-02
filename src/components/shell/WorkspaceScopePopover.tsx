@@ -19,6 +19,7 @@ export function WorkspaceScopePopover({
   branch,
   semester,
   onUpdateUrl,
+  onClose,
 }: {
   open: boolean;
   coords: ScopeCoords | null;
@@ -28,10 +29,23 @@ export function WorkspaceScopePopover({
   branch: Branch;
   semester: Semester;
   onUpdateUrl: (year: AcademicYear, branch: string, sem: number) => void;
+  onClose: () => void;
 }) {
   const motionSafe = useMotionSafe();
 
   useEffect(() => preloadWhenIdle(ScopeSelector), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      onClose();
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   return createPortal(
     <AnimatePresence>

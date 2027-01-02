@@ -788,6 +788,7 @@ export function SidebarDock({
           branch={branch}
           semester={semester}
           onUpdateUrl={updateUrl}
+          onClose={() => setScopeOpen(false)}
         />
       )}
     </div>
