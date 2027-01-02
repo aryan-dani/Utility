@@ -42,6 +42,17 @@ export function DockTooltip({
     };
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
   const showTooltip = () => {
     if (disabled) return;
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
