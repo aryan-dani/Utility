@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/ui/LayoutPrimitives";
 import { SrsCompleteView } from "@/components/srs/SrsCompleteView";
@@ -12,11 +11,11 @@ import { buildDeckStatsMap, getDeckStats } from "@/components/srs/srsStats";
 import { localDateKey } from "@/lib/dateLocal";
 import type { GradeChoice } from "@/lib/srs/scheduling";
 import { notify } from "@/lib/toast";
+import { preloadable, preloadWhenIdle } from "@/lib/preloadable";
 import { useSRSStore, type Deck, type Flashcard } from "@/store/srsStore";
 
-const CreateDeckModal = dynamic(
-  () => import("@/components/srs/CreateDeckModal").then((m) => m.CreateDeckModal),
-  { ssr: false },
+const CreateDeckModal = preloadable(() =>
+  import("@/components/srs/CreateDeckModal").then((m) => m.CreateDeckModal),
 );
 
 function shuffleCards<T>(items: T[]): T[] {
@@ -62,6 +61,8 @@ export default function SrsClient() {
   useEffect(() => {
     initStore();
   }, [initStore]);
+
+  useEffect(() => preloadWhenIdle(CreateDeckModal), []);
 
   const deckStatsMap = useMemo(() => buildDeckStatsMap(decks, cards), [decks, cards]);
 
@@ -329,13 +330,11 @@ export default function SrsClient() {
         />
       )}
 
-      {showCreateDeckModal && (
-        <CreateDeckModal
-          open={showCreateDeckModal}
-          onClose={() => setShowCreateDeckModal(false)}
-          onCreateDeck={createDeck}
-        />
-      )}
+      <CreateDeckModal
+        open={showCreateDeckModal}
+        onClose={() => setShowCreateDeckModal(false)}
+        onCreateDeck={createDeck}
+      />
     </PageShell>
   );
 }
