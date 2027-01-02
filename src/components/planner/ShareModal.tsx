@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import AppLink from "@/components/ui/AppLink";
-import { m as motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import {
   Check,
   CloudOff,
@@ -56,8 +56,6 @@ export function ShareModal({
     panelRef: dialogRef,
   });
 
-  if (!isOpen) return null;
-
   const sharePath = planId ? `/planner/shared/${planId}` : "";
 
   const handleCopy = () => {
@@ -86,8 +84,11 @@ export function ShareModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center p-4 animate-fade-in"
+    <AnimatePresence>
+      {isOpen && (
+    <motion.div
+      {...motionSafe.fade}
+      className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="planner-share-title"
@@ -257,6 +258,8 @@ export function ShareModal({
           )}
         </div>
       </motion.div>
-    </div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

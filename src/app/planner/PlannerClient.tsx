@@ -57,15 +57,15 @@ import { hasLegacyPlannerMonth, importLegacyPlannerMonth, plannerStorageKey } fr
 import { mergeEntries, type parsePrompt } from "@/lib/promptParser";
 import { notify } from "@/lib/toast";
 import { utilityFetch } from "@/lib/utilityServer";
+import { preloadable, preloadWhenIdle } from "@/lib/preloadable";
 
 const PromptModal = dynamic(
   () => import("@/components/planner/PromptModal").then((m) => m.PromptModal),
   { ssr: false },
 );
 
-const ShareModal = dynamic(
-  () => import("@/components/planner/ShareModal").then((m) => m.ShareModal),
-  { ssr: false },
+const ShareModal = preloadable(() =>
+  import("@/components/planner/ShareModal").then((m) => m.ShareModal),
 );
 
 const PRIVATE_SYNC_INTERVAL_MS = 30_000;
@@ -142,6 +142,8 @@ export default function PlannerClient() {
   useEffect(() => {
     planDataRef.current = planData;
   }, [planData]);
+
+  useEffect(() => preloadWhenIdle(ShareModal), []);
 
   const today = todayISO();
   const calendarDays = useMemo(() => getCalendarDays(month, year), [month, year]);
@@ -1342,18 +1344,16 @@ export default function PlannerClient() {
         />
       )}
 
-      {shareOpen && (
-        <ShareModal
-          isOpen={shareOpen}
-          onClose={() => setShareOpen(false)}
-          planId={planMeta.id}
-          isPublic={planMeta.is_public}
-          onTogglePublic={togglePublic}
-          collaborators={collaborators}
-          onAddCollaborator={addCollaborator}
-          onRemoveCollaborator={removeCollaborator}
-        />
-      )}
+      <ShareModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        planId={planMeta.id}
+        isPublic={planMeta.is_public}
+        onTogglePublic={togglePublic}
+        collaborators={collaborators}
+        onAddCollaborator={addCollaborator}
+        onRemoveCollaborator={removeCollaborator}
+      />
 
       {clearConfirmOpen && (
         <Modal
