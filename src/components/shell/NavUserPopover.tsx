@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import AppLink from "@/components/ui/AppLink";
 import { AnimatePresence, m } from "framer-motion";
@@ -29,6 +30,18 @@ export function NavUserPopover({
   onLogout: () => void;
 }) {
   const motionSafe = useMotionSafe();
+
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      onClose();
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   return createPortal(
     <AnimatePresence>
